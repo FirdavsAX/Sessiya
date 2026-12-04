@@ -5,6 +5,9 @@ import Image from 'next/image';
 import type { Option } from '@/lib/api';
 import styles from './onboarding.module.css';
 
+/** An option shown greyed out with "Tez kunda" cannot be picked. */
+export type ComboOption = Option & { soon?: boolean };
+
 /** Searchable single-choice list (Figma "Dropdown"): type to filter, pick with mouse or arrows + Enter. */
 export default function Combobox({
   label,
@@ -17,7 +20,7 @@ export default function Combobox({
 }: {
   label: string;
   placeholder: string;
-  options: Option[];
+  options: ComboOption[];
   value: Option | null;
   onChange: (option: Option) => void;
   disabled?: boolean;
@@ -30,8 +33,8 @@ export default function Combobox({
   const needle = (query ?? '').trim().toLocaleLowerCase('uz');
   const matches = needle ? options.filter((o) => o.name.toLocaleLowerCase('uz').includes(needle)) : options;
 
-  function pick(option: Option | undefined) {
-    if (option) onChange(option);
+  function pick(option: ComboOption | undefined) {
+    if (option && !option.soon) onChange(option);
     setQuery(null);
   }
 
@@ -93,6 +96,7 @@ export default function Combobox({
                   key={option.id}
                   role="option"
                   aria-selected={option.id === value?.id}
+                  aria-disabled={option.soon || undefined}
                   data-active={i === active || undefined}
                   className={styles.option}
                   // mousedown, not click: the input's blur would close the list first.
@@ -103,6 +107,7 @@ export default function Combobox({
                   }}
                 >
                   {option.name}
+                  {option.soon && <span className={styles.soon}>Tez kunda</span>}
                 </li>
               ))
             )}
