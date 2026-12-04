@@ -21,10 +21,7 @@ export default function LoginPage() {
         <p className={styles.tagline}>Imtihonlarga tayyorlan, natijangni kuzat</p>
       </div>
 
-      <LoginForm
-        botId={process.env.NEXT_PUBLIC_TELEGRAM_BOT_ID}
-        devLogin={process.env.NODE_ENV === 'development'}
-      />
+      <LoginForm devLogin={process.env.NODE_ENV === 'development'} />
     </main>
   );
 }

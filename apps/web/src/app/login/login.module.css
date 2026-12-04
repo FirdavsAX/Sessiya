@@ -71,11 +71,15 @@
   font-size: 14px;
   line-height: 18px;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.telegram:disabled {
+.telegram[data-busy='true'] {
   background: var(--color-telegram-busy);
+}
+
+.telegram[aria-disabled='true'] {
   cursor: default;
 }
 
