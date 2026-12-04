@@ -32,7 +32,8 @@ export const telegramUpdateSchema = z.object({
 export type TelegramUpdate = z.infer<typeof telegramUpdateSchema>;
 export type TelegramUser = z.infer<typeof telegramUserSchema>;
 
-type InlineKeyboard = { inline_keyboard: { text: string; callback_data: string }[][] };
+type InlineButton = { text: string; callback_data: string } | { text: string; url: string };
+export type InlineKeyboard = { inline_keyboard: InlineButton[][] };
 
 /** Minimal Bot API client: plain HTTPS calls, no library. */
 export class TelegramBot {
@@ -45,8 +46,8 @@ export class TelegramBot {
     return this.call('sendMessage', { chat_id: chatId, text, reply_markup: replyMarkup });
   }
 
-  editMessageText(chatId: number, messageId: number, text: string): Promise<void> {
-    return this.call('editMessageText', { chat_id: chatId, message_id: messageId, text });
+  editMessageText(chatId: number, messageId: number, text: string, replyMarkup?: InlineKeyboard): Promise<void> {
+    return this.call('editMessageText', { chat_id: chatId, message_id: messageId, text, reply_markup: replyMarkup });
   }
 
   answerCallbackQuery(id: string, text?: string): Promise<void> {

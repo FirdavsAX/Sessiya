@@ -10,13 +10,16 @@ const url = process.env.TEST_DATABASE_URL;
 class FakeBot {
   sent: { chatId: number; text: string; button?: string }[] = [];
   answers: string[] = [];
+  edits: { text: string; url?: string }[] = [];
   async sendMessage(chatId: number, text: string, markup?: { inline_keyboard: { callback_data: string }[][] }) {
     this.sent.push({ chatId, text, button: markup?.inline_keyboard[0]?.[0]?.callback_data });
   }
   async answerCallbackQuery(_id: string, text?: string) {
     this.answers.push(text ?? '');
   }
-  async editMessageText() {}
+  async editMessageText(_chat: number, _message: number, text: string, markup?: { inline_keyboard: { url?: string }[][] }) {
+    this.edits.push({ text, url: markup?.inline_keyboard[0]?.[0]?.url });
+  }
   async setWebhook() {}
 }
 
@@ -46,6 +49,7 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
       TELEGRAM_BOT_TOKEN: '1:test',
       TELEGRAM_BOT_USERNAME: 'sessiya_test_bot',
       TELEGRAM_WEBHOOK_SECRET: 'test-secret-0123456789',
+      WEB_URL: 'https://sessiya.example',
     });
     prisma = new PrismaService(env);
     bot = new FakeBot();
@@ -58,6 +62,7 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
   beforeEach(() => {
     bot.sent = [];
     bot.answers = [];
+    bot.edits = [];
   });
 
   it('logs in after the student confirms in the bot, exactly once', async () => {
@@ -71,6 +76,8 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
 
     await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(4000));
     expect(bot.answers).toEqual([BOT_TEXT.confirmed]);
+    // The confirmed message gets a button back to the site's login page.
+    expect(bot.edits).toEqual([{ text: BOT_TEXT.confirmed, url: 'https://sessiya.example/login' }]);
 
     const result = await login.check(secret, {}, at(5000));
     expect(result.status).toBe('ok');
@@ -81,6 +88,7 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     expect(await login.check(secret, {}, at(6000))).toEqual({ status: 'gone' });
     await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(7000));
     expect(bot.answers.at(-1)).toBe(BOT_TEXT.expired);
+    expect(bot.edits.at(-1)).toEqual({ text: BOT_TEXT.expired, url: undefined });
   });
 
   it('rejects expired requests and unknown secrets', async () => {

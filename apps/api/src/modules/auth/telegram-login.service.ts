@@ -4,7 +4,7 @@ import { ENV, telegramConfig, type Env, type TelegramConfig } from '../../config
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { hashSessionToken, newSessionToken } from './session-token.js';
 import { SessionsService, type SessionMeta } from './sessions.service.js';
-import { TelegramBot, type TelegramUpdate, type TelegramUser } from './telegram-bot.js';
+import { TelegramBot, type InlineKeyboard, type TelegramUpdate, type TelegramUser } from './telegram-bot.js';
 
 export const LOGIN_REQUEST_TTL_MS = 5 * 60 * 1000;
 const CONFIRM_PREFIX = 'login:';
@@ -16,6 +16,7 @@ export const BOT_TEXT = {
     "Sessiya saytiga kirish so'rovi.\n\nAgar hozir saytda «Telegram orqali kirish» tugmasini o'zingiz bosgan bo'lsangiz, tasdiqlang. Aks holda bu xabarga e'tibor bermang.",
   confirmButton: '✅ Kirishni tasdiqlash',
   confirmed: "✅ Kirish tasdiqlandi. Saytga qayting, sahifa o'zi ochiladi.",
+  backButton: '🌐 Saytga qaytish',
   expired: 'Bu havola eskirgan. Saytda «Telegram orqali kirish» tugmasini qaytadan bosing.',
   blocked: 'Hisobingiz bloklangan.',
 };
@@ -98,7 +99,9 @@ export class TelegramLoginService implements OnApplicationBootstrap {
     if (query?.data?.startsWith(CONFIRM_PREFIX) && !query.from.is_bot) {
       const reply = await this.confirm(query.data.slice(CONFIRM_PREFIX.length), query.from, now);
       await this.bot.answerCallbackQuery(query.id, reply);
-      if (query.message) await this.bot.editMessageText(query.message.chat.id, query.message.message_id, reply);
+      if (query.message) {
+        await this.bot.editMessageText(query.message.chat.id, query.message.message_id, reply, this.backToSite(reply));
+      }
     }
   }
 
@@ -122,6 +125,13 @@ export class TelegramLoginService implements OnApplicationBootstrap {
       data: { userId: user.id, confirmedAt: now },
     });
     return count === 1 ? BOT_TEXT.confirmed : BOT_TEXT.expired;
+  }
+
+  /** After a confirmed login, a button that opens the site's login page, which finishes the sign-in. */
+  private backToSite(reply: string): InlineKeyboard | undefined {
+    const site = this.env.WEB_URL;
+    if (reply !== BOT_TEXT.confirmed || !site) return undefined;
+    return { inline_keyboard: [[{ text: BOT_TEXT.backButton, url: new URL('/login', site).toString() }]] };
   }
 
   private async openRequest(startCode: string, now: Date) {

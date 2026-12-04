@@ -13,6 +13,9 @@ const envSchema = z.object({
   TELEGRAM_WEBHOOK_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,256}$/).optional(),
   // Set by Render. When present, the API registers its Telegram webhook at startup.
   RENDER_EXTERNAL_URL: z.url().optional(),
+  // The site's address (e.g. https://sessiya.uz). After a login is confirmed,
+  // the bot shows a "Saytga qaytish" button that opens it. Optional.
+  WEB_URL: z.url().optional(),
   // Local test login without Telegram (P5). Only honoured when NODE_ENV=development.
   AUTH_DEV_LOGIN_ENABLED: z.stringbool().default(false),
 });

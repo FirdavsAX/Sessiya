@@ -96,6 +96,7 @@ Socket.IO (Duel, keyinroq) Vercel rewrite orqali o'tmaydi. U to'g'ridan-to'g'ri 
 | `TELEGRAM_BOT_TOKEN` | api | BotFather'dan; quyidagi ikkitasi bilan birga bo'lmasa Telegram login o'chiq (503) |
 | `TELEGRAM_BOT_USERNAME` | api | Bot username, `@` siz; `t.me` havolasi uchun |
 | `TELEGRAM_WEBHOOK_SECRET` | api | Tasodifiy satr; Telegram webhook so'rovlarini tekshirish uchun |
+| `WEB_URL` | api | Sayt manzili (ixtiyoriy). Kirish tasdiqlangach bot "Saytga qaytish" tugmasini shu manzilning `/login` sahifasiga ochadi |
 | `API_ORIGIN` | web | Render manzili (rewrite uchun) |
 | `CLICK_*` | api | Bosqich 4 da |
 
