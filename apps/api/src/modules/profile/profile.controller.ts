@@ -7,6 +7,7 @@ import {
   updateNameSchema,
   updateProfileSchema,
   type Option,
+  type ProgramOption,
   type ProfileView,
   type UpdateProfile,
 } from './profile.service.js';
@@ -20,18 +21,8 @@ export class ProfileController {
     return this.profiles.listUniversities();
   }
 
-  @Get('universities/:id/faculties')
-  faculties(@Param('id', ParseUUIDPipe) id: string): Promise<Option[]> {
-    return this.profiles.listFaculties(id);
-  }
-
   @Get('universities/:id/programs')
-  universityPrograms(@Param('id', ParseUUIDPipe) id: string): Promise<Option[]> {
-    return this.profiles.listUniversityPrograms(id);
-  }
-
-  @Get('faculties/:id/programs')
-  programs(@Param('id', ParseUUIDPipe) id: string): Promise<Option[]> {
+  programs(@Param('id', ParseUUIDPipe) id: string): Promise<ProgramOption[]> {
     return this.profiles.listPrograms(id);
   }
 

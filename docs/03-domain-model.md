@@ -13,17 +13,18 @@
 
 ## 2. Bog'lanishlar sxemasi
 
-Jadvallar bosqichma-bosqich, ularni ishlatadigan vazifa bilan qo'shiladi (D55). Hozir bazada faqat M1 jadvallari bor: `users`, `sessions`, `universities`, `faculties`, `programs`, `student_profiles`. Qolganlari quyida reja sifatida.
+Jadvallar bosqichma-bosqich, ularni ishlatadigan vazifa bilan qo'shiladi (D55). Hozir bazada faqat M1 jadvallari bor: `users`, `sessions`, `universities`, `programs`, `program_terms`, `student_profiles`. Qolganlari quyida reja sifatida.
 
 ```mermaid
 erDiagram
   User ||--o{ Session : "sessiyalar (max 3 faol)"
   User ||--o| StudentProfile : profil
-  University ||--o{ Faculty : ""
-  Faculty ||--o{ Program : "yo'nalishlar"
+  University ||--o{ Program : "yo'nalishlar"
+  Program ||--o{ ProgramTerm : "kurs + semestr"
+  ProgramTerm }o--o{ Subject : "M3: program_term_subjects"
   University ||--o{ Subject : fanlar
   StudentProfile }o--|| University : ""
-  StudentProfile }o--|| Program : ""
+  StudentProfile }o--|| ProgramTerm : ""
   Subject ||--o{ Topic : mavzular
   Subject ||--o{ Question : savollar
   Question ||--o{ QuestionOption : variantlar
@@ -50,11 +51,11 @@ erDiagram
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
 | **University** | `slug` (noyob), `name`, `city`, `isActive` | Admin qo'shadi (D7). `isActive=false` bo'lsa talabalarga ko'rinmaydi |
-| **Faculty** | `universityId`, `name`, `isActive` | `(universityId, name)` noyob |
-| **Program** (yo'nalish) | `facultyId`, `name`, `isActive` | `(facultyId, name)` noyob. Kod, daraja va h.k. kerak bo'lganda qo'shiladi |
-| **StudentProfile** | `userId` (PK), `universityId`, `programId`, `courseYear` (1–7, bazada CHECK) | Minimal (D33). Fakultet yo'nalish orqali aniqlanadi. Profil hech qanday kirishni cheklamaydi (D34) |
+| **Program** (yo'nalish) | `universityId`, `name`, `isActive` | `(universityId, name)` noyob. Fakultet yo'q (D63) |
+| **ProgramTerm** (kurs + semestr) | `programId`, `course` (1–7), `semester` (1–2, kurs ichida), `isActive` | `(programId, course, semester)` noyob, bazada CHECK. Admin bittadan qo'shadi, oldindan yaratilmaydi (D63) |
+| **StudentProfile** | `userId` (PK), `universityId`, `programTermId` | Minimal (D33). Semestr shu universitetning faol yo'nalishiga tegishli bo'lishi kerak (serverda tekshiriladi). Profil hech qanday kirishni cheklamaydi (D34) |
 
-O'quv reja (yo'nalish ↔ fan) jadvali va fan tavsiyasi yo'q (D55).
+Semestr ↔ fan bog'lanishi (`program_term_subjects`) M3 da, fanlar bilan birga qo'shiladi (D63). Fan tavsiyasi yo'q (D55).
 
 ### 3.3. Fanlar va savollar (M3–M4 da qo'shiladi)
 

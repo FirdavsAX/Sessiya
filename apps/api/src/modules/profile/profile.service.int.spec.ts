@@ -10,7 +10,7 @@ describe.skipIf(!url)('ProfileService (database)', () => {
   let prisma: PrismaService;
   let profiles: ProfileService;
   const tag = `t${Date.now()}`;
-  const ids = { user: '', uniA: '', uniB: '', uniOff: '', facA: '', progA: '', progB: '', progOff: '' };
+  const ids = { user: '', uniA: '', uniB: '', uniOff: '', progA: '', termA: '', termB: '', termOff: '', termClosed: '' };
 
   beforeAll(async () => {
     prisma = new PrismaService(loadEnv({ NODE_ENV: 'test', DATABASE_URL: url }));
@@ -18,63 +18,64 @@ describe.skipIf(!url)('ProfileService (database)', () => {
     const uni = (slug: string, isActive: boolean) =>
       prisma.university.create({ data: { slug: `${tag}-${slug}`, name: `${tag} ${slug}`, city: 'Toshkent', isActive } });
     const [a, b, off] = await Promise.all([uni('a', true), uni('b', true), uni('off', false)]);
-    const facA = await prisma.faculty.create({ data: { universityId: a.id, name: 'IT' } });
-    const facB = await prisma.faculty.create({ data: { universityId: b.id, name: 'IT' } });
-    const facOff = await prisma.faculty.create({ data: { universityId: off.id, name: 'IT' } });
-    const progA = await prisma.program.create({ data: { facultyId: facA.id, name: 'Dasturiy injiniring' } });
-    await prisma.program.create({ data: { facultyId: facA.id, name: 'Yopiq', isActive: false } });
-    const progB = await prisma.program.create({ data: { facultyId: facB.id, name: 'Dasturiy injiniring' } });
-    const progOff = await prisma.program.create({ data: { facultyId: facOff.id, name: 'Dasturiy injiniring' } });
+    const program = (universityId: string, name: string, isActive = true) =>
+      prisma.program.create({ data: { universityId, name, isActive } });
+    const term = (programId: string, course: number, semester: number, isActive = true) =>
+      prisma.programTerm.create({ data: { programId, course, semester, isActive } });
+
+    const progA = await program(a.id, 'Dasturiy injiniring');
+    const termA = await term(progA.id, 1, 2);
+    await term(progA.id, 1, 1);
+    const termClosed = await term(progA.id, 2, 1, false);
+    await program(a.id, 'Buxgalteriya');
+    await program(a.id, 'Yopiq', false);
+    const termB = await term((await program(b.id, 'Dasturiy injiniring')).id, 1, 1);
+    const termOff = await term((await program(off.id, 'Dasturiy injiniring')).id, 1, 1);
     const user = await prisma.user.create({ data: { telegramId: BigInt(Date.now()), displayName: 'Test' } });
     Object.assign(ids, {
-      user: user.id, uniA: a.id, uniB: b.id, uniOff: off.id, facA: facA.id, progA: progA.id, progB: progB.id, progOff: progOff.id,
+      user: user.id, uniA: a.id, uniB: b.id, uniOff: off.id, progA: progA.id,
+      termA: termA.id, termB: termB.id, termOff: termOff.id, termClosed: termClosed.id,
     });
   });
 
   afterAll(async () => {
     await prisma.user.delete({ where: { id: ids.user } });
     const unis = [ids.uniA, ids.uniB, ids.uniOff];
-    await prisma.program.deleteMany({ where: { faculty: { universityId: { in: unis } } } });
-    await prisma.faculty.deleteMany({ where: { universityId: { in: unis } } });
+    await prisma.programTerm.deleteMany({ where: { program: { universityId: { in: unis } } } });
+    await prisma.program.deleteMany({ where: { universityId: { in: unis } } });
     await prisma.university.deleteMany({ where: { id: { in: unis } } });
     await prisma.$disconnect();
   });
 
-  it('lists only active universities, faculties and programmes', async () => {
+  it('lists active universities, programmes and their active terms in order', async () => {
     const names = (await profiles.listUniversities()).map((u) => u.name);
     expect(names).toContain(`${tag} a`);
     expect(names).not.toContain(`${tag} off`);
-    expect((await profiles.listPrograms(ids.facA)).map((p) => p.name)).toEqual(['Dasturiy injiniring']);
-    await expect(profiles.listFaculties(ids.uniOff)).rejects.toBeInstanceOf(NotFoundException);
-  });
-
-  it('lists the active programmes of a whole university', async () => {
-    const facA2 = await prisma.faculty.create({ data: { universityId: ids.uniA, name: 'Iqtisod' } });
-    await prisma.program.create({ data: { facultyId: facA2.id, name: 'Buxgalteriya' } });
-    const facClosed = await prisma.faculty.create({ data: { universityId: ids.uniA, name: 'Yopiq', isActive: false } });
-    await prisma.program.create({ data: { facultyId: facClosed.id, name: 'Yopiq fakultet' } });
-    expect((await profiles.listUniversityPrograms(ids.uniA)).map((p) => p.name)).toEqual([
-      'Buxgalteriya',
-      'Dasturiy injiniring',
-    ]);
-    await expect(profiles.listUniversityPrograms(ids.uniOff)).rejects.toBeInstanceOf(NotFoundException);
+    const programs = await profiles.listPrograms(ids.uniA);
+    expect(programs.map((p) => p.name)).toEqual(['Buxgalteriya', 'Dasturiy injiniring']);
+    expect(programs[0]!.terms).toEqual([]);
+    expect(programs[1]!.terms.map((t) => [t.course, t.semester])).toEqual([[1, 1], [1, 2]]);
+    await expect(profiles.listPrograms(ids.uniOff)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('creates and then updates the profile', async () => {
     expect(await profiles.get(ids.user)).toBeNull();
-    const created = await profiles.upsert(ids.user, { universityId: ids.uniA, programId: ids.progA, courseYear: 2 });
-    expect(created).toMatchObject({ university: { id: ids.uniA }, faculty: { id: ids.facA }, courseYear: 2 });
-    const updated = await profiles.upsert(ids.user, { universityId: ids.uniB, programId: ids.progB, courseYear: 3 });
-    expect(updated).toMatchObject({ university: { id: ids.uniB }, program: { id: ids.progB }, courseYear: 3 });
+    const created = await profiles.upsert(ids.user, { universityId: ids.uniA, programTermId: ids.termA });
+    expect(created).toMatchObject({
+      university: { id: ids.uniA },
+      program: { id: ids.progA },
+      term: { id: ids.termA, course: 1, semester: 2 },
+    });
+    const updated = await profiles.upsert(ids.user, { universityId: ids.uniB, programTermId: ids.termB });
+    expect(updated).toMatchObject({ university: { id: ids.uniB }, term: { id: ids.termB } });
   });
 
-  it('rejects a programme of another or inactive university', async () => {
-    await expect(
-      profiles.upsert(ids.user, { universityId: ids.uniA, programId: ids.progB, courseYear: 1 }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    await expect(
-      profiles.upsert(ids.user, { universityId: ids.uniOff, programId: ids.progOff, courseYear: 1 }),
-    ).rejects.toBeInstanceOf(BadRequestException);
+  it('rejects a term of another or inactive university, or an inactive term', async () => {
+    const bad = (universityId: string, programTermId: string) =>
+      expect(profiles.upsert(ids.user, { universityId, programTermId })).rejects.toBeInstanceOf(BadRequestException);
+    await bad(ids.uniA, ids.termB);
+    await bad(ids.uniOff, ids.termOff);
+    await bad(ids.uniA, ids.termClosed);
   });
 
   it('renames the user', async () => {

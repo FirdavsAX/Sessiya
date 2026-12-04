@@ -7,9 +7,13 @@ import type { Option } from '@/lib/api';
 import Combobox from './combobox';
 import styles from './onboarding.module.css';
 
-const COURSE_YEARS = [1, 2, 3, 4, 5, 6, 7];
+// A programme's course + semester, added by the admin (D63).
+type Term = { id: string; course: number; semester: number };
+type ProgramOption = Option & { terms: Term[] };
 
-type Errors = Partial<Record<'university' | 'program' | 'courseYear' | 'name' | 'form', string>>;
+const termLabel = (t: Term) => `${t.course}-kurs ${t.semester}-semestr`;
+
+type Errors = Partial<Record<'university' | 'program' | 'term' | 'name' | 'form', string>>;
 
 function initials(name: string): string {
   return name
@@ -31,22 +35,23 @@ export default function OnboardingForm({
   const [name, setName] = useState(displayName);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [university, setUniversity] = useState<Option | null>(null);
-  const [programs, setPrograms] = useState<Option[] | null>(null);
-  const [program, setProgram] = useState<Option | null>(null);
-  const [courseYear, setCourseYear] = useState<number | null>(null);
+  const [programs, setPrograms] = useState<ProgramOption[] | null>(null);
+  const [program, setProgram] = useState<ProgramOption | null>(null);
+  const [term, setTerm] = useState<Term | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
 
-  const complete = university !== null && program !== null && courseYear !== null;
+  const complete = university !== null && program !== null && term !== null;
 
   async function chooseUniversity(option: Option) {
     if (option.id === university?.id) return;
     setUniversity(option);
     setProgram(null);
+    setTerm(null);
     setPrograms(null);
     setErrors((e) => ({ ...e, university: undefined, form: undefined }));
     const res = await fetch(`/api/universities/${option.id}/programs`);
-    if (res.ok) setPrograms((await res.json()) as Option[]);
+    if (res.ok) setPrograms((await res.json()) as ProgramOption[]);
     else setErrors((e) => ({ ...e, form: "Yo'nalishlarni yuklab bo'lmadi. Qayta urinib ko'ring." }));
   }
 
@@ -78,7 +83,7 @@ export default function OnboardingForm({
         ...e,
         university: university ? undefined : 'Universitetni tanlang',
         program: university && !program ? "Yo'nalishni tanlang" : undefined,
-        courseYear: courseYear ? undefined : 'Kursni tanlang',
+        term: program && !term ? 'Kurs va semestrni tanlang' : undefined,
       }));
       return;
     }
@@ -87,7 +92,7 @@ export default function OnboardingForm({
     const res = await fetch('/api/me/profile', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ universityId: university.id, programId: program.id, courseYear }),
+      body: JSON.stringify({ universityId: university.id, programTermId: term.id }),
     });
     if (res.ok) {
       router.replace('/');
@@ -161,35 +166,42 @@ export default function OnboardingForm({
               value={program}
               disabled={!university || programs === null}
               onChange={(option) => {
-                setProgram(option);
+                if (option.id !== program?.id) setTerm(null);
+                setProgram(programs?.find((p) => p.id === option.id) ?? null);
                 setErrors((e) => ({ ...e, program: undefined }));
               }}
               error={errors.program}
             />
 
-            <div className={styles.field} role="radiogroup" aria-labelledby="course-label">
-              <span id="course-label" className={styles.label}>
-                Kurs
+            <div className={styles.field} role="radiogroup" aria-labelledby="term-label">
+              <span id="term-label" className={styles.label}>
+                Kurs va semestr
               </span>
-              <div className={styles.years}>
-                {COURSE_YEARS.map((year) => (
-                  <button
-                    key={year}
-                    type="button"
-                    role="radio"
-                    aria-checked={courseYear === year}
-                    className={styles.year}
-                    data-error={errors.courseYear ? 'true' : undefined}
-                    onClick={() => {
-                      setCourseYear(year);
-                      setErrors((e) => ({ ...e, courseYear: undefined }));
-                    }}
-                  >
-                    {year}
-                  </button>
-                ))}
-              </div>
-              {errors.courseYear && <p className={styles.fieldError}>{errors.courseYear}</p>}
+              {program === null || program.terms.length === 0 ? (
+                <p className={styles.placeholder}>
+                  {program === null ? "Avval yo'nalishni tanlang" : "Bu yo'nalishga hali kurs qo'shilmagan"}
+                </p>
+              ) : (
+                <div className={styles.terms}>
+                  {program.terms.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={term?.id === t.id}
+                      className={styles.year}
+                      data-error={errors.term ? 'true' : undefined}
+                      onClick={() => {
+                        setTerm(t);
+                        setErrors((e) => ({ ...e, term: undefined }));
+                      }}
+                    >
+                      {termLabel(t)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {errors.term && <p className={styles.fieldError}>{errors.term}</p>}
             </div>
           </div>
         </fieldset>
