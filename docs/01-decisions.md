@@ -46,7 +46,7 @@
 | D38 | Pulni qaytarish admin qo'lda; har qaytarish va uning tarixi yoziladi | Firdavs |
 | D39 | All Questions: mavzu bo'yicha tartiblangan, oxirgi joy saqlanadi | Firdavs |
 | D40 | Practice → Yangi mashq: mavzu + 10/20/30 savol, tasodifiy tartib; sessiya natijasi hisoblanadi, ko'rsatiladi va saqlanadi; points va reytingga ta'sir qilmaydi | Firdavs, Q33 (yangilandi) |
-| D41 | Endless: vaqt chegarasi (standart 10 daqiqa, admin sozlaydi), talaba to'xtatguncha yoki vaqt tugaguncha; har javobdan keyin to'g'ri javob, streak; o'z statistikasini ko'rsatadi; points va reytingga ta'sir qilmaydi | Firdavs, Q33 (yangilandi) |
+| D41 | Endless: **vaqt chegarasi yo'q** (D59), talaba to'xtatguncha; har javobdan keyin to'g'ri javob, streak; o'z statistikasini ko'rsatadi; points va reytingga ta'sir qilmaydi | Firdavs, Q33 (yangilandi) |
 | D42 | Readiness Score MVP'dan butunlay olib tashlandi. Competitive Rating o'rniga oddiy points tizimi (D45) | Firdavs, Q36 (yangilandi) |
 | D43 | Qat'iy muddat yoki kunma-kun cheklov yo'q. All Questions, Endless, reytinglar va Shadow — boshlang'ich ishga tushirish doirasida. Asosiysi — ishonchli tugatish; 1–2 kun qo'shimcha bo'lishi mumkin | Firdavs, Q38 (yangilandi) |
 | D44 | Shadow — **faqat Practice bo'limida**. Practice: (1) Yangi mashq, (2) Shadow. Shadow manbai faqat oldingi **Practice** urinishi; Exam, Endless, All Questions, Duel'da Shadow yo'q. Aynan o'sha savollar va tartib, asl javoblar oldindan belgilangan, asl tanlash vaqti ko'rsatiladi, talaba javobni qoldiradi yoki o'zgartiradi. Savol matni ko'chirilmaydi. Asl Practice urinishi hech qachon o'chirilmaydi va o'zgartirilmaydi. **Har asl Practice urinishi uchun faqat eng so'nggi Shadow natijasi saqlanadi**; yangisi oldingisini almashtiradi. **Manba va saqlash qismi D57 bilan yangilandi** | Firdavs, Q37, A3, A6 (yangilandi) |
@@ -64,7 +64,7 @@
 | D56 | Maxsus xato formati, CORS, `render.yaml`, alohida AGENTS.md fayllari yo'q: NestJS'ning standart xatolari; brauzer API'ga Next.js rewrite orqali (bitta domen); Render buyruqlari README'da; agent qoidalari ildizdagi CLAUDE.md'da | Firdavs, S6 |
 | D57 | Shadow manbai — talabaning shu fandagi **eng so'nggi yakunlangan Practice** urinishi (tanlab bo'lmaydi). Har fan Practice'i uchun **bitta** Shadow natijasi saqlanadi; yangisi oldingisini almashtiradi (D49 bo'yicha faqat yakunlanganda). D44'dagi "har asl Practice urinishi uchun" qoidasining o'rnini bosadi | Firdavs, 2026-12-04 |
 | D58 | Practice'dan tugatmasdan chiqib ketilsa, urinish **avtomatik yakunlanadi** (javob berilganlar bo'yicha natija) | Firdavs, 2026-12-04 |
-| D59 | Endless avtomatik yakunlanmaydi: chiqib ketilsa jarayon saqlanadi va keyin davom ettiriladi. Chiqib ketilgan paytda vaqt **to'xtaydi**; qolgan vaqt saqlanadi. Vaqt tugaganda yakunlanadi | Firdavs, 2026-12-04 |
+| D59 | Endless'da **vaqt chegarasi yo'q**. Avtomatik yakunlanmaydi: chiqib ketilsa jarayon saqlanadi va keyin davom ettiriladi; urinish faqat talaba o'zi tugatganda yakunlanadi. Har javobdan keyin darhol to'g'ri javob va natija ko'rsatiladi | Firdavs, 2026-12-04 (yangilandi) |
 | D60 | Ko'p javobli savollarda **checkbox**, bitta javoblilarda radio ko'rinishi | Firdavs, 2026-12-04 |
 | D61 | Pastki menyuda **Arena** tabi bor; birinchi versiyada "Tez kunda" sahifasi. Duel va reytingdagi Wins/Losses ustunlari Duel bilan birga qo'shiladi. Umumiy reyting ro'yxat ko'rinishida | Firdavs, 2026-12-04 |
 

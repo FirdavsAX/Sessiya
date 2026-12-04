@@ -64,11 +64,10 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 |-------|----------|
 | **All Questions** (D39) | Fandagi barcha nashr qilingan savollar mavzu bo'yicha tartiblangan. Talabaning oxirgi joyi (har mavzu bo'yicha) saqlanadi, keyingi safar shu joydan davom etadi. Vaqt chegarasi yo'q |
 | **Practice → Yangi mashq** (D40) | Talaba mavzu(lar)ni va 10 / 20 / 30 savolni tanlaydi; savollar tanlangan doirada yangi tasodifiy tartibda. "To'g'ri javobni darhol ko'rsatish" talaba yoqadigan sozlama (D22). Oxirida sessiya natijasi ko'rsatiladi va saqlanadi. Tugatmasdan chiqib ketilsa, urinish avtomatik yakunlanadi (D58) |
-| **Endless** (D41) | Fandan tasodifiy savollar ketma-ket, talaba to'xtatguncha **yoki vaqt tugaguncha** (standart 10 daqiqa, admin sozlaydi). Har javobdan keyin to'g'ri javob ko'rsatiladi; joriy va eng yaxshi streak. Bir urinishda savol takrorlanmaydi. Chiqib ketilsa urinish saqlanadi va keyin davom ettiriladi; chiqib ketilgan paytda vaqt to'xtaydi (D59). Oxirida statistika: javoblar soni, to'g'rilar, eng yaxshi streak |
+| **Endless** (D41) | Fandan tasodifiy savollar ketma-ket, talaba o'zi tugatguncha; **vaqt chegarasi yo'q** (D59). Har javobdan keyin **darhol** to'g'ri javob va talaba javobining to'g'ri/noto'g'riligi ko'rsatiladi; joriy va eng yaxshi streak. Bir urinishda savol takrorlanmaydi. Chiqib ketilsa urinish saqlanadi va keyin davom ettiriladi (D59). Oxirida statistika: javoblar soni, to'g'rilar, eng yaxshi streak |
 | **Practice → Oldingi urinishni qayta ishlash (Shadow)** (D44) | Pastdagi bo'limga qarang |
 | **Duel** | Keyinroq. Pastki menyuda Arena tabi "Tez kunda" sahifasi bilan (D61) |
 
-💡 Nega Endless uchun 10 daqiqa: o'rtacha 20–40 savolga yetadi, bitta tanaffusga sig'adi, streak motivatsiyasi saqlanadi va server tomonidan aniq yakun nuqtasi bo'ladi.
 
 ### Practice → Oldingi urinishni qayta ishlash (Shadow) ✅ (D44, D57)
 
