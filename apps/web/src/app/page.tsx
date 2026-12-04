@@ -17,6 +17,7 @@ export default function HomePage() {
 async function Greeting() {
   const me = await getMe();
   if (!me) redirect('/login');
+  if (!me.profileCompleted) redirect('/onboarding');
   return (
     <>
       <p>Salom, {me.displayName}!</p>

@@ -60,6 +60,17 @@ export class ProfileService {
     });
   }
 
+  /** Active programmes of all active faculties of the university: the onboarding form picks a programme directly. */
+  async listUniversityPrograms(universityId: string): Promise<Option[]> {
+    const university = await this.prisma.university.findFirst({ where: { id: universityId, isActive: true } });
+    if (!university) throw new NotFoundException();
+    return this.prisma.program.findMany({
+      where: { isActive: true, faculty: { universityId, isActive: true } },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   async get(userId: string): Promise<ProfileView | null> {
     const profile = await this.prisma.studentProfile.findUnique({
       where: { userId },

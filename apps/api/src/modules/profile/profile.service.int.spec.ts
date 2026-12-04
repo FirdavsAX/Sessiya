@@ -48,6 +48,18 @@ describe.skipIf(!url)('ProfileService (database)', () => {
     await expect(profiles.listFaculties(ids.uniOff)).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it('lists the active programmes of a whole university', async () => {
+    const facA2 = await prisma.faculty.create({ data: { universityId: ids.uniA, name: 'Iqtisod' } });
+    await prisma.program.create({ data: { facultyId: facA2.id, name: 'Buxgalteriya' } });
+    const facClosed = await prisma.faculty.create({ data: { universityId: ids.uniA, name: 'Yopiq', isActive: false } });
+    await prisma.program.create({ data: { facultyId: facClosed.id, name: 'Yopiq fakultet' } });
+    expect((await profiles.listUniversityPrograms(ids.uniA)).map((p) => p.name)).toEqual([
+      'Buxgalteriya',
+      'Dasturiy injiniring',
+    ]);
+    await expect(profiles.listUniversityPrograms(ids.uniOff)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('creates and then updates the profile', async () => {
     expect(await profiles.get(ids.user)).toBeNull();
     const created = await profiles.upsert(ids.user, { universityId: ids.uniA, programId: ids.progA, courseYear: 2 });

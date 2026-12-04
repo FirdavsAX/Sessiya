@@ -25,6 +25,11 @@ export class ProfileController {
     return this.profiles.listFaculties(id);
   }
 
+  @Get('universities/:id/programs')
+  universityPrograms(@Param('id', ParseUUIDPipe) id: string): Promise<Option[]> {
+    return this.profiles.listUniversityPrograms(id);
+  }
+
   @Get('faculties/:id/programs')
   programs(@Param('id', ParseUUIDPipe) id: string): Promise<Option[]> {
     return this.profiles.listPrograms(id);
