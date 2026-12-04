@@ -11,8 +11,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
-    "db:migrate": "pnpm --filter @sessiya/api db:migrate",
-    "db:seed": "pnpm --filter @sessiya/api db:seed"
+    "db:migrate": "pnpm --filter @sessiya/api db:migrate"
   },
   "devDependencies": {
     "typescript": "6.0.3"

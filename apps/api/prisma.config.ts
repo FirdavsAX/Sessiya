@@ -12,7 +12,6 @@ export default defineConfig({
   schema: 'prisma/schema.prisma',
   migrations: {
     path: 'prisma/migrations',
-    seed: 'node --experimental-strip-types prisma/seed.ts',
   },
   datasource: {
     // Migrations need a direct (non-pooled) connection on Neon.

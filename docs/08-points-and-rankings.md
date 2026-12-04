@@ -14,7 +14,7 @@
 | Nimaga ta'sir qiladi | Faqat shu sessiya ("25.6 / 30 · 85.3% · O'tdi") | Universitet reytingi va profildagi ballar |
 | Hujjat | 05 | Shu hujjat |
 
-Kodda ham ikkalasi alohida funksiya va alohida maydonlarda: sessiya natijasi `TestAttempt.score` da, points esa faqat `PointTransaction` jurnalida.
+Kodda ham ikkalasi alohida funksiya va alohida maydonlarda: sessiya natijasi `TestAttempt.score` da, points esa `TestAttempt.pointsAwarded` da (D54).
 
 Misollar:
 - 20 ta to'liq to'g'ri, 2 ta ko'p javobli savolda 3 tadan 2 tasi topilgan: natija 20 × 1.2 + 2 × 0.8 = **25.6 / 30 (85.3%) → o'tdi**; points 20 × 1.2 = **+24**.
@@ -32,37 +32,22 @@ Misollar:
 - Duel (keyin): faqat **g'olib** har to'liq to'g'ri javobi uchun 2.4 oladi; yutqazgan 0. Durang qoidasi Duel hujjatida kelishiladi.
 - Takroriy imtihonlar ham ball beradi; urinishlar soniga chegara yo'q (MVP, D45). Kuzatib boramiz.
 - Ball imtihon **yakunlanganda** bir marta beriladi (imtihon davomida javob o'zgartirilishi mumkin, D29), faqat imtihon o'tgan bo'lsa. Vaqti tugab avtomatik yakunlangan imtihon ham shu qoida bo'yicha.
-- O'tmagan imtihon uchun jurnalga yozuv qo'shilmaydi; natijasi `TestAttempt` da saqlanadi.
+- O'tmagan imtihonda `pointsAwarded = 0`; natijasi `TestAttempt` da saqlanadi.
 - Faqat backend hisoblaydi va saqlaydi; frontend faqat ko'rsatadi.
 - Qiymatlar (1.2, 2.4) kodda bitta joyda konstanta sifatida; o'zgartirish bitta qator.
 
-## 3. Ma'lumotlar tuzilmasi
+## 3. Ma'lumotlar tuzilmasi ✅ (D54)
 
-### PointTransaction — ballar jurnali (yagona haqiqat manbai)
-
-| Maydon | Izoh |
-|--------|------|
-| `userId` | |
-| `subjectId` | Ball qaysi fanga tegishli (profilda fan bo'yicha ko'rsatish uchun) |
-| `activity` | `EXAM_SIMULATION`; keyin `DUEL` |
-| `sourceType`, `sourceId` | `ATTEMPT` + urinish id, yoki `ADMIN_ADJUSTMENT` |
-| `points` | `Decimal(10,2)`; admin tuzatishi manfiy bo'lishi mumkin |
-| `correctCount` | Nechta to'liq to'g'ri javob uchun |
-| `createdAt`, `createdById?`, `note?` | Tuzatishda kim va nega |
-
-- **Ikki marta ball berilmaydi:** `(sourceType, sourceId)` noyob indeks. So'rov qayta kelsa yoki server qayta ishga tushsa ham bitta urinish uchun bitta yozuv.
-- Yozuvlar o'zgartirilmaydi va o'chirilmaydi. Xato bo'lsa admin tuzatish yozuvi qo'shadi (AdminAction jurnaliga ham yoziladi) — har bir ball tekshiriladi (audit).
-
-### UserSubjectPoints — fan bo'yicha yig'indi
+Alohida ballar jadvali yo'q. Har urinishda bitta ustun:
 
 | Maydon | Izoh |
 |--------|------|
-| `userId`, `subjectId` | Noyob juftlik |
-| `totalPoints` | Shu fandagi jami points |
+| `test_attempts.points_awarded` | `DECIMAL NOT NULL DEFAULT 0`. Faqat yakunlash tranzaksiyasida yoziladi |
 
-- Jurnal bilan **bitta tranzaksiyada** yangilanadi; istalgan payt jurnaldan qayta hisoblab tekshiriladi.
-- Profilda "fanlar bo'yicha ballar" shu jadvaldan (D47).
-- **Umumiy points** = foydalanuvchining barcha fanlardagi `totalPoints` yig'indisi. 💡 Tez reyting uchun `User.totalPoints` ham shu tranzaksiyada yangilanadi.
+- **Ikki marta ball berilmaydi:** yakunlash `UPDATE test_attempts SET status=..., points_awarded=... WHERE id=... AND status='IN_PROGRESS'` bilan. So'rov qayta kelsa yoki taymer va talaba bir vaqtda yakunlasa ham faqat bittasi o'tadi.
+- Yakunlangan urinishning `points_awarded` qiymati hech qachon o'zgarmaydi. MVP'da admin ball tuzatishi yo'q.
+- **Fan bo'yicha points** = shu fandagi urinishlar `SUM(points_awarded)`; **umumiy points** = barcha urinishlar yig'indisi. Har ball qaysi urinishdan kelgani ko'rinib turadi (audit).
+- Keshlangan yig'indi ustunlari (masalan `User.totalPoints`) faqat sekinlik o'lchanganda, alohida qaror bilan.
 
 ## 4. Reyting ✅ (D47)
 
@@ -72,8 +57,8 @@ Misollar:
 - Teng ball bo'lsa, oldinroq shu ballga yetgan talaba yuqorida.
 - Reytingda: o'rin, ko'rinadigan ism, rasm, points. Telegram username ko'rsatilmaydi.
 - Talaba o'z o'rnini ko'radi, hatto ro'yxatning yuqorisida bo'lmasa ham.
-- **Profil:** umumiy points + fanlar bo'yicha taqsimot (`UserSubjectPoints`). Bu reyting points'ining o'zi — bitta raqam, faqat o'tgan imtihonlardan (D47).
-- 💡 MVP hajmida reyting so'rov paytida `User.totalPoints` va profil universiteti bo'yicha hisoblanadi (indeks bilan).
+- **Profil:** umumiy points + fanlar bo'yicha taqsimot (`SUM` fan bo'yicha). Bu reyting points'ining o'zi — bitta raqam, faqat o'tgan imtihonlardan (D47).
+- MVP hajmida reyting so'rov paytida `SUM(points_awarded)` va profil universiteti bo'yicha hisoblanadi.
 
 ## 5. Ta'sirlar
 

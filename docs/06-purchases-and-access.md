@@ -22,7 +22,8 @@ Uchala holatda ham `Purchase` yozuvi qoladi (hisobot uchun) va `SubjectAccess` b
 
 ## 3. To'lov provayderlariga tayyorlik ✅ (D31)
 
-- `Purchase.provider` maydoni: hozir `MANUAL` va `ACTIVATION_CODE`; keyin `CLICK`, `PAYME` va boshqalar qo'shiladi.
+- `Purchase.source`: hozir `MANUAL` va `ACTIVATION_CODE`. Click qo'shilganda kerakli maydonlar o'sha vazifada qo'shiladi; oldindan to'lov provayderi abstraksiyasi qilinmaydi.
+- Qaytarish shu `Purchase` qatorida: `status=REFUNDED`, `refundedAt`, `refundedById`, `refundReason` (D38). Kirish huquqi shu tranzaksiyada yopiladi.
 - Purchases modulida har provayder uchun bitta umumiy interfeys bo'ladi ("to'lov yaratish", "to'lovni tasdiqlash"). Click qo'shilganda faqat yangi provayder fayli va webhook endpoint yoziladi; kirish berish mantiqi o'zgarmaydi.
 - Kelajakdagi Click oqimi (ma'lumot uchun): `PENDING` xarid → Click sahifasi → Click'dan Prepare/Complete so'rovlari (imzo va summa tekshiruvi) → `PAID` → kirish ochiladi. Bitta tranzaksiya ikki marta qayd etilmaydi.
 

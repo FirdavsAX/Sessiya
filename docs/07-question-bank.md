@@ -5,7 +5,7 @@
 ## 1. Asosiy qoidalar
 
 - ✅ Savollarni admin yuklaydi; import formatini Claude belgilaydi (D24).
-- ✅ Savollar versiyalanadi: tahrir yangi versiya yaratadi, eski urinishlar eski versiyani ko'rsatadi (D13).
+- ✅ Nashr qilingan savol o'zgarmaydi; tuzatish "nusxa olib tuzatish" bilan, eski urinishlar eski savolni ko'rsatadi (D13, D53).
 - ✅ To'g'ri javob talabaga faqat backend ruxsat bergan paytda yuboriladi (D12).
 - 💡 Import hech qachon savolni to'g'ridan-to'g'ri talabalarga chiqarmaydi: avval **ko'rib chiqish** (review) bosqichidan o'tadi, admin "Nashr qilish" tugmasini bosadi.
 
@@ -109,7 +109,7 @@ Qoidalar:
 
 ### Dublikatlarni aniqlash
 
-Savol matni va variantlar **normallashtiriladi**: kichik harfga o'tkaziladi, ortiqcha bo'shliqlar olib tashlanadi, `o'`, `o‘`, `oʻ`, `g'` kabi belgilar bitta shaklga keltiriladi, variantlar tartibi hisobga olinmaydi. Natijaning xeshi bir xil bo'lsa — dublikat. Dublikat avtomatik o'chirilmaydi, admin qaror qiladi.
+Savol matni va variantlar **normallashtiriladi**: kichik harfga o'tkaziladi, ortiqcha bo'shliqlar olib tashlanadi, `o'`, `o‘`, `oʻ`, `g'` kabi belgilar bitta shaklga keltiriladi, variantlar tartibi hisobga olinmaydi. Natijaning xeshi bir xil bo'lsa — dublikat. `ARCHIVED` savollar hisobga olinmaydi (D53). Dublikat avtomatik o'chirilmaydi, admin qaror qiladi.
 
 ## 5. Savol holatlari
 
@@ -118,7 +118,10 @@ DRAFT → IN_REVIEW → PUBLISHED → ARCHIVED
 ```
 
 - Talabalar faqat `PUBLISHED` savollarni ko'radi.
-- Nashr qilingan savolni tahrirlash yangi versiya yaratadi; o'chirish o'rniga `ARCHIVED` qilinadi (tarixiy urinishlar buzilmasligi uchun).
+- `DRAFT` va `IN_REVIEW` holatida savol va variantlar erkin tahrirlanadi.
+- `PUBLISHED` savol va uning variantlari o'zgarmaydi va o'chirilmaydi (D53).
+- **Nusxa olib tuzatish:** admin nashr qilingan savoldagi xatoni tuzatadi; tizim bitta tranzaksiyada yangi savol yaratadi (o'sha mavzu, o'rin va `isSample`, `replacesId` eski savolga) va eskisini `ARCHIVED` qiladi. Tarixiy urinishlar va Shadow eski savolni ko'rsatishda davom etadi.
+- Keraksiz savol o'chirilmaydi, `ARCHIVED` qilinadi.
 
 ## 6. Hozircha yo'q
 
@@ -127,6 +130,6 @@ Word/PDF/rasmlardan avtomatik ajratib olish, AI yordamida tahlil. Keyinroq alohi
 ## 7. Rasmlar (kelajak uchun tayyorgarlik) ✅ (Q16)
 
 Hozircha savollarda rasm bo'lmaydi. Keyin qo'shish oson bo'lishi uchun:
-- 💡 Savol versiyasi va variant ixtiyoriy `imageUrl` maydoniga ega bo'ladi (hozir bo'sh).
+- 💡 Rasm kerak bo'lganda savol va variantga ixtiyoriy `imageUrl` ustuni o'sha vazifada qo'shiladi.
 - 💡 JSON formatida ixtiyoriy `"image"` maydoni zaxiralanadi; hozir u berilsa, import "hali qo'llab-quvvatlanmaydi" deb ogohlantiradi.
 - 💡 Rasm kerak bo'lganda fayl xotirasi alohida qaror bilan tanlanadi (rasmlar Neon bazasida saqlanmaydi, 1 GB chegara tufayli).

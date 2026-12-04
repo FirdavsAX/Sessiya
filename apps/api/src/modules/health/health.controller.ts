@@ -1,13 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
-import { Public } from '../../common/auth.decorators.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
-@Public()
 @Controller('health')
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Liveness + DB check. Also the target of the keep-awake ping (docs/09, T8). */
+  /** Liveness + database check, used by Render and the keep-awake ping. */
   @Get()
   async check(): Promise<{ status: 'ok'; db: 'ok' | 'down' }> {
     try {
