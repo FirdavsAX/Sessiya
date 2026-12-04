@@ -1,0 +1,32 @@
+# Render Blueprint for the API (step T4). Region Frankfurt, Free instance.
+# Secrets (DATABASE_URL, DIRECT_DATABASE_URL, TELEGRAM_BOT_TOKEN) are entered
+# in the Render dashboard, never committed.
+services:
+  - type: web
+    name: sessiya-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: >-
+      corepack enable &&
+      pnpm install --frozen-lockfile &&
+      pnpm --filter "@sessiya/api..." build &&
+      pnpm --filter @sessiya/api db:deploy
+    startCommand: node apps/api/dist/main.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: WEB_ORIGIN
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false

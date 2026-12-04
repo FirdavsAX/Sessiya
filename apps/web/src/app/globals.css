@@ -1,0 +1,11 @@
+/* Design tokens and global styles come from Figma in M2. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
