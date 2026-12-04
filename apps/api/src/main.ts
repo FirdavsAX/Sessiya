@@ -1,6 +1,5 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from './app.module.js';
 import { ENV, type Env } from './config/env.js';
 
 // Local development reads apps/api/.env; on Render the variables come from
@@ -12,6 +11,9 @@ try {
 }
 
 async function bootstrap(): Promise<void> {
+  // Imported after .env is loaded: AuthModule reads the environment to decide
+  // whether the dev login route exists at all.
+  const { AppModule } = await import('./app.module.js');
   const app = await NestFactory.create(AppModule);
   // The browser reaches the API only through the Next.js /api rewrite, so
   // there is no CORS configuration.
