@@ -56,7 +56,7 @@ describe.skipIf(!url)('AcademicAdminService (database)', () => {
     );
     await expect(academic.createTerm(missing, { course: 1, semester: 1 })).rejects.toBeInstanceOf(NotFoundException);
 
-    expect(await academic.updateTerm(second.id, { isActive: false })).toMatchObject({ isActive: false });
+    expect(await academic.updateTerm(second.id, { isActive: false })).toMatchObject({ isActive: false, subjectCount: 0 });
     await expect(academic.updateTerm(second.id, { semester: 1 })).rejects.toBeInstanceOf(ConflictException);
 
     const [listed] = await academic.listPrograms(uniId);

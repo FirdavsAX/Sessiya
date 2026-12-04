@@ -44,6 +44,8 @@ export interface AdminTerm {
   course: number;
   semester: number;
   isActive: boolean;
+  /** Subjects in this term (D64), for the "Fanlar (N)" link */
+  subjectCount: number;
 }
 export interface AdminProgram {
   id: string;
@@ -53,13 +55,24 @@ export interface AdminProgram {
 }
 
 const universitySelect = { id: true, slug: true, name: true, city: true, isActive: true } as const;
-const termSelect = { id: true, course: true, semester: true, isActive: true } as const;
+const termSelect = {
+  id: true,
+  course: true,
+  semester: true,
+  isActive: true,
+  _count: { select: { subjects: true } },
+} satisfies Prisma.ProgramTermSelect;
 const programSelect = {
   id: true,
   name: true,
   isActive: true,
   terms: { select: termSelect, orderBy: [{ course: 'asc' }, { semester: 'asc' }] },
 } satisfies Prisma.ProgramSelect;
+
+type TermRow = Prisma.ProgramTermGetPayload<{ select: typeof termSelect }>;
+type ProgramRow = Prisma.ProgramGetPayload<{ select: typeof programSelect }>;
+const toTerm = ({ _count, ...term }: TermRow): AdminTerm => ({ ...term, subjectCount: _count.subjects });
+const toProgram = (p: ProgramRow): AdminProgram => ({ ...p, terms: p.terms.map(toTerm) });
 
 /**
  * Admin side of the academic structure (D63): university → programme → term.
@@ -87,30 +100,35 @@ export class AcademicAdminService {
 
   async listPrograms(universityId: string): Promise<AdminProgram[]> {
     await this.prisma.university.findUniqueOrThrow({ where: { id: universityId } }).catch(notFound);
-    return this.prisma.program.findMany({ where: { universityId }, select: programSelect, orderBy: { name: 'asc' } });
+    const rows = await this.prisma.program.findMany({
+      where: { universityId },
+      select: programSelect,
+      orderBy: { name: 'asc' },
+    });
+    return rows.map(toProgram);
   }
 
   createProgram(universityId: string, input: CreateProgram): Promise<AdminProgram> {
     return unique('This university already has a programme with this name', () =>
-      this.prisma.program.create({ data: { universityId, ...input }, select: programSelect }),
+      this.prisma.program.create({ data: { universityId, ...input }, select: programSelect }).then(toProgram),
     );
   }
 
   updateProgram(id: string, input: UpdateProgram): Promise<AdminProgram> {
     return unique('This university already has a programme with this name', () =>
-      this.prisma.program.update({ where: { id }, data: input, select: programSelect }),
+      this.prisma.program.update({ where: { id }, data: input, select: programSelect }).then(toProgram),
     );
   }
 
   createTerm(programId: string, input: CreateTerm): Promise<AdminTerm> {
     return unique('This programme already has this course and semester', () =>
-      this.prisma.programTerm.create({ data: { programId, ...input }, select: termSelect }),
+      this.prisma.programTerm.create({ data: { programId, ...input }, select: termSelect }).then(toTerm),
     );
   }
 
   updateTerm(id: string, input: UpdateTerm): Promise<AdminTerm> {
     return unique('This programme already has this course and semester', () =>
-      this.prisma.programTerm.update({ where: { id }, data: input, select: termSelect }),
+      this.prisma.programTerm.update({ where: { id }, data: input, select: termSelect }).then(toTerm),
     );
   }
 }
