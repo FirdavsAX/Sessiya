@@ -44,7 +44,7 @@ Qoidalar:
 - `-` bilan boshlangan qator — **noto'g'ri** javob varianti.
 - `#` (bitta) bilan boshlangan qator — **mavzu**. Undan keyingi barcha savollar shu mavzuga tegishli bo'ladi. Ixtiyoriy.
 - Bo'sh qatorlar e'tiborga olinmaydi.
-- Savol turi avtomatik aniqlanadi: bitta `+` bo'lsa — **bitta javobli**, bir nechta `+` bo'lsa — **ko'p javobli**.
+- Savol turi avtomatik aniqlanadi: bitta `+` bo'lsa — **bitta javobli**, bir nechta `+` bo'lsa — **ko'p javobli**. Talabaga ko'p javobli savol checkbox, bitta javobli radio ko'rinishida chiqadi (D60).
 - Fayl kodirovkasi UTF-8.
 
 ### 2.2. JSON formati
