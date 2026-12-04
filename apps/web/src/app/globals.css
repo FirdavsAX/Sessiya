@@ -1,4 +1,17 @@
-/* Design tokens and global styles come from Figma in M2. */
+/* Design tokens from the Figma mobile screens. */
+:root {
+  --color-bg: #ffffff;
+  --color-text: #202020;
+  --color-text-muted: #686868;
+  --color-text-subtle: #858585;
+  --color-accent: #97480c;
+  --color-telegram: #2aabee;
+  --color-telegram-busy: rgba(42, 171, 238, 0.72);
+  --color-error-text: #b3261e;
+  --color-error-bg: #fdf1f0;
+  --color-error-border: #f2c4bf;
+}
+
 *,
 *::before,
 *::after {
@@ -7,5 +20,11 @@
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-inter), system-ui, sans-serif;
+}
+
+button {
+  font: inherit;
 }

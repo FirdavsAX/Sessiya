@@ -1,8 +1,26 @@
-// Placeholder until the Figma screens are implemented (M2).
-export default function Home() {
+import { Suspense } from 'react';
+import { redirect } from 'next/navigation';
+import { getMe } from '@/lib/api';
+import LogoutButton from './logout-button';
+
+// Placeholder home until the Home screen task. It only proves the session works.
+export default function HomePage() {
   return (
-    <main>
-      <h1>Sessiya</h1>
+    <main style={{ padding: 24 }}>
+      <Suspense fallback={null}>
+        <Greeting />
+      </Suspense>
     </main>
+  );
+}
+
+async function Greeting() {
+  const me = await getMe();
+  if (!me) redirect('/login');
+  return (
+    <>
+      <p>Salom, {me.displayName}!</p>
+      <LogoutButton />
+    </>
   );
 }
