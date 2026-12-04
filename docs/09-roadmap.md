@@ -11,7 +11,7 @@ Tartib — bog'liqlik bo'yicha: har qadam oldingilariga tayanadi.
 |---|-----|------|
 | M1 | Monorepo (api + web), CI (tip, lint, test, build), Prisma: faqat users, sessions, universities, programs, student_profiles (D55), `/api/health`. Deploy Vercel + Render + Neon — T2–T5 dan keyin | 0.5 kun |
 | M2 | Telegram login, max 3 sessiya, rollar, minimal profil (universitet, yo'nalish, kurs) + Figma'dagi login/onboarding ekranlari | 1 kun |
-| M3 | Admin: universitet → yo'nalish → kurs+semestr (D63), fan (bitta semestrga, D64), mavzu, fan sozlamalari (imtihon, Endless vaqti, namuna soni) | 0.75 kun |
+| M3 | Admin: universitet → yo'nalish → kurs+semestr (D63), fan (bitta semestrga, D64), mavzu, fan sozlamalari (imtihon, namuna soni; D65) | 0.75 kun |
 | M4 | Savollar importi: matn va JSON, xatolar qator raqami bilan, dublikatlar, oldindan ko'rish, nashr qilish; namuna savollar | 1 kun |
 | M5 | Kirish: admin qo'lda fan ochadi/yopadi, faollashtirish kodlari, qaytarish (Purchase qatorida), admin amallari jurnali | 0.75 kun |
 | M6 | Talaba: fanlar katalogi, fan sahifasi, "mening fanlarim" | 0.5 kun |

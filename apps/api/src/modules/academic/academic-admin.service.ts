@@ -1,6 +1,7 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { Prisma } from '../../generated/prisma/client.js';
+import { notFound, unique } from '../../prisma/prisma-errors.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 const name = z.string().trim().min(1).max(200);
@@ -111,23 +112,5 @@ export class AcademicAdminService {
     return unique('This programme already has this course and semester', () =>
       this.prisma.programTerm.update({ where: { id }, data: input, select: termSelect }),
     );
-  }
-}
-
-function notFound(err: unknown): never {
-  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') throw new NotFoundException();
-  throw err;
-}
-
-/** Maps Prisma's unique (P2002), missing parent (P2003) and missing row (P2025) errors to HTTP errors. */
-async function unique<T>(message: string, run: () => Promise<T>): Promise<T> {
-  try {
-    return await run();
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError) {
-      if (err.code === 'P2002') throw new ConflictException(message);
-      if (err.code === 'P2003' || err.code === 'P2025') throw new NotFoundException();
-    }
-    throw err;
   }
 }

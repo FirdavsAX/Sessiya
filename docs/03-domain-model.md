@@ -54,13 +54,13 @@ erDiagram
 | **ProgramTerm** (kurs + semestr) | `programId`, `course` (1–7), `semester` (1–2, kurs ichida), `isActive` | `(programId, course, semester)` noyob, bazada CHECK. Admin bittadan qo'shadi, oldindan yaratilmaydi (D63) |
 | **StudentProfile** | `userId` (PK), `universityId`, `programTermId` | Minimal (D33). Semestr shu universitetning faol yo'nalishiga tegishli bo'lishi kerak (serverda tekshiriladi). Profil hech qanday kirishni cheklamaydi (D34) |
 
-Fan bitta semestrga tegishli (D64); `subjects` M3 da qo'shiladi. Fan tavsiyasi yo'q (D55).
+Fan bitta semestrga tegishli (D64); `subjects` va `topics` M3 da qo'shildi. Fan tavsiyasi yo'q (D55).
 
 ### 3.3. Fanlar va savollar (M3–M4 da qo'shiladi)
 
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
-| **Subject** | `programTermId` (D64; universitet va yo'nalish shu orqali), `name`, `code`, `description`, `priceAmount`, `isPublished`; sozlamalar ustun sifatida: `examQuestionCount` (25), `examTotalPoints` (30), `examPassPercent` (70), `examTimeLimitMinutes` (25), `examMaxMultipleChoice`, `endlessTimeLimitMinutes` (10), `freeSampleCount` (10) | Sotiladigan birlik (D10). Sozlamalarni admin har fan uchun o'zgartiradi (D21, D26, D29, D37, D41, D50); alohida sozlamalar jadvali yo'q |
+| **Subject** | `programTermId` (D64; universitet va yo'nalish shu orqali), `name`, `code`, `description`, `priceAmount`, `isPublished`; sozlamalar ustun sifatida: `examQuestionCount` (25), `examTotalPoints` (30), `examPassPercent` (70), `examTimeLimitMinutes` (25), `examMaxMultipleChoice` (12, savollar sonining yarmidan oshmaydi), `freeSampleCount` (10); oraliqlar D65 da va bazada CHECK bilan | Sotiladigan birlik (D10). Sozlamalarni admin har fan uchun o'zgartiradi (D21, D26, D29, D37, D41, D50); alohida sozlamalar jadvali yo'q |
 | **Topic** | `subjectId`, `name`, `position` | Import faylidagi `#` qatoridan yaratiladi |
 | **Question** | `subjectId`, `topicId?`, `position`, `type` (SINGLE_CHOICE/MULTIPLE_CHOICE), `status` (DRAFT/IN_REVIEW/PUBLISHED/ARCHIVED), `text`, `explanation?`, `contentHash`, `isSample`, `replacesId?` | DRAFT/IN_REVIEW da tahrirlanadi, PUBLISHED bo'lgach o'zgarmaydi. Tuzatish — nusxa (`replacesId` eski savolga), eskisi ARCHIVED (D53). Versiyalar jadvali yo'q |
 | **QuestionOption** | `questionId`, `position`, `text`, `isCorrect` | Nashrdan keyin o'zgarmaydi; savol o'chirilmaydi (`ON DELETE RESTRICT`) |
