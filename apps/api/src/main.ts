@@ -1,0 +1,21 @@
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './app.module.js';
+import { ENV, type Env } from './config/env.js';
+
+// Local development reads apps/api/.env; on Render the variables come from
+// the environment and there is no file.
+try {
+  process.loadEnvFile();
+} catch {
+  // no .env file
+}
+
+async function bootstrap(): Promise<void> {
+  const app = await NestFactory.create(AppModule);
+  // The browser reaches the API only through the Next.js /api rewrite, so
+  // there is no CORS configuration.
+  app.setGlobalPrefix('api');
+  app.enableShutdownHooks();
+  await app.listen(app.get<Env>(ENV).PORT);
+}
+await bootstrap();

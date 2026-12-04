@@ -18,7 +18,7 @@ Holat belgilari:
 | 4 | [04-auth-and-users.md](04-auth-and-users.md) | Telegram login, sessiyalar (max 3), rollar, profil | Qoralama |
 | 5 | [05-testing-modes.md](05-testing-modes.md) | All Questions, Practice, Endless, Exam Simulation qoidalari | Qoralama |
 | 6 | [06-purchases-and-access.md](06-purchases-and-access.md) | Fan sotib olish, to'lov, kirish huquqi | Qoralama |
-| 7 | [07-question-bank.md](07-question-bank.md) | Savollar bazasi, import, versiyalar, dublikatlar, review | Qoralama |
+| 7 | [07-question-bank.md](07-question-bank.md) | Savollar bazasi, import, nusxa olib tuzatish, dublikatlar, review | Qoralama |
 | 8 | [08-points-and-rankings.md](08-points-and-rankings.md) | Points (to'planadigan ballar), fan/kurs/universitet reytinglari | Qoralama |
 | 9 | [09-roadmap.md](09-roadmap.md) | 1 haftalik MVP rejasi, bog'liqliklar, xavflar | Qoralama |
 

@@ -62,7 +62,7 @@
 | Subject | Fan — sotib olinadigan birlik |
 | Topic | Fan ichidagi mavzu |
 | Question bank | Fan bo'yicha savollar to'plami |
-| Question version | Savolning o'zgarmas nusxasi; tarixiy urinishlar aynan shu nusxani ko'rsatadi |
+| Nusxa olib tuzatish | Nashr qilingan savoldagi xatoni tuzatish: yangi savol yaratiladi, eskisi ARCHIVED; tarixiy urinishlar eskisini ko'rsatadi (D53) |
 | Attempt | Bitta test/imtihon urinishi |
 | Subject access | Talabaning fanga kirish huquqi |
 | Sessiya natijasi | Bitta sessiyaning bahosi, qisman ball bilan (05) |

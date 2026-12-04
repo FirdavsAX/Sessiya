@@ -13,73 +13,66 @@
 
 ## 2. Bog'lanishlar sxemasi
 
+Jadvallar bosqichma-bosqich, ularni ishlatadigan vazifa bilan qo'shiladi (D55). Hozir bazada faqat M1 jadvallari bor: `users`, `sessions`, `universities`, `faculties`, `programs`, `student_profiles`. Qolganlari quyida reja sifatida.
+
 ```mermaid
 erDiagram
-  User ||--o{ AuthIdentity : "login usullari"
   User ||--o{ Session : "sessiyalar (max 3 faol)"
   User ||--o| StudentProfile : profil
   University ||--o{ Faculty : ""
   Faculty ||--o{ Program : "yo'nalishlar"
   University ||--o{ Subject : fanlar
-  Program ||--o{ ProgramSubject : "o'quv reja"
-  Subject ||--o{ ProgramSubject : ""
   StudentProfile }o--|| University : ""
+  StudentProfile }o--|| Program : ""
   Subject ||--o{ Topic : mavzular
-  Subject ||--o| SubjectSettings : "sozlamalar"
   Subject ||--o{ Question : savollar
-  Question ||--o{ QuestionVersion : versiyalar
-  QuestionVersion ||--o{ QuestionOption : variantlar
-  Subject ||--o{ QuestionImport : importlar
+  Question ||--o{ QuestionOption : variantlar
   User ||--o{ Purchase : xaridlar
   User ||--o{ SubjectAccess : "kirish huquqlari"
   Subject ||--o{ ActivationCode : kodlar
-  User ||--o{ PointTransaction : "ballar jurnali"
-  User ||--o{ UserSubjectPoints : "fan bo'yicha ballar"
   TestAttempt ||--o{ TestAttempt : "Shadow manbai"
   User ||--o{ TestAttempt : urinishlar
   TestAttempt ||--o{ AttemptQuestion : "berilgan savollar"
-  AttemptQuestion }o--|| QuestionVersion : ""
+  AttemptQuestion }o--|| Question : ""
 ```
 
 ## 3. Jadvallar
 
-### 3.1. Foydalanuvchi va autentifikatsiya
+### 3.1. Foydalanuvchi va autentifikatsiya (M1 ✅)
 
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
-| **User** | `role` (STUDENT/ADMIN/SUPER_ADMIN), `status` (ACTIVE/BLOCKED), `displayName`, `avatarUrl`, `lastLoginAt` | Rollar kengaytirishga ochiq (D20) |
-| **AuthIdentity** | `userId`, `provider` (TELEGRAM/GOOGLE/DEV), `providerUserId`, `username` | Bir user bir nechta login usuliga ega bo'lishi mumkin; Google keyin shu yerga qo'shiladi (D8). `(provider, providerUserId)` noyob |
-| **Session** | `userId`, `refreshTokenHash`, `userAgent`, `ipAddress`, `lastUsedAt`, `expiresAt`, `revokedAt`, `revokeReason` | Refresh token faqat SHA-256 xesh ko'rinishida saqlanadi. Max 3 faol (D9) |
+| **User** | `telegramId` (noyob), `telegramUsername?`, `role` (STUDENT/ADMIN/SUPER_ADMIN), `status` (ACTIVE/BLOCKED), `displayName`, `avatarUrl?`, `lastLoginAt?` | Login faqat Telegram (D8), shuning uchun alohida login usullari jadvali yo'q (D55). Google qo'shilganda alohida qaror. Rollar kengaytirishga ochiq (D20) |
+| **Session** | `userId`, `tokenHash` (noyob), `userAgent?`, `ipAddress?`, `lastUsedAt`, `expiresAt`, `revokedAt?`, `revokeReason?` (LOGOUT/SESSION_LIMIT/USER_BLOCKED) | Cookie'dagi tasodifiy token faqat SHA-256 xesh ko'rinishida saqlanadi (D52). Max 3 faol (D9) |
 
-### 3.2. Akademik tuzilma (P2)
-
-| Jadval | Asosiy maydonlar | Izoh |
-|--------|------------------|------|
-| **University** | `slug`, `name`, `shortName`, `city`, `isActive` | Admin qo'shadi (D7). `isActive=false` bo'lsa talabalarga ko'rinmaydi |
-| **Faculty** | `universityId`, `name`, `isActive` | |
-| **Program** (yo'nalish) | `facultyId`, `name`, `code`, `degreeLevel` (BACHELOR/MASTER), `durationYears` | |
-| **ProgramSubject** (o'quv reja) | `programId`, `subjectId`, `courseYear`, `semester` | Qaysi yo'nalish qaysi kursda qaysi fanni o'qiydi. Fanlarni talabaga tavsiya qilish uchun |
-| **StudentProfile** | `userId`, `universityId`, `programId`, `courseYear` | Minimal (D33). Fakultet yo'nalish orqali aniqlanadi. Profil hech qanday kirishni cheklamaydi (D34) |
-
-### 3.3. Fanlar va savollar
+### 3.2. Akademik tuzilma (M1 ✅)
 
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
-| **Subject** | `universityId`, `name`, `code`, `description`, `priceAmount`, `currency`, `isPublished` | Sotiladigan birlik (D10) |
-| **SubjectSettings** | `subjectId`; imtihon: `examQuestionCount` (25), `examTotalPoints` (30), `examPassPercent` (70), `examTimeLimitMinutes` (25), `examMaxMultipleChoice` (≤ bitta javoblilar soni); `endlessTimeLimitMinutes` (10); `freeSampleCount` (10) | Har fan uchun admin sozlaydi (D21, D26, D29, D37, D41). Qavs ichida standart qiymatlar |
+| **University** | `slug` (noyob), `name`, `city`, `isActive` | Admin qo'shadi (D7). `isActive=false` bo'lsa talabalarga ko'rinmaydi |
+| **Faculty** | `universityId`, `name`, `isActive` | `(universityId, name)` noyob |
+| **Program** (yo'nalish) | `facultyId`, `name`, `isActive` | `(facultyId, name)` noyob. Kod, daraja va h.k. kerak bo'lganda qo'shiladi |
+| **StudentProfile** | `userId` (PK), `universityId`, `programId`, `courseYear` (1–7, bazada CHECK) | Minimal (D33). Fakultet yo'nalish orqali aniqlanadi. Profil hech qanday kirishni cheklamaydi (D34) |
+
+O'quv reja (yo'nalish ↔ fan) jadvali va fan tavsiyasi yo'q (D55).
+
+### 3.3. Fanlar va savollar (M3–M4 da qo'shiladi)
+
+| Jadval | Asosiy maydonlar | Izoh |
+|--------|------------------|------|
+| **Subject** | `universityId`, `name`, `code`, `description`, `priceAmount`, `isPublished`; sozlamalar ustun sifatida: `examQuestionCount` (25), `examTotalPoints` (30), `examPassPercent` (70), `examTimeLimitMinutes` (25), `examMaxMultipleChoice`, `endlessTimeLimitMinutes` (10), `freeSampleCount` (10) | Sotiladigan birlik (D10). Sozlamalarni admin har fan uchun o'zgartiradi (D21, D26, D29, D37, D41, D50); alohida sozlamalar jadvali yo'q |
 | **Topic** | `subjectId`, `name`, `position` | Import faylidagi `#` qatoridan yaratiladi |
-| **Question** | `subjectId`, `topicId?`, `importId?`, `type` (SINGLE_CHOICE/MULTIPLE_CHOICE), `status` (DRAFT/IN_REVIEW/PUBLISHED/ARCHIVED), `difficulty?`, `keywords[]`, `contentHash`, `isSample`, `currentVersionId` | Savolning "kimligi". Matni versiyalarda |
-| **QuestionVersion** | `questionId`, `version`, `text`, `explanation?`, `imageUrl?` | **O'zgarmaydi**. Tahrir — yangi versiya (D13). `imageUrl` hozir bo'sh (D28) |
-| **QuestionOption** | `versionId`, `position`, `text`, `isCorrect`, `imageUrl?` | |
-| **QuestionImport** | `subjectId`, `fileName`, `format` (TEXT/JSON), `status`, `summary` (topilgan, xato, dublikat soni), `uploadedById` | Import tarixi (07) |
+| **Question** | `subjectId`, `topicId?`, `position`, `type` (SINGLE_CHOICE/MULTIPLE_CHOICE), `status` (DRAFT/IN_REVIEW/PUBLISHED/ARCHIVED), `text`, `explanation?`, `contentHash`, `isSample`, `replacesId?` | DRAFT/IN_REVIEW da tahrirlanadi, PUBLISHED bo'lgach o'zgarmaydi. Tuzatish — nusxa (`replacesId` eski savolga), eskisi ARCHIVED (D53). Versiyalar jadvali yo'q |
+| **QuestionOption** | `questionId`, `position`, `text`, `isCorrect` | Nashrdan keyin o'zgarmaydi; savol o'chirilmaydi (`ON DELETE RESTRICT`) |
+
+Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bilan.
 
 ### 3.4. Xaridlar va kirish huquqi
 
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
-| **Purchase** | `userId`, `subjectId`, `amount`, `currency`, `provider` (MANUAL/ACTIVATION_CODE; keyin CLICK va boshqalar), `providerTransactionId?`, `status` (PENDING/PAID/FAILED/CANCELLED/REFUNDED), `paidAt`, `createdById?`, `note?` | Narx xarid paytidagi qiymatda saqlanadi. Qo'lda xaridni kim kiritgani `createdById`, sababi `note` da (P8) |
+| **Purchase** | `userId`, `subjectId`, `amount`, `source` (MANUAL/ACTIVATION_CODE), `status` (PAID/REFUNDED), `paidAt`, `createdById?`, `note?`, `refundedAt?`, `refundedById?`, `refundReason?` | Narx xarid paytidagi qiymatda saqlanadi. Qaytarish shu qatorda (D38, alohida jadval yo'q). Click qo'shilganda maydonlari o'sha vazifada qo'shiladi |
 | **ActivationCode** | `subjectId`, `code` (noyob), `createdById`, `redeemedById?`, `redeemedAt?`, `expiresAt?` | Bir martalik kod (P8) |
-| **Refund** | `purchaseId`, `amount`, `reason`, `createdById`, `createdAt` | Qaytarish tarixi (D38) |
 | **AdminAction** | `adminId`, `action` (GRANT_ACCESS/REVOKE_ACCESS/REFUND/CREATE_CODES/DELETE_USER/...), `targetType`, `targetId`, `note`, `createdAt` | Admin amallari jurnali, o'zgarmaydi (D38) |
 | **SubjectAccess** | `userId`, `subjectId`, `source` (PURCHASE/ADMIN_GRANT/ACTIVATION_CODE), `purchaseId?`, `grantedAt`, `expiresAt` (hozir bo'sh = muddatsiz), `revokedAt?` | "Bu talaba bu fanga kira oladimi?" ning **yagona** manbai. `(userId, subjectId)` noyob (D16) |
 
@@ -87,8 +80,8 @@ erDiagram
 
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
-| **TestAttempt** | `userId`, `subjectId`, `mode` (ALL_QUESTIONS/PRACTICE/SHADOW/ENDLESS/EXAM_SIMULATION), `sourceAttemptId?` (Shadow manbai), `status` (IN_PROGRESS/COMPLETED/EXPIRED/ABANDONED), `configSnapshot`, `totalQuestions`, `score?`, `maxScore`, `scorePercent?`, `passed?`, `startedAt`, `deadlineAt?`, `finishedAt?` | `configSnapshot` — boshlangan paytdagi sozlamalar nusxasi: admin keyin SubjectSettings'ni o'zgartirsa, eski natijalar o'zgarmaydi |
-| **AttemptQuestion** | `attemptId`, `position`, `questionVersionId`, `optionOrder[]`, `selectedOptionIds[]`, `answeredAtSeconds?` (sessiya boshidan soniya, oxirgi tanlov), `score?` (imtihon natijasi uchun, qisman), `isFullyCorrect?`, `sourceAttemptQuestionId?` (Shadow uchun) | Aniq versiya va variantlar tartibi saqlanadi. Ko'p javobli savol uchun bir nechta tanlov. Shadow shu yozuvlardan foydalanadi |
+| **TestAttempt** | `userId`, `subjectId`, `mode` (ALL_QUESTIONS/PRACTICE/SHADOW/ENDLESS/EXAM_SIMULATION), `sourceAttemptId?` (Shadow manbai), `status` (IN_PROGRESS/COMPLETED/EXPIRED/ABANDONED), `configSnapshot`, `totalQuestions`, `score?`, `maxScore`, `scorePercent?`, `passed?`, `pointsAwarded` (standart 0), `startedAt`, `deadlineAt?`, `finishedAt?` | `configSnapshot` — boshlangan paytdagi sozlamalar nusxasi: admin keyin fan sozlamalarini o'zgartirsa, eski natijalar o'zgarmaydi |
+| **AttemptQuestion** | `attemptId`, `position`, `questionId`, `optionOrder[]`, `selectedOptionIds[]`, `answeredAtSeconds?` (sessiya boshidan soniya, oxirgi tanlov), `score?` (imtihon natijasi uchun, qisman), `isFullyCorrect?`, `sourceAttemptQuestionId?` (Shadow uchun) | Savol nashrdan keyin o'zgarmagani uchun `questionId` yetarli; variantlar tartibi saqlanadi. Ko'p javobli savol uchun bir nechta tanlov. Shadow shu yozuvlardan foydalanadi |
 
 | **AllQuestionsProgress** | `userId`, `subjectId`, `topicId`, `lastPosition`, `updatedAt` | All Questions'da to'xtagan joy (D39) |
 
@@ -96,32 +89,26 @@ erDiagram
 
 ### 3.6. Shadow (D44)
 
-Shadow — `mode = SHADOW` bo'lgan oddiy `TestAttempt`; `sourceAttemptId` asl **Practice** urinishiga ishora qiladi. Har asl urinish uchun faqat bitta yakunlangan Shadow saqlanadi: yangisi yakunlanganda oldingisi (o'z javob yozuvlari bilan) bitta tranzaksiyada o'chiriladi. Asl Practice urinishi hech qachon o'chirilmaydi. Uning har `AttemptQuestion` yozuvi asl urinishdagi mos yozuvga (`sourceAttemptQuestionId`) va o'sha `questionVersionId` ga havola qiladi, `optionOrder` asl tartibdan olinadi. Asl javob va vaqt asl yozuvdan o'qiladi (nusxa olinmaydi). Savol matni hech qayerga ko'chirilmaydi. Asl urinish faqat o'qiladi.
+Shadow — `mode = SHADOW` bo'lgan oddiy `TestAttempt`; `sourceAttemptId` asl **Practice** urinishiga ishora qiladi. Har asl urinish uchun faqat bitta yakunlangan Shadow saqlanadi: yangisi yakunlanganda oldingisi (o'z javob yozuvlari bilan) bitta tranzaksiyada o'chiriladi. Asl Practice urinishi hech qachon o'chirilmaydi. Uning har `AttemptQuestion` yozuvi asl urinishdagi mos yozuvga (`sourceAttemptQuestionId`) va o'sha `questionId` ga havola qiladi (savol keyin ARCHIVED bo'lsa ham ko'rsatiladi, D53), `optionOrder` asl tartibdan olinadi. Asl javob va vaqt asl yozuvdan o'qiladi (nusxa olinmaydi). Savol matni hech qayerga ko'chirilmaydi. Asl urinish faqat o'qiladi.
 
-### 3.7. Points va reytinglar (D45–D48)
+### 3.7. Points va reytinglar (D45–D48, D54)
 
-| Jadval | Asosiy maydonlar | Izoh |
-|--------|------------------|------|
-| **PointTransaction** | `userId`, `subjectId`, `activity`, `sourceType`, `sourceId`, `points`, `correctCount`, `createdById?`, `note?` | Ballar jurnali, o'zgarmaydi. `(sourceType, sourceId)` noyob — ikki marta ball berilmaydi |
-| **UserSubjectPoints** | `userId`, `subjectId`, `totalPoints` | Fan bo'yicha yig'indi (profilda ko'rsatiladi) |
-| `User.totalPoints` | | Umumiy points; reyting shu maydon va profil universiteti bo'yicha |
-
-Sessiya natijasi (`TestAttempt.score`, `AttemptQuestion.score`) va competitive points (`PointTransaction`) alohida saqlanadi va alohida hisoblanadi. Batafsil: 08-points-and-rankings.md. Readiness Score jadvali yo'q (D42).
+Alohida jadval yo'q. Points — `TestAttempt.pointsAwarded`: faqat yakunlash tranzaksiyasida bir marta yoziladi, keyin o'zgarmaydi. Fan bo'yicha va umumiy points `SUM` bilan hisoblanadi. Batafsil: 08-points-and-rankings.md. Readiness Score jadvali yo'q (D42).
 
 ## 4. Muhim cheklovlar (bazada yoki servisda tekshiriladi)
 
 | Qoida | Qayerda |
 |-------|---------|
-| Program va Subject bitta universitetga tegishli bo'lishi kerak (ProgramSubject) | Servis |
 | StudentProfile'dagi program tanlangan universitetga tegishli bo'lishi | Servis |
+| Kurs 1–7 oralig'ida | Baza (CHECK) |
+| Nashr qilingan savol va variantlari o'zgarmaydi | Servis + `ON DELETE RESTRICT` |
 | Bepul namuna: sotib olinmagan fanda faqat Practice va faqat `isSample` savollar | Servis |
 | Bitta user + fan uchun faqat bitta SubjectAccess | Baza (noyob indeks) |
-| Bitta Click tranzaksiyasi faqat bir marta qayd etiladi | Baza (`provider + providerTransactionId` noyob) |
 | Faollashtirish kodi faqat bir marta ishlatiladi | Baza + tranzaksiya |
 | Har savolda kamida 2 variant va 1 to'g'ri javob; ko'p javoblida 2+ to'g'ri | Servis (import va tahrir) |
 | Talaba to'g'ri javoblar sonidan ko'p tanlay olmaydi (D27) | Servis |
 | Imtihon muddati o'tgandan keyin javob qabul qilinmaydi | Servis (`deadlineAt`) |
-| Bitta urinish uchun ball faqat bir marta | Baza (noyob indeks) |
+| Bitta urinish uchun ball faqat bir marta | `UPDATE ... WHERE status='IN_PROGRESS'` yakunlash tranzaksiyasida (D54) |
 | Shadow asl urinishni o'zgartirmaydi | Servis |
 | Faol sessiyalar soni ≤ 3 | Servis, user qatori bloklangan tranzaksiyada |
 

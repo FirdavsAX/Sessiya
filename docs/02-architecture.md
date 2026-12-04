@@ -28,18 +28,16 @@ sessiya/
 │  └─ api/                 NestJS — REST API, keyin Socket.IO
 │     ├─ prisma/           schema.prisma, migratsiyalar
 │     └─ src/
-│        ├─ common/        guard'lar, xatolar formati, umumiy dekoratorlar
 │        ├─ config/        env o'zgaruvchilarni tekshirish
 │        ├─ prisma/        PrismaService
 │        └─ modules/       biznes modullar (pastda)
-├─ packages/
-│  └─ contracts/           Zod sxemalar + TypeScript tiplar (web ham, api ham ishlatadi)
 ├─ docs/                   shu hujjatlar
 ├─ pnpm-workspace.yaml
 └─ package.json
 ```
 
-- 💡 Paket menejeri: **pnpm** workspaces. Turborepo/Nx hozircha qo'shilmaydi.
+- 💡 Paket menejeri: **pnpm** workspaces. Turborepo/Nx va umumiy paketlar hozircha qo'shilmaydi (D51).
+- Papkalar (`common/` va h.k.) faqat birinchi kerak bo'lgan vazifada paydo bo'ladi.
 - 💡 Admin panel alohida ilova emas, `apps/web` ichida `/admin` bo'limi (rol bilan himoyalangan). Alohida deploy va kod takrorlanishi bo'lmaydi.
 
 ## 3. Backend modullari
@@ -48,28 +46,28 @@ Har modul o'z ma'lumotlariga egalik qiladi. Boshqa modul ma'lumotiga to'g'ridan-
 
 | Modul | Vazifasi | Bosqich |
 |-------|----------|---------|
-| Auth | Telegram login, sessiyalar, tokenlar | 1 |
+| Auth | Telegram login, cookie sessiyalar (D52) | 1 |
 | Users | Foydalanuvchi va talaba profili | 1 |
-| Academic | Universitet, fakultet, yo'nalish, o'quv reja | 2 |
+| Academic | Universitet, fakultet, yo'nalish | 2 |
 | Subjects | Fan, mavzu, narx, Exam sozlamalari | 2 |
-| Questions | Savollar, versiyalar, javob variantlari, review | 3 |
+| Questions | Savollar, javob variantlari, review, nusxa olib tuzatish (D53) | 3 |
 | QuestionImport | Excel shablonni yuklash, tekshirish, dublikatlar | 3 |
 | Purchases | Click to'lovlari, qo'lda xarid, faollashtirish kodlari | 4 |
 | SubjectAccess | "Bu talaba bu fanga kira oladimi?" — yagona manba | 4 |
 | Testing | All Questions, Practice, Endless rejimlari | 5 |
 | Exam | Exam Simulation, natijalar, tarix | 6 |
 | Testing → Shadow | Practice ichida: oldingi Practice urinishini qayta ishlash | 5–6 |
-| Points / Rankings | Ballar jurnali, universitet reytingi, profildagi fanlar bo'yicha ballar | 6–7 |
+| Points / Rankings | `points_awarded` yig'indilari (D54), universitet reytingi, profildagi fanlar bo'yicha ballar | 6–7 |
 | Duel | Raqobat rejimi (Socket.IO) | 8 |
 | Admin | Yuqoridagilarning admin endpoint'lari (har modul o'z admin controller'iga ega) | 2–4 |
 
 ## 4. Kod qoidalari
 
 - TypeScript `strict`, `any` ishlatilmaydi.
-- Kiruvchi ma'lumotlar `packages/contracts` dagi Zod sxemalar bilan tekshiriladi (NestJS ning `StandardSchemaValidationPipe` orqali). Bir xil sxema frontend formalarida ham ishlatiladi.
+- Kiruvchi ma'lumotlar `apps/api` ichidagi Zod sxemalar bilan tekshiriladi (NestJS ning `StandardSchemaValidationPipe` orqali). Frontend o'z formalarini o'zi tekshiradi; yakuniy tekshiruv backend'da (D51).
 - Biznes mantiq servislarda, controller'lar faqat so'rovni qabul qilib, javob qaytaradi.
 - Muhim amallar (xarid, kirish berish, imtihonni yakunlash) bitta DB tranzaksiyasida.
-- Xato javoblari bitta formatda: `{ statusCode, code, message, details? }`, `code` — o'zgarmas mashina kodi (masalan `SESSION_INVALID`).
+- Xatolar NestJS'ning standart exception'lari bilan (`{ statusCode, message, error }`). Maxsus format kerak bo'lsa alohida qaror bilan (D56).
 - Har modul uchun muhim biznes mantiqqa testlar (Vitest).
 
 ## 5. Deploy va bepul tariflar cheklovlari
@@ -85,9 +83,9 @@ Har modul o'z ma'lumotlariga egalik qiladi. Boshqa modul ma'lumotiga to'g'ridan-
 
 ### Domen va cookie 💡
 
-Vercel (`*.vercel.app`) va Render (`*.onrender.com`) har xil domenlar. Brauzerlar boshqa domendagi cookie'larni bloklaydi, shuning uchun refresh token cookie ishlamay qoladi. Yechim: Next.js `rewrites` orqali `/api/*` so'rovlarini Render'ga yo'naltirish. Brauzer faqat bitta domenni ko'radi.
+Vercel (`*.vercel.app`) va Render (`*.onrender.com`) har xil domenlar. Brauzerlar boshqa domendagi cookie'larni bloklaydi, shuning uchun sessiya cookie'si ishlamay qoladi. Yechim: Next.js `rewrites` orqali `/api/*` so'rovlarini Render'ga yo'naltirish. Brauzer faqat bitta domenni ko'radi, shuning uchun CORS kerak emas. Next.js server komponentlari API'ga so'rov yuborganda kelgan `cookie` sarlavhasini uzatadi.
 
-Socket.IO (Duel, keyinroq) Vercel rewrite orqali o'tmaydi. U to'g'ridan-to'g'ri Render manziliga ulanadi va access token bilan autentifikatsiya qiladi. O'z domenimiz bo'lganda (`sessiya.uz` va `api.sessiya.uz`) bu soddalashadi.
+Socket.IO (Duel, keyinroq) Vercel rewrite orqali o'tmaydi. U to'g'ridan-to'g'ri Render manziliga ulanadi. Cookie u yerga bormaydi, shuning uchun Duel vazifasida qisqa muddatli bir martalik "ws-ticket" endpoint qo'shiladi (D52). O'z domenimiz bo'lganda (`sessiya.uz` va `api.sessiya.uz`) bu soddalashadi.
 
 ### Muhit o'zgaruvchilari (asosiylari)
 
@@ -95,7 +93,6 @@ Socket.IO (Duel, keyinroq) Vercel rewrite orqali o'tmaydi. U to'g'ridan-to'g'ri 
 |-------------|---------|------|
 | `DATABASE_URL` | api | Neon pooled ulanish |
 | `DIRECT_DATABASE_URL` | api | Neon to'g'ridan-to'g'ri ulanish (migratsiyalar uchun) |
-| `JWT_ACCESS_SECRET` | api | Kamida 32 belgi |
 | `TELEGRAM_BOT_TOKEN` | api | BotFather'dan; bo'lmasa Telegram login o'chiq |
 | `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` | web | Login Widget uchun |
 | `API_ORIGIN` | web | Render manzili (rewrite uchun) |
@@ -104,7 +101,8 @@ Socket.IO (Duel, keyinroq) Vercel rewrite orqali o'tmaydi. U to'g'ridan-to'g'ri 
 ### Migratsiyalar
 
 - Lokal: `prisma migrate dev` (lokal Postgres yoki Neon'ning alohida `dev` branch'i).
-- Production: Render build vaqtida `prisma migrate deploy`.
+- Production: Render build vaqtida `prisma migrate deploy` (buyruqlar README'da, D56).
+- Har yangi jadval o'z vazifasining migratsiyasida qo'shiladi (D55).
 - Neon bilan ishlashdan oldin har safar Firdavsdan ruxsat olinadi.
 
 ## 6. Hozircha qo'shilmaydigan narsalar

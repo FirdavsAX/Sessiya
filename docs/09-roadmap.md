@@ -9,16 +9,16 @@ Tartib — bog'liqlik bo'yicha: har qadam oldingilariga tayanadi.
 
 | # | Ish | Baho |
 |---|-----|------|
-| M1 | Monorepo, CI (tip va test tekshiruvi), Prisma sxema, deploy: Vercel + Render + Neon | 0.5 kun |
+| M1 | Monorepo (api + web), CI (tip, lint, test, build), Prisma: faqat users, sessions, universities, faculties, programs, student_profiles (D55), `/api/health`. Deploy Vercel + Render + Neon — T2–T5 dan keyin | 0.5 kun |
 | M2 | Telegram login, max 3 sessiya, rollar, minimal profil (universitet, yo'nalish, kurs) + Figma'dagi login/onboarding ekranlari | 1 kun |
 | M3 | Admin: universitet → fakultet → yo'nalish, fan, mavzu, fan sozlamalari (imtihon, Endless vaqti, namuna soni) | 0.75 kun |
 | M4 | Savollar importi: matn va JSON, xatolar qator raqami bilan, dublikatlar, oldindan ko'rish, nashr qilish; namuna savollar | 1 kun |
-| M5 | Kirish: admin qo'lda fan ochadi/yopadi, faollashtirish kodlari, qaytarish, admin amallari jurnali | 0.75 kun |
+| M5 | Kirish: admin qo'lda fan ochadi/yopadi, faollashtirish kodlari, qaytarish (Purchase qatorida), admin amallari jurnali | 0.75 kun |
 | M6 | Talaba: fanlar katalogi, fan sahifasi, "mening fanlarim" | 0.5 kun |
 | M7 | Umumiy savol ekrani va sessiya natijasi hisoblash (qisman ball, javob vaqti soniyada) — barcha rejimlar shunga tayanadi | 0.5 kun |
 | M8 | Practice → Yangi mashq (+ 10 ta bepul namuna), natija va tarix | 0.5 kun |
 | M9 | Exam Simulation: 25 savol, 25 daqiqa, savollarga qaytish, avtomatik yakunlash, natija (ball + foiz, 70% o'tish), tarix | 1 kun |
-| M10 | Competitive points: faqat o'tgan imtihonlardan, jurnal, takroriy hisoblashdan himoya, "+N ball", profilda umumiy va fanlar bo'yicha ballar | 0.5 kun |
+| M10 | Competitive points: faqat o'tgan imtihonlardan, `points_awarded` (D54), takroriy hisoblashdan himoya, "+N ball", profilda umumiy va fanlar bo'yicha ballar | 0.5 kun |
 | M11 | All Questions (mavzu bo'yicha, oxirgi joy saqlanadi) | 0.5 kun |
 | M12 | Endless (vaqt chegarasi, streak, statistika) | 0.5 kun |
 | M13 | Universitet reytingi (bitta sahifa) | 0.25 kun |
@@ -33,7 +33,7 @@ Tartib — bog'liqlik bo'yicha: har qadam oldingilariga tayanadi.
 |-----|-----------|---------|
 | Click integratsiyasi | Merchant akkaunt yo'q (D31) | To'lov admin orqali yoki kodlar bilan |
 | Duel (2.4 ball), Socket.IO | Keyingi bosqich | Points faqat imtihondan |
-| Savolni panel ichida tahrirlash | MVP'da tuzatish qayta import orqali; model versiyalarga tayyor | Bitta xatoni tuzatish uchun faylni qayta yuklash kerak |
+| Savolni panel ichida tahrirlash | MVP'da tuzatish qayta import yoki "nusxa olib tuzatish" orqali (D53) | Bitta xatoni tuzatish uchun faylni qayta yuklash kerak |
 | "Mening qurilmalarim" sahifasi | 3 sessiya cheklovi backend'da ishlaydi | Talaba boshqa qurilmani o'zi chiqara olmaydi (4-kirishda eng eskisi avtomatik yopiladi) |
 | Admin hisobotlari, statistika | Jurnal yoziladi, ko'rsatish keyin | Admin ma'lumotni bazadan so'raydi |
 | Rasmli savollar | Hozir kerak emas (D28) | — |
@@ -53,7 +53,7 @@ Har qadamdan keyin "tayyor" deb yozasiz, men tekshiraman va keyingisiga o'tamiz.
 | T1 | **GitHub: Claude App** | Hozir | https://github.com/apps/claude/installations/select_target → `FirdavsAX` akkauntini tanlang → "Only select repositories" → `Sessiya` → Install | Men branch push qilib PR ocha olaman |
 | T2 | **Neon loyihasi** | Hozir | neon.com → New Project: nomi `sessiya`, Postgres 17, region **AWS Europe Central (Frankfurt)**. Ichida ikki branch: `main` (production) va `dev` (sinov). Ulanish satrlarini hech kimga yubormang | Ma'lumotlar bazasi tayyor |
 | T3 | **Neon'ga kirishim** | T2 dan keyin | Ikki variant: (a) Claude'dagi Neon ulanishi orqali faqat `dev` branch bilan ishlashimga ruxsat berasiz (migratsiyalarni sinash uchun), yoki (b) men faqat lokal bazada ishlayman, Neon'ga migratsiyalarni Render deploy qiladi. 💡 Tavsiya: (b), sodda va xavfsiz | Kelishilgan usul |
-| T4 | **Render akkaunt** | M1 PR merge bo'lgach | render.com → GitHub bilan kirish → New Web Service → `Sessiya` repo → region **Frankfurt**, instance **Free**. Build/start buyruqlari va env o'zgaruvchilar ro'yxatini PR'da beraman. `DATABASE_URL`, `DIRECT_DATABASE_URL` ni Neon'dan o'zingiz qo'yasiz; `JWT_ACCESS_SECRET` uchun Render'ning "Generate" tugmasi | API ishlaydi |
+| T4 | **Render akkaunt** | M1 PR merge bo'lgach | render.com → GitHub bilan kirish → New Web Service → `Sessiya` repo → region **Frankfurt**, instance **Free**. Build/start buyruqlari va env o'zgaruvchilar ro'yxati README'da ("Render (API) sozlamalari"). `DATABASE_URL`, `DIRECT_DATABASE_URL` ni Neon'dan o'zingiz qo'yasiz | API ishlaydi |
 | T5 | **Vercel akkaunt** | M1 PR merge bo'lgach | vercel.com → GitHub bilan kirish (Hobby) → Add New Project → `Sessiya` → Root Directory `apps/web`. `API_ORIGIN` = Render manzili | Sayt ishlaydi, `*.vercel.app` domeni bor |
 | T6 | **Telegram bot** | Vercel domeni bo'lgach (M2) | Telegram'da @BotFather → `/newbot` → nom va username (masalan `sessiya_uz_bot`) → tokenni **faqat** Render'dagi `TELEGRAM_BOT_TOKEN` ga qo'ying → `/setdomain` → botni tanlang → Vercel domenini yozing. Bot username'ni web'dagi `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` ga qo'ying | Haqiqiy Telegram login ishlaydi |
 | T7 | **Figma** | M2 dan oldin | Claude'ga ulangan Figma akkaunti Sessiya faylini ko'ra olishini tekshiring (fayl shu akkauntga ochiq bo'lsin) va MVP ekranlari qaysi sahifada ekanini ayting | Ekranlar Figma bo'yicha quriladi |

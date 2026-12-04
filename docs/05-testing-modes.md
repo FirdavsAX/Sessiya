@@ -6,7 +6,7 @@
 ## 1. Umumiy qoidalar
 
 - ✅ Javobning to'g'riligi va ball faqat backend'da hisoblanadi (D12).
-- ✅ Har urinish savolning aniq versiyasini va variantlar tartibini saqlaydi, natija keyin o'zgarmaydi (D13).
+- ✅ Har urinish qaysi savollar berilganini va variantlar tartibini saqlaydi, natija keyin o'zgarmaydi (D13). Nashr qilingan savol o'zgarmaydi, tuzatish yangi nusxa bilan (D53), shuning uchun eski urinishlar aynan o'sha matnni ko'rsatadi.
 - 💡 Variantlar tartibi har urinishda aralashtiriladi (shuffle) va shu tartib urinish bilan saqlanadi.
 - 💡 Talaba faqat kirish huquqi bor fan bo'yicha test boshlay oladi.
 
@@ -76,7 +76,7 @@ Shadow **faqat Practice bo'limida** mavjud. Practice ikki tugmadan iborat: **"Ya
 
 Oqim:
 1. Talaba o'zining yakunlangan **Practice** (Yangi mashq) urinishlaridan birini tanlaydi. Exam, Endless, All Questions, Duel va Shadow urinishlari manba bo'la olmaydi; bu rejimlarda Shadow tugmasi yo'q.
-2. Tizim aynan o'sha savollarni, o'sha tartibda, o'sha savol versiyalari va variantlar tartibi bilan qayta chiqaradi.
+2. Tizim aynan o'sha savollarni, o'sha tartibda va variantlar tartibi bilan qayta chiqaradi. Savol keyin ARCHIVED bo'lgan bo'lsa ham Shadow'da ko'rsatiladi (D53).
 3. Asl urinishda tanlangan javob(lar) oldindan belgilangan bo'ladi.
 4. Har savol yonida asl javob sessiya boshlanganidan necha soniyadan keyin tanlangani ko'rsatiladi.
 5. Talaba asl javobni qoldiradi yoki boshqasini tanlaydi.
@@ -85,8 +85,8 @@ Oqim:
 8. **Har asl Practice urinishi uchun faqat eng so'nggi Shadow natijasi saqlanadi**: yangi Shadow oldingisini almashtiradi. Almashtirish faqat yangi Shadow yakunlanganda; tugallanmagan Shadow eski natijani o'chirmaydi (D49).
 
 Texnik qoidalar:
-- Har urinish savolida saqlanadi: tanlangan variant(lar), tanlash vaqti (sessiya boshidan soniya), savol versiyasi, o'rni.
-- Savol matni ko'chirilmaydi: Shadow urinishi asl urinish savollari va o'zgarmas savol versiyalariga havola qiladi.
+- Har urinish savolida saqlanadi: tanlangan variant(lar), tanlash vaqti (sessiya boshidan soniya), savol, o'rni.
+- Savol matni ko'chirilmaydi: Shadow urinishi asl urinish savollari va o'zgarmas (nashr qilingan) savollarga havola qiladi.
 - Javob o'zgartirilgan bo'lsa, oxirgi tanlov va uning vaqti saqlanadi.
 - 💡 Vaqt chegarasi yo'q; o'tgan vaqt ko'rsatiladi.
 - Har doim **asl Practice** urinishidagi javoblar va vaqtlar ko'rsatiladi (oldingi Shadow'niki emas).

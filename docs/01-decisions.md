@@ -18,7 +18,7 @@
 | D10 | Fanlar alohida-alohida sotiladi | Firdavs |
 | D11 | Readiness score va Competitive rating alohida saqlanadi | Loyiha yo'riqnomasi |
 | D12 | To'g'ri javoblar, ruxsatlar, xaridlar, reytinglar faqat backend'da hisoblanadi | Loyiha yo'riqnomasi |
-| D13 | Savollar versiyalanadi; tarixiy urinishlar o'zgarmaydi | Loyiha yo'riqnomasi |
+| D13 | Tarixiy urinishlar o'zgarmaydi. ~~Savollar versiyalanadi~~ → D53 | Loyiha yo'riqnomasi; D53 bilan yangilandi |
 | D14 | Kod bosqichma-bosqich yoziladi; avval hujjatlar kelishiladi | Firdavs, 2026-12-04 |
 | D15 | Kod GitHub'dagi `FirdavsAX/Sessiya` repoda, PR orqali. Lokal ish papkasi: `C:\Users\hp\OneDrive\Ishchi stol\IT\Practise\Sessiya` | Firdavs |
 | D16 | Sotib olingan fanga kirish hozircha **muddatsiz** (cheksiz) | Firdavs, Q2 |
@@ -56,14 +56,20 @@
 | D48 | Practice, Shadow va Endless points bermaydi va reytingga ta'sir qilmaydi; lekin o'z sessiya natijasi/statistikasini hisoblab ko'rsatadi | Firdavs, Q33 (yangilandi) |
 | D49 | Yangi Shadow eski Shadow natijasini faqat **yakunlanganda** almashtiradi; tugallanmagan Shadow eski natijani o'chirmaydi | Firdavs, B1 |
 | D50 | O'tish chegarasi standart 70%, admin fan uchun o'zgartira oladi | Firdavs, B2 |
+| D51 | `packages/contracts` yo'q. Zod sxemalar `apps/api` ichida; web o'z formalarini o'zi tekshiradi, backend baribir yakuniy tekshiradi. Umumiy paket faqat aniq takrorlanish paydo bo'lganda, alohida qaror bilan (P1 qisman o'zgardi) | Firdavs, PR #2 auditi (S1) |
+| D52 | Login sessiyasi: bitta tasodifiy token `HttpOnly; Secure; SameSite=Lax` cookie'da (Domain atributisiz), bazada faqat SHA-256 xeshi. Har so'rovda bazadan tekshiriladi (bloklash va 4-kirish darhol ishlaydi). `last_used_at` faqat 5 daqiqadan ko'p o'tgan bo'lsa yangilanadi. GET so'rovlar holatni o'zgartirmaydi. Next.js server komponentlari cookie'ni API'ga uzatadi. Duel (Socket.IO) uchun keyin qisqa muddatli "ws-ticket" endpoint qo'shiladi. JWT va refresh token yo'q (P3 o'rniga) | Firdavs, S2 |
+| D53 | Savol versiyalari jadvali yo'q. Savol DRAFT/IN_REVIEW holatida tahrirlanadi, PUBLISHED bo'lgach o'zgarmaydi (variantlari ham, `ON DELETE RESTRICT`). Tuzatish — admin "nusxa olib tuzatish": eski savol ARCHIVED, yangisi o'sha mavzu, o'rin va `is_sample` bilan. Dublikat tekshiruvi ARCHIVED savollarni hisobga olmaydi. Shadow va tarix arxivlangan savolni ham ko'rsatadi (D13 yangilandi) | Firdavs, S3 |
+| D54 | Points alohida jurnal jadvalida emas: `test_attempts.points_awarded DECIMAL NOT NULL DEFAULT 0`, faqat yakunlash tranzaksiyasida (`UPDATE ... WHERE status='IN_PROGRESS'`) bir marta yoziladi va keyin o'zgarmaydi. Yig'indilar `SUM` bilan. MVP'da admin ball tuzatishi yo'q | Firdavs, S4 |
+| D55 | Jadvallar faqat ularni ishlatadigan vazifada, o'z migratsiyasi bilan qo'shiladi. M1 sxemasi: users (`telegram_id` bilan, alohida auth_identities yo'q), sessions, universities, faculties, programs, student_profiles. O'quv reja (program_subjects) va fan tavsiyasi yo'q (P2 qisman o'zgardi) | Firdavs, S5 |
+| D56 | Maxsus xato formati, CORS, `render.yaml`, alohida AGENTS.md fayllari yo'q: NestJS'ning standart xatolari; brauzer API'ga Next.js rewrite orqali (bitta domen); Render buyruqlari README'da; agent qoidalari ildizdagi CLAUDE.md'da | Firdavs, S6 |
 
 ## Takliflar 💡 (tasdiqlash kerak)
 
 | # | Taklif | Nega | Muqobil |
 |---|--------|------|---------|
-| P1 | Monorepo: `apps/web` (Next.js), `apps/api` (NestJS), `packages/contracts` (umumiy Zod sxemalar va tiplar). Paket menejeri pnpm | Oddiy, frontend va backend bir xil validatsiyadan foydalanadi | Turborepo/Nx — hozircha ortiqcha |
-| P2 | Akademik tuzilma: University → Faculty → Program (yo'nalish) + kurs raqami. Fan universitetga tegishli, yo'nalishlarga "o'quv reja" jadvali orqali bog'lanadi | Ko'pchilik O'zbekiston universitetlariga mos, sodda | Har xil chuqurlikdagi daraxt (universal, lekin murakkabroq) |
-| P3 | Telegram Login Widget; access token 15 daqiqa, refresh token 30 kun (httpOnly cookie), har refresh'da almashtiriladi | Standart, xavfsiz, qo'shimcha servis talab qilmaydi | — |
+| P1 | Monorepo: `apps/web` (Next.js), `apps/api` (NestJS). Paket menejeri pnpm. ~~`packages/contracts`~~ → D51 | Oddiy, frontend va backend bir xil validatsiyadan foydalanadi | Turborepo/Nx — hozircha ortiqcha |
+| P2 | Akademik tuzilma: University → Faculty → Program (yo'nalish) + kurs raqami. Fan universitetga tegishli. ~~O'quv reja jadvali~~ → D55 | Ko'pchilik O'zbekiston universitetlariga mos, sodda | Har xil chuqurlikdagi daraxt (universal, lekin murakkabroq) |
+| P3 | Telegram Login Widget. ~~Access/refresh token~~ → D52 (cookie sessiya) | Standart, xavfsiz, qo'shimcha servis talab qilmaydi | — |
 | P4 | 4-sessiya ochilganda eng uzoq ishlatilmagan sessiya avtomatik yopiladi | Talaba yangi telefondan kira oladi, akkaunt ulashish cheklanadi | Yangi loginni rad etib, "avval boshqa qurilmadan chiqing" deyish |
 | P5 | Local development uchun faqat dev muhitida ishlaydigan test login | Telegram Login Widget localhost'da ishlamaydi | ngrok bilan haqiqiy bot |
 | P6 | Pul summalari butun so'mda (Int), valyuta UZS | Oddiy, yaxlitlash xatosi yo'q | — |
