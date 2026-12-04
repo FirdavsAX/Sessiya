@@ -48,8 +48,8 @@ Profil ataylab minimal. Tavsiya etilgan maydonlar (Q30):
 | Maydon | Majburiy? | Nega kerak |
 |--------|-----------|------------|
 | Universitet | Ha | Talabaga o'z universiteti fanlarini ko'rsatish; keyinchalik universitet ichidagi reyting |
-| Yo'nalish | Ha | Talabani aniqlash va keyingi statistika uchun. Fan tavsiyasi yo'q (D55). Fakultet alohida so'ralmaydi: yo'nalish orqali aniqlanadi (interfeysda fakultet faqat ro'yxatni qisqartirish uchun filtr) |
-| Kurs (1–7) | Ha | Fanlarni tartiblash uchun. Bazada 1–7 oralig'i tekshiriladi |
+| Yo'nalish | Ha | Talabani aniqlash va keyingi statistika uchun. Fan tavsiyasi yo'q (D55). Fakultet yo'q (D63) |
+| Kurs va semestr | Ha | Yo'nalishdagi admin qo'shgan "N-kurs M-semestr" variantlaridan biri (D63). Fanlar semestrga bog'liq |
 
 Ism va rasm Telegram'dan avtomatik olinadi (ism o'zgartirilishi mumkin), ular "akademik" maydon emas.
 

@@ -5,6 +5,11 @@
   --color-text-muted: #686868;
   --color-text-subtle: #858585;
   --color-accent: #97480c;
+  --color-primary: #f28c28;
+  --color-primary-soft: #fff3e7;
+  --color-border: #eaeaea;
+  --color-surface-muted: #f0f0ee;
+  --color-surface-disabled: #f8f8f7;
   --color-telegram: #2aabee;
   --color-telegram-busy: rgba(42, 171, 238, 0.72);
   --color-error-text: #b3261e;

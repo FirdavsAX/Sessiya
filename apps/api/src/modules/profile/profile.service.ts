@@ -4,8 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 
 export const updateProfileSchema = z.object({
   universityId: z.uuid(),
-  programId: z.uuid(),
-  courseYear: z.number().int().min(1).max(7),
+  programTermId: z.uuid(),
 });
 export type UpdateProfile = z.infer<typeof updateProfileSchema>;
 
@@ -18,14 +17,26 @@ export interface Option {
   name: string;
 }
 
-export interface ProfileView {
-  university: Option;
-  faculty: Option;
-  program: Option;
-  courseYear: number;
+/** A programme's course + semester, e.g. course 1, semester 2 (D63). */
+export interface Term {
+  id: string;
+  course: number;
+  semester: number;
 }
 
-/** Student profile (D33) and the active academic lists the onboarding form needs. */
+export interface ProgramOption extends Option {
+  terms: Term[];
+}
+
+export interface ProfileView {
+  university: Option;
+  program: Option;
+  term: Term;
+}
+
+const termSelect = { id: true, course: true, semester: true } as const;
+
+/** Student profile (D33, D63) and the active academic lists the onboarding form needs. */
 @Injectable()
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
@@ -38,24 +49,17 @@ export class ProfileService {
     });
   }
 
-  async listFaculties(universityId: string): Promise<Option[]> {
+  /** Active programmes of an active university, each with its active terms. */
+  async listPrograms(universityId: string): Promise<ProgramOption[]> {
     const university = await this.prisma.university.findFirst({ where: { id: universityId, isActive: true } });
     if (!university) throw new NotFoundException();
-    return this.prisma.faculty.findMany({
-      where: { universityId, isActive: true },
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    });
-  }
-
-  async listPrograms(facultyId: string): Promise<Option[]> {
-    const faculty = await this.prisma.faculty.findFirst({
-      where: { id: facultyId, isActive: true, university: { isActive: true } },
-    });
-    if (!faculty) throw new NotFoundException();
     return this.prisma.program.findMany({
-      where: { facultyId, isActive: true },
-      select: { id: true, name: true },
+      where: { universityId, isActive: true },
+      select: {
+        id: true,
+        name: true,
+        terms: { where: { isActive: true }, select: termSelect, orderBy: [{ course: 'asc' }, { semester: 'asc' }] },
+      },
       orderBy: { name: 'asc' },
     });
   }
@@ -63,30 +67,29 @@ export class ProfileService {
   async get(userId: string): Promise<ProfileView | null> {
     const profile = await this.prisma.studentProfile.findUnique({
       where: { userId },
-      include: { university: true, program: { include: { faculty: true } } },
+      include: { university: true, programTerm: { include: { program: true } } },
     });
     if (!profile) return null;
-    const { university, program } = profile;
+    const { university, programTerm: term } = profile;
     return {
       university: { id: university.id, name: university.name },
-      faculty: { id: program.faculty.id, name: program.faculty.name },
-      program: { id: program.id, name: program.name },
-      courseYear: profile.courseYear,
+      program: { id: term.program.id, name: term.program.name },
+      term: { id: term.id, course: term.course, semester: term.semester },
     };
   }
 
-  /** Creates or replaces the profile. The programme must be active and belong to the university. */
+  /** Creates or replaces the profile. The term and its programme must be active and belong to the university. */
   async upsert(userId: string, input: UpdateProfile): Promise<ProfileView> {
-    const program = await this.prisma.program.findFirst({
+    const term = await this.prisma.programTerm.findFirst({
       where: {
-        id: input.programId,
+        id: input.programTermId,
         isActive: true,
-        faculty: { isActive: true, universityId: input.universityId, university: { isActive: true } },
+        program: { isActive: true, universityId: input.universityId, university: { isActive: true } },
       },
     });
-    if (!program) throw new BadRequestException('Program does not belong to an active university');
+    if (!term) throw new BadRequestException('Term does not belong to an active university');
 
-    const data = { universityId: input.universityId, programId: input.programId, courseYear: input.courseYear };
+    const data = { universityId: input.universityId, programTermId: input.programTermId };
     await this.prisma.studentProfile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
     const view = await this.get(userId);
     if (!view) throw new NotFoundException();

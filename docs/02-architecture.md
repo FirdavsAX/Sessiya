@@ -48,7 +48,7 @@ Har modul o'z ma'lumotlariga egalik qiladi. Boshqa modul ma'lumotiga to'g'ridan-
 |-------|----------|---------|
 | Auth | Telegram login, cookie sessiyalar (D52) | 1 |
 | Users | Foydalanuvchi va talaba profili | 1 |
-| Academic | Universitet, fakultet, yo'nalish | 2 |
+| Academic | Universitet, yo'nalish | 2 |
 | Subjects | Fan, mavzu, narx, Exam sozlamalari | 2 |
 | Questions | Savollar, javob variantlari, review, nusxa olib tuzatish (D53) | 3 |
 | QuestionImport | Excel shablonni yuklash, tekshirish, dublikatlar | 3 |
