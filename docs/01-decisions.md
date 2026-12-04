@@ -64,7 +64,7 @@
 | D56 | Maxsus xato formati, CORS, `render.yaml`, alohida AGENTS.md fayllari yo'q: NestJS'ning standart xatolari; brauzer API'ga Next.js rewrite orqali (bitta domen); Render buyruqlari README'da; agent qoidalari ildizdagi CLAUDE.md'da | Firdavs, S6 |
 | D57 | Shadow manbai — talabaning shu fandagi **eng so'nggi yakunlangan Practice** urinishi (tanlab bo'lmaydi). Har fan Practice'i uchun **bitta** Shadow natijasi saqlanadi; yangisi oldingisini almashtiradi (D49 bo'yicha faqat yakunlanganda). D44'dagi "har asl Practice urinishi uchun" qoidasining o'rnini bosadi | Firdavs, 2026-12-04 |
 | D58 | Practice'dan tugatmasdan chiqib ketilsa, urinish **avtomatik yakunlanadi** (javob berilganlar bo'yicha natija) | Firdavs, 2026-12-04 |
-| D59 | Endless'da **vaqt chegarasi yo'q**. Avtomatik yakunlanmaydi: chiqib ketilsa jarayon saqlanadi va keyin davom ettiriladi; urinish faqat talaba o'zi tugatganda yakunlanadi | Firdavs, 2026-12-04 (yangilandi) |
+| D59 | Endless'da **vaqt chegarasi yo'q**. Avtomatik yakunlanmaydi: chiqib ketilsa jarayon saqlanadi va keyin davom ettiriladi; urinish faqat talaba o'zi tugatganda yakunlanadi. Har javobdan keyin darhol to'g'ri javob va natija ko'rsatiladi | Firdavs, 2026-12-04 (yangilandi) |
 | D60 | Ko'p javobli savollarda **checkbox**, bitta javoblilarda radio ko'rinishi | Firdavs, 2026-12-04 |
 | D61 | Pastki menyuda **Arena** tabi bor; birinchi versiyada "Tez kunda" sahifasi. Duel va reytingdagi Wins/Losses ustunlari Duel bilan birga qo'shiladi. Umumiy reyting ro'yxat ko'rinishida | Firdavs, 2026-12-04 |
 
