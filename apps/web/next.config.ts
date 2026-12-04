@@ -8,6 +8,10 @@ const apiOrigin = process.env.API_ORIGIN ?? 'http://localhost:4000';
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // The admin panel opens on its first section.
+  async redirects() {
+    return [{ source: '/admin', destination: '/admin/universities', permanent: false }];
+  },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }];
   },

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getMe } from '@/lib/api';
 import LogoutButton from './logout-button';
@@ -21,6 +22,11 @@ async function Greeting() {
   return (
     <>
       <p>Salom, {me.displayName}!</p>
+      {me.role !== 'STUDENT' && (
+        <p>
+          <Link href="/admin">Admin panel</Link>
+        </p>
+      )}
       <LogoutButton />
     </>
   );
