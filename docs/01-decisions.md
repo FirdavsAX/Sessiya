@@ -67,6 +67,7 @@
 | D59 | Endless'da **vaqt chegarasi yo'q**. Avtomatik yakunlanmaydi: chiqib ketilsa jarayon saqlanadi va keyin davom ettiriladi; urinish faqat talaba o'zi tugatganda yakunlanadi. Har javobdan keyin darhol to'g'ri javob va natija ko'rsatiladi | Firdavs, 2026-12-04 (yangilandi) |
 | D60 | Ko'p javobli savollarda **checkbox**, bitta javoblilarda radio ko'rinishi | Firdavs, 2026-12-04 |
 | D61 | Pastki menyuda **Arena** tabi bor; birinchi versiyada "Tez kunda" sahifasi. Duel va reytingdagi Wins/Losses ustunlari Duel bilan birga qo'shiladi. Umumiy reyting ro'yxat ko'rinishida | Firdavs, 2026-12-04 |
+| D62 | Login **Telegram bot** orqali (deep link `t.me/<bot>?start=<kod>` + bot'dagi tasdiqlash tugmasi + webhook), Telegram Login Widget o'rniga: widget'ning tasdiqlash xabari Chrome, Edge, Opera va telefonda yetib kelmadi (Telegram tomonidagi ma'lum muammo). Bir martalik so'rov 5 daqiqa, sir brauzer cookie'sida, bazada faqat xesh; yangi jadval `telegram_login_requests`. Webhook Render'da ishga tushganda avtomatik ro'yxatdan o'tadi | Firdavs, 2026-12-04 |
 
 ## Takliflar 💡 (tasdiqlash kerak)
 

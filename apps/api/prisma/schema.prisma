@@ -40,8 +40,9 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime   @updatedAt @map("updated_at")
 
-  sessions Session[]
-  profile  StudentProfile?
+  sessions           Session[]
+  profile            StudentProfile?
+  telegramLogins TelegramLoginRequest[]
 
   @@map("users")
 }
@@ -73,6 +74,28 @@ model Session {
 
   @@index([userId, revokedAt])
   @@map("sessions")
+}
+
+/// Telegram bot login (D62). The site starts a request and opens
+/// t.me/<bot>?start=<start_code>; the student confirms it in the bot; the
+/// browser that holds the secret (an HttpOnly cookie, only its SHA-256 is
+/// stored) then exchanges it once for a session. Valid for 5 minutes.
+model TelegramLoginRequest {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  secretHash  String    @unique @map("secret_hash")
+  startCode   String    @unique @map("start_code")
+  /// Set when the student confirms in the bot.
+  userId      String?   @map("user_id") @db.Uuid
+  confirmedAt DateTime? @map("confirmed_at")
+  /// Set once, when the browser exchanges the request for a session.
+  consumedAt  DateTime? @map("consumed_at")
+  expiresAt   DateTime  @map("expires_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@map("telegram_login_requests")
 }
 
 // ─────────────────────────── Academic structure ────────────────────────────

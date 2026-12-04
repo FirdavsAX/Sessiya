@@ -19,7 +19,7 @@ pnpm dev        # web: http://localhost:3001, api: http://localhost:4000/api/hea
 
 ### Lokal test login
 
-Telegram widget `localhost` da ishlamaydi. `apps/api/.env` da `AUTH_DEV_LOGIN_ENABLED=true` bo'lsa (faqat `NODE_ENV=development`):
+Telegram webhook `localhost` ga yetib kelmaydi. `apps/api/.env` da `AUTH_DEV_LOGIN_ENABLED=true` bo'lsa (faqat `NODE_ENV=development`):
 
 ```bash
 curl -i -X POST http://localhost:4000/api/auth/dev \
@@ -48,4 +48,4 @@ Keyingi adminlarni SUPER_ADMIN panel orqali tayinlaydi (M3).
 - Build command: `corepack enable && pnpm install --frozen-lockfile && pnpm --filter "@sessiya/api..." build && pnpm --filter @sessiya/api db:deploy`
 - Start command: `node apps/api/dist/main.js`
 - Health check path: `/api/health`
-- Environment: `DATABASE_URL` (Neon pooled), `DIRECT_DATABASE_URL` (Neon direct, migratsiyalar uchun), `NODE_ENV=production`, `TELEGRAM_BOT_TOKEN`
+- Environment: `DATABASE_URL` (Neon pooled), `DIRECT_DATABASE_URL` (Neon direct, migratsiyalar uchun), `NODE_ENV=production`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` (`sessiya_app_bot`), `TELEGRAM_WEBHOOK_SECRET` (o'zingiz yaratgan tasodifiy satr: 32+ belgi, faqat harf, raqam, `_` va `-`). Render o'zi beradigan `RENDER_EXTERNAL_URL` bo'yicha API ishga tushganda bot webhook'ini `/api/telegram/webhook` ga ulaydi
