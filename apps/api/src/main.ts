@@ -1,3 +1,4 @@
+import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { ENV, type Env } from './config/env.js';
@@ -15,6 +16,8 @@ async function bootstrap(): Promise<void> {
   // The browser reaches the API only through the Next.js /api rewrite, so
   // there is no CORS configuration.
   app.setGlobalPrefix('api');
+  // Validates every parameter declared with `{ schema }` (Zod).
+  app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableShutdownHooks();
   await app.listen(app.get<Env>(ENV).PORT);
 }
