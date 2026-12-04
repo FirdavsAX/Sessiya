@@ -241,6 +241,20 @@
   background: var(--color-surface-disabled);
 }
 
+.option[aria-disabled='true'] {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+.soon {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+}
+
 .option[aria-selected='true'] {
   color: var(--color-accent);
   font-weight: 600;

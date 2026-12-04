@@ -162,7 +162,7 @@ export default function OnboardingForm({
             <Combobox
               label="Yo'nalish"
               placeholder={university ? "Yo'nalish nomini qidiring" : 'Avval universitetni tanlang'}
-              options={programs ?? []}
+              options={(programs ?? []).map((p) => ({ ...p, soon: p.terms.length === 0 }))}
               value={program}
               disabled={!university || programs === null}
               onChange={(option) => {
