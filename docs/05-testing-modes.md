@@ -63,26 +63,26 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 | Rejim | Qoidalar |
 |-------|----------|
 | **All Questions** (D39) | Fandagi barcha nashr qilingan savollar mavzu bo'yicha tartiblangan. Talabaning oxirgi joyi (har mavzu bo'yicha) saqlanadi, keyingi safar shu joydan davom etadi. Vaqt chegarasi yo'q |
-| **Practice → Yangi mashq** (D40) | Talaba mavzu(lar)ni va 10 / 20 / 30 savolni tanlaydi; savollar tanlangan doirada yangi tasodifiy tartibda. "To'g'ri javobni darhol ko'rsatish" talaba yoqadigan sozlama (D22). Oxirida sessiya natijasi ko'rsatiladi va saqlanadi |
-| **Endless** (D41) | Fandan tasodifiy savollar ketma-ket, talaba to'xtatguncha **yoki vaqt tugaguncha** (standart 10 daqiqa, admin sozlaydi). Har javobdan keyin to'g'ri javob ko'rsatiladi; joriy va eng yaxshi streak. Bir urinishda savol takrorlanmaydi. Oxirida statistika: javoblar soni, to'g'rilar, eng yaxshi streak |
+| **Practice → Yangi mashq** (D40) | Talaba mavzu(lar)ni va 10 / 20 / 30 savolni tanlaydi; savollar tanlangan doirada yangi tasodifiy tartibda. "To'g'ri javobni darhol ko'rsatish" talaba yoqadigan sozlama (D22). Oxirida sessiya natijasi ko'rsatiladi va saqlanadi. Tugatmasdan chiqib ketilsa, urinish avtomatik yakunlanadi (D58) |
+| **Endless** (D41) | Fandan tasodifiy savollar ketma-ket, talaba to'xtatguncha **yoki vaqt tugaguncha** (standart 10 daqiqa, admin sozlaydi). Har javobdan keyin to'g'ri javob ko'rsatiladi; joriy va eng yaxshi streak. Bir urinishda savol takrorlanmaydi. Chiqib ketilsa urinish saqlanadi va keyin davom ettiriladi; chiqib ketilgan paytda vaqt to'xtaydi (D59). Oxirida statistika: javoblar soni, to'g'rilar, eng yaxshi streak |
 | **Practice → Oldingi urinishni qayta ishlash (Shadow)** (D44) | Pastdagi bo'limga qarang |
-| **Duel** | Keyinroq |
+| **Duel** | Keyinroq. Pastki menyuda Arena tabi "Tez kunda" sahifasi bilan (D61) |
 
 💡 Nega Endless uchun 10 daqiqa: o'rtacha 20–40 savolga yetadi, bitta tanaffusga sig'adi, streak motivatsiyasi saqlanadi va server tomonidan aniq yakun nuqtasi bo'ladi.
 
-### Practice → Oldingi urinishni qayta ishlash (Shadow) ✅ (D44)
+### Practice → Oldingi urinishni qayta ishlash (Shadow) ✅ (D44, D57)
 
 Shadow **faqat Practice bo'limida** mavjud. Practice ikki tugmadan iborat: **"Yangi mashq"** va **"Oldingi urinishni qayta ishlash"**. Eski "Shadow Battle" (Duel mexanikasi bilan) g'oyasi bekor qilingan.
 
 Oqim:
-1. Talaba o'zining yakunlangan **Practice** (Yangi mashq) urinishlaridan birini tanlaydi. Exam, Endless, All Questions, Duel va Shadow urinishlari manba bo'la olmaydi; bu rejimlarda Shadow tugmasi yo'q.
+1. Manba — talabaning shu fandagi **eng so'nggi yakunlangan Practice** (Yangi mashq) urinishi; tanlab bo'lmaydi (D57). Exam, Endless, All Questions, Duel va Shadow urinishlari manba bo'la olmaydi; bu rejimlarda Shadow tugmasi yo'q.
 2. Tizim aynan o'sha savollarni, o'sha tartibda va variantlar tartibi bilan qayta chiqaradi. Savol keyin ARCHIVED bo'lgan bo'lsa ham Shadow'da ko'rsatiladi (D53).
 3. Asl urinishda tanlangan javob(lar) oldindan belgilangan bo'ladi.
 4. Har savol yonida asl javob sessiya boshlanganidan necha soniyadan keyin tanlangani ko'rsatiladi.
 5. Talaba asl javobni qoldiradi yoki boshqasini tanlaydi.
 6. Oxirida yangi natija ko'rsatiladi, asl natija bilan solishtiriladi.
 7. Shadow natijasi alohida saqlanadi va asl Practice urinishiga bog'lanadi; asl urinish hech qachon o'chirilmaydi va o'zgartirilmaydi.
-8. **Har asl Practice urinishi uchun faqat eng so'nggi Shadow natijasi saqlanadi**: yangi Shadow oldingisini almashtiradi. Almashtirish faqat yangi Shadow yakunlanganda; tugallanmagan Shadow eski natijani o'chirmaydi (D49).
+8. **Har fan Practice'i uchun bitta Shadow natijasi saqlanadi** (D57): yangi Shadow oldingisini almashtiradi. Almashtirish faqat yangi Shadow yakunlanganda; tugallanmagan Shadow eski natijani o'chirmaydi (D49).
 
 Texnik qoidalar:
 - Har urinish savolida saqlanadi: tanlangan variant(lar), tanlash vaqti (sessiya boshidan soniya), savol, o'rni.
