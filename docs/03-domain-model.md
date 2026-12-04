@@ -21,8 +21,7 @@ erDiagram
   User ||--o| StudentProfile : profil
   University ||--o{ Program : "yo'nalishlar"
   Program ||--o{ ProgramTerm : "kurs + semestr"
-  ProgramTerm }o--o{ Subject : "M3: program_term_subjects"
-  University ||--o{ Subject : fanlar
+  ProgramTerm ||--o{ Subject : "fanlar (D64)"
   StudentProfile }o--|| University : ""
   StudentProfile }o--|| ProgramTerm : ""
   Subject ||--o{ Topic : mavzular
@@ -55,13 +54,13 @@ erDiagram
 | **ProgramTerm** (kurs + semestr) | `programId`, `course` (1–7), `semester` (1–2, kurs ichida), `isActive` | `(programId, course, semester)` noyob, bazada CHECK. Admin bittadan qo'shadi, oldindan yaratilmaydi (D63) |
 | **StudentProfile** | `userId` (PK), `universityId`, `programTermId` | Minimal (D33). Semestr shu universitetning faol yo'nalishiga tegishli bo'lishi kerak (serverda tekshiriladi). Profil hech qanday kirishni cheklamaydi (D34) |
 
-Semestr ↔ fan bog'lanishi (`program_term_subjects`) M3 da, fanlar bilan birga qo'shiladi (D63). Fan tavsiyasi yo'q (D55).
+Fan bitta semestrga tegishli (D64); `subjects` M3 da qo'shiladi. Fan tavsiyasi yo'q (D55).
 
 ### 3.3. Fanlar va savollar (M3–M4 da qo'shiladi)
 
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
-| **Subject** | `universityId`, `name`, `code`, `description`, `priceAmount`, `isPublished`; sozlamalar ustun sifatida: `examQuestionCount` (25), `examTotalPoints` (30), `examPassPercent` (70), `examTimeLimitMinutes` (25), `examMaxMultipleChoice`, `endlessTimeLimitMinutes` (10), `freeSampleCount` (10) | Sotiladigan birlik (D10). Sozlamalarni admin har fan uchun o'zgartiradi (D21, D26, D29, D37, D41, D50); alohida sozlamalar jadvali yo'q |
+| **Subject** | `programTermId` (D64; universitet va yo'nalish shu orqali), `name`, `code`, `description`, `priceAmount`, `isPublished`; sozlamalar ustun sifatida: `examQuestionCount` (25), `examTotalPoints` (30), `examPassPercent` (70), `examTimeLimitMinutes` (25), `examMaxMultipleChoice`, `endlessTimeLimitMinutes` (10), `freeSampleCount` (10) | Sotiladigan birlik (D10). Sozlamalarni admin har fan uchun o'zgartiradi (D21, D26, D29, D37, D41, D50); alohida sozlamalar jadvali yo'q |
 | **Topic** | `subjectId`, `name`, `position` | Import faylidagi `#` qatoridan yaratiladi |
 | **Question** | `subjectId`, `topicId?`, `position`, `type` (SINGLE_CHOICE/MULTIPLE_CHOICE), `status` (DRAFT/IN_REVIEW/PUBLISHED/ARCHIVED), `text`, `explanation?`, `contentHash`, `isSample`, `replacesId?` | DRAFT/IN_REVIEW da tahrirlanadi, PUBLISHED bo'lgach o'zgarmaydi. Tuzatish — nusxa (`replacesId` eski savolga), eskisi ARCHIVED (D53). Versiyalar jadvali yo'q |
 | **QuestionOption** | `questionId`, `position`, `text`, `isCorrect` | Nashrdan keyin o'zgarmaydi; savol o'chirilmaydi (`ON DELETE RESTRICT`) |
