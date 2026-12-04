@@ -1,0 +1,80 @@
+# 01 — Qarorlar jurnali va ochiq savollar
+
+> Yangi qaror qabul qilinganda shu yerga qo'shiladi. Taklif faqat Firdavs tasdiqlagandan keyin "Tasdiqlangan"ga o'tadi.
+
+## Tasdiqlangan qarorlar ✅
+
+| # | Qaror | Manba |
+|---|-------|-------|
+| D1 | Frontend: Next.js, React, TypeScript | Firdavs, 2026-12-04 |
+| D2 | Backend: NestJS (TypeScript), REST API | Firdavs |
+| D3 | Ma'lumotlar bazasi: PostgreSQL (Neon) + Prisma | Firdavs |
+| D4 | Real-time: Socket.IO (Duel uchun, keyinroq) | Firdavs |
+| D5 | Arxitektura: Modular Monolith, Monorepo | Firdavs |
+| D6 | Birinchi kundan ko'p universitetli model | Firdavs |
+| D7 | Universitet, akademik tuzilma, fan va savollarni admin panel orqali admin qo'shadi; hech biri kodda yozilmaydi | Firdavs |
+| D8 | Login faqat Telegram orqali; Google keyinroq | Loyiha yo'riqnomasi |
+| D9 | Bitta foydalanuvchiga ko'pi bilan 3 ta faol sessiya | Loyiha yo'riqnomasi |
+| D10 | Fanlar alohida-alohida sotiladi | Firdavs |
+| D11 | Readiness score va Competitive rating alohida saqlanadi | Loyiha yo'riqnomasi |
+| D12 | To'g'ri javoblar, ruxsatlar, xaridlar, reytinglar faqat backend'da hisoblanadi | Loyiha yo'riqnomasi |
+| D13 | Savollar versiyalanadi; tarixiy urinishlar o'zgarmaydi | Loyiha yo'riqnomasi |
+| D14 | Kod bosqichma-bosqich yoziladi; avval hujjatlar kelishiladi | Firdavs, 2026-12-04 |
+| D15 | Kod GitHub'dagi `FirdavsAX/Sessiya` repoda, PR orqali. Lokal ish papkasi: `C:\Users\hp\OneDrive\Ishchi stol\IT\Practise\Sessiya` | Firdavs |
+| D16 | Sotib olingan fanga kirish hozircha **muddatsiz** (cheksiz) | Firdavs, Q2 |
+| D17 | Onlayn to'lov: **Click**. Bundan tashqari admin qo'lda kirish bera oladi (qo'lda xarid yoki faollashtirish kaliti orqali) | Firdavs, Q3 |
+| D18 | Til: faqat o'zbek, lotin yozuvi (yangi alifbo) — interfeys ham, savollar ham | Firdavs, Q4 |
+| D19 | Faqat web. Telegram Mini App hozircha yo'q; Telegram bot keyin ko'rib chiqiladi. Login dizayni Figma'da | Firdavs, Q5 |
+| D20 | Rollar: `STUDENT`, `ADMIN`, `SUPER_ADMIN`. Qo'shimcha rollar keyin, tizim kengaytirishga ochiq | Firdavs, Q6 |
+| D21 | Exam Simulation sozlamalari (savollar soni, vaqt, o'tish bali va h.k.) har bir fan uchun admin tomonidan alohida beriladi. Savol turlari fanga qarab har xil bo'lishi mumkin | Firdavs, Q7 |
+| D22 | Practice rejimida to'g'ri javobni darhol ko'rsatish talabaning o'zi yoqadigan sozlama (ikkala variant ham bor) | Firdavs, Q8 |
+| D23 | Hosting: Vercel Hobby (web), Render Free (API), Neon Free (DB). Hozircha pulli rejim yoqilmaydi | Firdavs, Q9 |
+| D24 | Savollar import formatini Claude ishlab chiqadi; admin shu shablon bo'yicha faylni tahrirlab yuklaydi. JSON fayl qabul qilinadi | Firdavs, Q10 |
+| D25 | Savol turlari: bitta javobli va ko'p javobli (MVP), keyin boshqa turlar ham qo'shiladi | Firdavs, Q12 |
+| D26 | **Imtihon natijasi** qisman ball bilan: savolning maksimal qiymati 1.2; ko'p javobli savolda 1.2 to'g'ri javoblar orasida teng bo'linadi (2 ta → 0.6 dan, 3 ta → 0.4 dan); har topilgan to'g'ri javob o'z ulushini beradi; noto'g'ri tanlangan variant ball bermaydi. Standart imtihon: 25 savol, jami 30. Natija ball va foizda ko'rsatiladi; **70% va yuqori — o'tdi**, 70% dan past — o'tmadi (o'tmagan natija ham saqlanadi va ko'rsatiladi). Ko'p javoblilar soni bitta javoblilardan oshmaydi | Firdavs, Q14, Q32, A5 (yangilandi 2026-12-04 20:04) |
+| D27 | Ko'p javobli savolda to'g'ri javoblar sonidan ko'p tanlab bo'lmaydi; kam tanlansa "yetarlicha tanlanmadi" deb ogohlantiriladi | Firdavs, Q15 |
+| D28 | Rasmlar hozircha yo'q, lekin model va import format keyin qo'shishga tayyor | Firdavs, Q16 |
+| D29 | Exam Simulation vaqti standart 25 daqiqa; talaba oldingi savollarga qaytib javobni o'zgartira oladi | Firdavs, Q17–Q18 |
+| D30 | Takliflar P1–P8, P10 tasdiqlandi | Firdavs, 2026-12-04 |
+| D31 | Click merchant akkaunt yo'q. MVP'da xarid faqat admin qo'lda yoki faollashtirish kodi orqali. Click keyin alohida modul sifatida; arxitektura boshqa to'lov provayderlariga ham tayyor | Firdavs |
+| D32 | Hozircha Vercel Hobby. Haqiqiy to'lov yoki tijorat faoliyati boshlanishidan oldin hosting qayta baholanadi | Firdavs |
+| D33 | Profil minimal: 2–3 ta asosiy akademik maydon (tavsiya: 04-hujjat) | Firdavs |
+| D34 | Talaba platformadagi istalgan fanni sotib ola oladi; kurs/yo'nalish bo'yicha cheklov yo'q. Profil o'zgarsa ham xaridlar va kirish huquqlari saqlanadi | Firdavs |
+| D35 | Max 3 faol sessiya; 4-qurilmada eng uzoq ishlatilmagan sessiya yopiladi (P4 tasdiqlandi) | Firdavs |
+| D36 | Akkauntni o'chirish MVP'da faqat admin qo'lda; talabaga o'zi o'chirish funksiyasi yo'q | Firdavs |
+| D37 | Sotib olinmagan fandan 10 ta bepul namuna savol, faqat Practice rejimida. Butun bazaga kirish berilmaydi | Firdavs |
+| D38 | Pulni qaytarish admin qo'lda; har qaytarish va uning tarixi yoziladi | Firdavs |
+| D39 | All Questions: mavzu bo'yicha tartiblangan, oxirgi joy saqlanadi | Firdavs |
+| D40 | Practice → Yangi mashq: mavzu + 10/20/30 savol, tasodifiy tartib; sessiya natijasi hisoblanadi, ko'rsatiladi va saqlanadi; points va reytingga ta'sir qilmaydi | Firdavs, Q33 (yangilandi) |
+| D41 | Endless: vaqt chegarasi (standart 10 daqiqa, admin sozlaydi), talaba to'xtatguncha yoki vaqt tugaguncha; har javobdan keyin to'g'ri javob, streak; o'z statistikasini ko'rsatadi; points va reytingga ta'sir qilmaydi | Firdavs, Q33 (yangilandi) |
+| D42 | Readiness Score MVP'dan butunlay olib tashlandi. Competitive Rating o'rniga oddiy points tizimi (D45) | Firdavs, Q36 (yangilandi) |
+| D43 | Qat'iy muddat yoki kunma-kun cheklov yo'q. All Questions, Endless, reytinglar va Shadow — boshlang'ich ishga tushirish doirasida. Asosiysi — ishonchli tugatish; 1–2 kun qo'shimcha bo'lishi mumkin | Firdavs, Q38 (yangilandi) |
+| D44 | Shadow — **faqat Practice bo'limida**. Practice: (1) Yangi mashq, (2) Shadow. Shadow manbai faqat oldingi **Practice** urinishi; Exam, Endless, All Questions, Duel'da Shadow yo'q. Aynan o'sha savollar va tartib, asl javoblar oldindan belgilangan, asl tanlash vaqti ko'rsatiladi, talaba javobni qoldiradi yoki o'zgartiradi. Savol matni ko'chirilmaydi. Asl Practice urinishi hech qachon o'chirilmaydi va o'zgartirilmaydi. **Har asl Practice urinishi uchun faqat eng so'nggi Shadow natijasi saqlanadi**; yangisi oldingisini almashtiradi | Firdavs, Q37, A3, A6 (yangilandi) |
+| D45 | **Competitive points** imtihon natijasidan alohida (bazada ham, mantiqda ham). Exam Simulation: har **to'liq to'g'ri** javob uchun 1.2; Duel (keyin): faqat **g'olibga**, har to'liq to'g'ri javob uchun 2.4; yutqazgan 0. Points **faqat o'tgan (≥70%) imtihonlardan** reytingga qo'shiladi; o'tmagan imtihon points bermaydi. Takroriy imtihonlar ham ball beradi, chegara yo'q (MVP). Vaqti tugab yakunlangan imtihon ham shu qoida bo'yicha. Faqat backend hisoblaydi | Firdavs, Q35, A1, A4, A5 (yangilandi) |
+| D46 | Elo/Glicko, so'nish, og'irlik koeffitsientlari va murakkab formulalar yo'q | Firdavs |
+| D47 | Reyting bitta: foydalanuvchilar **universitet bo'yicha** umumiy points bilan. Fakultet, kurs, fan va boshqa reyting sahifalari yo'q. Profilda umumiy points va fanlar bo'yicha taqsimot ko'rsatiladi; bu reyting points'ining o'zi (bitta raqam, faqat o'tgan imtihonlardan). Ballar jurnali, auditi va takroriy hisoblashdan himoya shart | Firdavs, Q34, A2 (yangilandi) |
+| D48 | Practice, Shadow va Endless points bermaydi va reytingga ta'sir qilmaydi; lekin o'z sessiya natijasi/statistikasini hisoblab ko'rsatadi | Firdavs, Q33 (yangilandi) |
+| D49 | Yangi Shadow eski Shadow natijasini faqat **yakunlanganda** almashtiradi; tugallanmagan Shadow eski natijani o'chirmaydi | Firdavs, B1 |
+| D50 | O'tish chegarasi standart 70%, admin fan uchun o'zgartira oladi | Firdavs, B2 |
+
+## Takliflar 💡 (tasdiqlash kerak)
+
+| # | Taklif | Nega | Muqobil |
+|---|--------|------|---------|
+| P1 | Monorepo: `apps/web` (Next.js), `apps/api` (NestJS), `packages/contracts` (umumiy Zod sxemalar va tiplar). Paket menejeri pnpm | Oddiy, frontend va backend bir xil validatsiyadan foydalanadi | Turborepo/Nx — hozircha ortiqcha |
+| P2 | Akademik tuzilma: University → Faculty → Program (yo'nalish) + kurs raqami. Fan universitetga tegishli, yo'nalishlarga "o'quv reja" jadvali orqali bog'lanadi | Ko'pchilik O'zbekiston universitetlariga mos, sodda | Har xil chuqurlikdagi daraxt (universal, lekin murakkabroq) |
+| P3 | Telegram Login Widget; access token 15 daqiqa, refresh token 30 kun (httpOnly cookie), har refresh'da almashtiriladi | Standart, xavfsiz, qo'shimcha servis talab qilmaydi | — |
+| P4 | 4-sessiya ochilganda eng uzoq ishlatilmagan sessiya avtomatik yopiladi | Talaba yangi telefondan kira oladi, akkaunt ulashish cheklanadi | Yangi loginni rad etib, "avval boshqa qurilmadan chiqing" deyish |
+| P5 | Local development uchun faqat dev muhitida ishlaydigan test login | Telegram Login Widget localhost'da ishlamaydi | ngrok bilan haqiqiy bot |
+| P6 | Pul summalari butun so'mda (Int), valyuta UZS | Oddiy, yaxlitlash xatosi yo'q | — |
+| P7 | Redis, navbatlar, fayl xotirasi hozircha yo'q; kerak bo'lganda qo'shiladi | Arzon va sodda | — |
+| P8 | Admin qo'lda kirish berishning ikki usuli: (a) talabaga to'g'ridan-to'g'ri fan ochish (izoh bilan, masalan "naqd to'ladi"); (b) fan uchun bir martalik **faollashtirish kodlari** yaratish, talaba kodni kiritib fanni ochadi | (a) tez yordam uchun, (b) naqd sotuv va aksiyalar uchun | Faqat (a) |
+| P10 | Import ikki formatda: matn formati (`##` savol, `+` to'g'ri, `-` noto'g'ri, `#` mavzu) va JSON. Batafsil: 07-question-bank.md | Mavjud baza matn ko'rinishida, JSON esa aniq tuzilma | Faqat JSON |
+
+## Ochiq savollar ❓
+
+Hozircha yo'q. Yangi savollar ish davomida shu yerga qo'shiladi.
+
+## Bajarilgan savollar (tarix)
+
+Q1–Q10 javoblari 2026-12-04 da D7, D16–D24 sifatida kiritildi. Q12 — D25. Q14–Q16 — D26–D28. Q17–Q18 — D29. Q0–Q28 javoblari (2026-12-04, 18:29) — D30–D43. Q32–Q38 (2026-12-04, 19:53) — D26, D40–D48 yangilandi. A1–A6 (2026-12-04, 20:04) — D26, D44, D45, D47 yangilandi. B1–B3 (20:07) — D45, D47, D49, D50.
