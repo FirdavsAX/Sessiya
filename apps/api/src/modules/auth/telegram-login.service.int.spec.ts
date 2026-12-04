@@ -1,0 +1,111 @@
+// Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
+import { loadEnv } from '../../config/env.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { SessionsService } from './sessions.service.js';
+import type { TelegramBot, TelegramUpdate } from './telegram-bot.js';
+import { BOT_TEXT, LOGIN_REQUEST_TTL_MS, TelegramLoginService } from './telegram-login.service.js';
+
+const url = process.env.TEST_DATABASE_URL;
+
+class FakeBot {
+  sent: { chatId: number; text: string; button?: string }[] = [];
+  answers: string[] = [];
+  async sendMessage(chatId: number, text: string, markup?: { inline_keyboard: { callback_data: string }[][] }) {
+    this.sent.push({ chatId, text, button: markup?.inline_keyboard[0]?.[0]?.callback_data });
+  }
+  async answerCallbackQuery(_id: string, text?: string) {
+    this.answers.push(text ?? '');
+  }
+  async editMessageText() {}
+  async setWebhook() {}
+}
+
+describe.skipIf(!url)('TelegramLoginService (database)', () => {
+  let prisma: PrismaService;
+  let bot: FakeBot;
+  let login: TelegramLoginService;
+  const telegramId = 900_000_000 + Math.floor(Math.random() * 1_000_000);
+  const from = { id: telegramId, first_name: 'Ali', last_name: 'Valiyev', username: 'ali' };
+  const base = new Date('2026-12-04T12:00:00Z');
+  const at = (ms: number) => new Date(base.getTime() + ms);
+
+  const startCommand = (code: string): TelegramUpdate => ({
+    update_id: 1,
+    message: { message_id: 1, chat: { id: telegramId, type: 'private' }, from, text: `/start ${code}` },
+  });
+  const pressConfirm = (data: string): TelegramUpdate => ({
+    update_id: 2,
+    callback_query: { id: 'q', from, data, message: { message_id: 5, chat: { id: telegramId } } },
+  });
+  const codeOf = (loginUrl: string) => new URL(loginUrl).searchParams.get('start')!;
+
+  beforeAll(() => {
+    const env = loadEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: url,
+      TELEGRAM_BOT_TOKEN: '1:test',
+      TELEGRAM_BOT_USERNAME: 'sessiya_test_bot',
+      TELEGRAM_WEBHOOK_SECRET: 'test-secret-0123456789',
+    });
+    prisma = new PrismaService(env);
+    bot = new FakeBot();
+    login = new TelegramLoginService(env, prisma, new SessionsService(prisma), bot as unknown as TelegramBot);
+  });
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { telegramId: BigInt(telegramId) } });
+    await prisma.$disconnect();
+  });
+  beforeEach(() => {
+    bot.sent = [];
+    bot.answers = [];
+  });
+
+  it('logs in after the student confirms in the bot, exactly once', async () => {
+    const { secret, url: link } = await login.start(base);
+    expect(link).toMatch(/^https:\/\/t\.me\/sessiya_test_bot\?start=[A-Za-z0-9_-]{22}$/);
+    expect(await login.check(secret, {}, at(1000))).toEqual({ status: 'pending' });
+
+    await login.handleUpdate(startCommand(codeOf(link)), at(2000));
+    expect(bot.sent[0]).toMatchObject({ text: BOT_TEXT.confirm, button: `login:${codeOf(link)}` });
+    expect(await login.check(secret, {}, at(3000))).toEqual({ status: 'pending' });
+
+    await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(4000));
+    expect(bot.answers).toEqual([BOT_TEXT.confirmed]);
+
+    const result = await login.check(secret, {}, at(5000));
+    expect(result.status).toBe('ok');
+    const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: BigInt(telegramId) } });
+    expect(user).toMatchObject({ displayName: 'Ali Valiyev', telegramUsername: 'ali' });
+
+    // The same secret cannot be used again, and the link cannot be confirmed again.
+    expect(await login.check(secret, {}, at(6000))).toEqual({ status: 'gone' });
+    await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(7000));
+    expect(bot.answers.at(-1)).toBe(BOT_TEXT.expired);
+  });
+
+  it('rejects expired requests and unknown secrets', async () => {
+    const { secret, url: link } = await login.start(base);
+    const late = at(LOGIN_REQUEST_TTL_MS + 1);
+    await login.handleUpdate(startCommand(codeOf(link)), late);
+    expect(bot.sent[0]?.text).toBe(BOT_TEXT.expired);
+    await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), late);
+    expect(bot.answers).toEqual([BOT_TEXT.expired]);
+    expect(await login.check(secret, {}, late)).toEqual({ status: 'gone' });
+    expect(await login.check('unknown', {}, base)).toEqual({ status: 'gone' });
+  });
+
+  it('answers a bare /start with help and ignores other text', async () => {
+    await login.handleUpdate({ ...startCommand(''), message: { ...startCommand('').message!, text: '/start' } }, base);
+    await login.handleUpdate({ ...startCommand(''), message: { ...startCommand('').message!, text: 'salom' } }, base);
+    expect(bot.sent.map((m) => m.text)).toEqual([BOT_TEXT.help]);
+  });
+
+  it('keeps a renamed display name on later logins', async () => {
+    await prisma.user.update({ where: { telegramId: BigInt(telegramId) }, data: { displayName: 'Ali V.' } });
+    const { secret, url: link } = await login.start(base);
+    await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(1000));
+    expect((await login.check(secret, {}, at(2000))).status).toBe('ok');
+    const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: BigInt(telegramId) } });
+    expect(user.displayName).toBe('Ali V.');
+  });
+});

@@ -2,20 +2,22 @@
 
 > Holat: **Qoralama**. ✅ tasdiqlangan, 💡 taklif, ❓ ochiq savol (savollar 01-decisions.md da jamlangan).
 
-## 1. Login ✅ (D8, D19)
+## 1. Login ✅ (D8, D19, D62)
 
-- Faqat **Telegram Login Widget** orqali, oddiy web saytda. Mini App yo'q.
+- Faqat **Telegram bot** orqali, oddiy web saytda. Mini App yo'q.
+- Telegram Login Widget ishlatilmaydi: 2026-yilda uning tasdiqlash xabari ko'p hollarda yetib kelmadi (D62).
 - Login sahifasi dizayni Figma'da.
-- Telegram bot hali yo'q; ishga tushirishdan oldin BotFather'da yaratiladi va sayt domeni botga ulanadi (`/setdomain`). Bot tokeni faqat server `.env` faylida saqlanadi.
+- Bot: `@sessiya_app_bot`. Bot tokeni va webhook siri faqat server muhitida (Render env) saqlanadi.
 
 ### Oqim
 
-1. Talaba "Telegram orqali kirish" tugmasini bosadi, Telegram oynasida tasdiqlaydi.
-2. Brauzer Telegram imzolagan ma'lumotni (`id`, ism, username, rasm, `auth_date`, `hash`) API'ga yuboradi.
-3. API imzoni bot tokeni bilan tekshiradi (HMAC-SHA256) va `auth_date` 24 soatdan eski emasligini tekshiradi.
-4. Telegram `id` bo'yicha foydalanuvchi topiladi yoki yangisi yaratiladi.
-5. Yangi sessiya ochiladi, sessiya cookie'si o'rnatiladi.
-6. Profil to'ldirilmagan bo'lsa, talaba profil (onboarding) sahifasiga yo'naltiriladi.
+1. Talaba "Telegram orqali kirish" tugmasini bosadi. API bir martalik kirish so'rovi yaratadi: maxfiy kalit brauzerga `HttpOnly` cookie (`__Host-tglogin`) bo'lib yoziladi, bazada faqat SHA-256 xeshi saqlanadi; brauzerga `t.me/<bot>?start=<kod>` havolasi qaytadi. So'rov 5 daqiqa amal qiladi.
+2. Telegram'da bot ochiladi, talaba **Start** bosadi. Bot "Kirishni tasdiqlash" tugmali xabar yuboradi.
+3. Talaba tasdiqlaydi. Telegram bu bosishni webhook orqali API'ga yuboradi (`X-Telegram-Bot-Api-Secret-Token` sarlavhasi tekshiriladi). Telegram `id` bo'yicha foydalanuvchi topiladi yoki yangisi yaratiladi va so'rovga bog'lanadi.
+4. Sayt sahifasi shu vaqt davomida har 2 soniyada so'rov holatini tekshiradi (cookie bilan). Tasdiqlangan so'rov **bir marta** sessiyaga almashtiriladi va sessiya cookie'si o'rnatiladi.
+5. Profil to'ldirilmagan bo'lsa, talaba profil (onboarding) sahifasiga yo'naltiriladi.
+
+Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, havolani ko'rgan boshqa odam u orqali sessiya ola olmaydi. Bot xabari talabaga tugmani faqat o'zi saytda kirishni boshlagan bo'lsa bosishni eslatadi.
 
 ## 2. Sessiyalar ✅ (D52, P4)
 
@@ -33,7 +35,7 @@
 
 ## 3. Development uchun test login 💡 (P5)
 
-Telegram widget `localhost` da ishlamaydi. Faqat `NODE_ENV=development` va `AUTH_DEV_LOGIN_ENABLED=true` bo'lganda ishlaydigan test login bo'ladi. Production'da kod darajasida o'chirilgan.
+Telegram webhook `localhost` ga yetib kelmaydi. Faqat `NODE_ENV=development` va `AUTH_DEV_LOGIN_ENABLED=true` bo'lganda ishlaydigan test login bo'ladi. Production'da kod darajasida o'chirilgan.
 
 ## 4. Rollar ✅ (D20)
 
