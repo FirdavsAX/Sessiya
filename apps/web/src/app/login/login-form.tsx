@@ -19,14 +19,39 @@ async function requestLink(): Promise<string | null> {
   }
 }
 
+/** True when this browser already has a confirmed login: the check sets the session cookie. */
+async function finishConfirmedLogin(): Promise<boolean> {
+  try {
+    const res = await fetch('/api/auth/telegram/check', { method: 'POST' });
+    return res.status === 204;
+  } catch {
+    return false;
+  }
+}
+
+/** On load: finish a confirmed login ('signed-in'), or start a new one (its link, or null on failure). */
+async function prepare(): Promise<'signed-in' | string | null> {
+  return (await finishConfirmedLogin()) ? 'signed-in' : requestLink();
+}
+
+/** True when the browser is signed in (another tab may have finished the login). */
+async function isSignedIn(): Promise<boolean> {
+  try {
+    return (await fetch('/api/me')).ok;
+  } catch {
+    return false;
+  }
+}
+
 // One request at a time: every start replaces the browser's login cookie, so
 // two overlapping starts (React runs effects twice in development) would
 // leave the page with a link that does not match the cookie.
-let inflight: Promise<string | null> | null = null;
-function fetchLink(): Promise<string | null> {
-  inflight ??= requestLink().finally(() => setTimeout(() => (inflight = null)));
-  return inflight;
+let inflight: Promise<'signed-in' | string | null> | null = null;
+function once<T extends 'signed-in' | string | null>(run: () => Promise<T>): Promise<T> {
+  inflight ??= run().finally(() => setTimeout(() => (inflight = null)));
+  return inflight as Promise<T>;
 }
+const fetchLink = () => once(requestLink);
 
 /**
  * Telegram bot login (D62): the API gives a t.me link and keeps a secret in
@@ -50,34 +75,38 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
       if (!url) setState('error');
     });
 
-  // A link is prepared up front so the button is a plain link: Telegram
-  // then opens without a popup blocker getting in the way.
-  useEffect(() => {
-    let active = true;
-    void fetchLink().then((url) => {
-      if (!active) return;
-      setLink(url);
-      if (!url) setState('error');
-    });
-    return () => {
-      active = false;
-      stopPolling();
-    };
-  }, []);
-
   function signedIn() {
     stopPolling();
     router.replace('/');
     router.refresh();
   }
 
+  // The bot's "Saytga qaytish" button opens this page, maybe in a new tab:
+  // first finish a login confirmed in Telegram, otherwise prepare a link up
+  // front so the button is a plain link and no popup blocker gets in the way.
+  useEffect(() => {
+    let active = true;
+    void once(prepare).then((result) => {
+      if (!active) return;
+      if (result === 'signed-in') return signedIn();
+      setLink(result);
+      if (!result) setState('error');
+    });
+    return () => {
+      active = false;
+      stopPolling();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
+  }, []);
+
   async function poll() {
     try {
       const res = await fetch('/api/auth/telegram/check', { method: 'POST' });
       if (res.status === 204) return signedIn();
       if (res.status !== 202) {
-        // Expired or already used: offer a fresh link.
+        // Used by another tab (the bot's button) or expired.
         stopPolling();
+        if (await isSignedIn()) return signedIn();
         setState('error');
         setLink(null);
         return void loadLink();
