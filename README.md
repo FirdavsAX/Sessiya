@@ -17,10 +17,35 @@ pnpm db:migrate
 pnpm dev        # web: http://localhost:3001, api: http://localhost:4000/api/health
 ```
 
+### Lokal test login
+
+Telegram widget `localhost` da ishlamaydi. `apps/api/.env` da `AUTH_DEV_LOGIN_ENABLED=true` bo'lsa (faqat `NODE_ENV=development`):
+
+```bash
+curl -i -X POST http://localhost:4000/api/auth/dev \
+  -H 'content-type: application/json' \
+  -d '{"telegramId": 1, "displayName": "Test", "role": "STUDENT"}'
+```
+
+Javobdagi `__Host-sid` cookie bilan boshqa so'rovlar yuboriladi. Production'da bu endpoint umuman yo'q (404).
+
+## Birinchi SUPER_ADMIN
+
+1. Saytga Telegram orqali bir marta kiring (akkaunt yaratiladi).
+2. O'z Telegram id'ingizni bilib oling (masalan, @userinfobot).
+3. O'z kompyuteringizda, Neon'ning **direct** ulanish satri bilan:
+
+```bash
+pnpm install && pnpm --filter @sessiya/api build
+DATABASE_URL='<Neon direct satri>' pnpm --filter @sessiya/api admin:grant-super-admin <telegram_id>
+```
+
+Keyingi adminlarni SUPER_ADMIN panel orqali tayinlaydi (M3).
+
 ## Render (API) sozlamalari
 
 - Runtime: Node 22, region Frankfurt
 - Build command: `corepack enable && pnpm install --frozen-lockfile && pnpm --filter "@sessiya/api..." build && pnpm --filter @sessiya/api db:deploy`
 - Start command: `node apps/api/dist/main.js`
 - Health check path: `/api/health`
-- Environment: `DATABASE_URL` (Neon pooled), `DIRECT_DATABASE_URL` (Neon direct, migratsiyalar uchun), `NODE_ENV=production`
+- Environment: `DATABASE_URL` (Neon pooled), `DIRECT_DATABASE_URL` (Neon direct, migratsiyalar uchun), `NODE_ENV=production`, `TELEGRAM_BOT_TOKEN`

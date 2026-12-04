@@ -1,6 +1,6 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
 import { PrismaService } from '../../prisma/prisma.service.js';
-import type { Env } from '../../config/env.js';
+import { loadEnv } from '../../config/env.js';
 import { SessionsService } from './sessions.service.js';
 import { LAST_USED_UPDATE_MS, SESSION_TTL_MS } from './session-token.js';
 
@@ -12,7 +12,7 @@ describe.skipIf(!url)('SessionsService (database)', () => {
   let userId: string;
 
   beforeAll(() => {
-    prisma = new PrismaService({ NODE_ENV: 'test', PORT: 0, DATABASE_URL: url ?? '' } satisfies Env);
+    prisma = new PrismaService(loadEnv({ NODE_ENV: 'test', DATABASE_URL: url }));
     sessions = new SessionsService(prisma);
   });
   afterAll(async () => {
