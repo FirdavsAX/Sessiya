@@ -50,33 +50,35 @@ export class ExamService {
   /** Continues the unfinished exam, or starts a new one only when none is open (D86). */
   async start(userId: string, subjectId: string): Promise<{ id: string }> {
     await this.access.forMode(userId, subjectId, 'EXAM_SIMULATION');
-    const open = await this.findOpen(userId, subjectId);
-    if (open) return { id: open.id };
-
-    const subject = await this.prisma.subject.findUnique({
-      where: { id: subjectId },
-      select: { examQuestionCount: true, examTimeLimitMinutes: true, examTotalPoints: true, examPassPercent: true, examMaxMultipleChoice: true },
-    });
-    if (!subject) throw new NotFoundException('Subject not found');
-    const pool = await this.prisma.question.findMany({
-      where: { subjectId, status: 'PUBLISHED' },
-      select: { id: true, type: true },
-    });
-    const maxMultiple = Math.min(subject.examMaxMultipleChoice, Math.floor(subject.examQuestionCount / 2));
-    const picked = pickExamQuestions(pool, subject.examQuestionCount, maxMultiple);
-    if (!picked) throw new BadRequestException('Imtihon hozircha mavjud emas');
-
-    return this.attempts.start({
-      userId,
-      subjectId,
-      mode: 'EXAM_SIMULATION',
-      questionIds: picked.map((q) => q.id),
-      config: {
-        totalPoints: Number(subject.examTotalPoints),
-        passPercent: subject.examPassPercent,
-        timeLimitMinutes: subject.examTimeLimitMinutes,
+    return this.attempts.startOnce(
+      { userId, subjectId, mode: 'EXAM_SIMULATION' },
+      () => this.findOpen(userId, subjectId),
+      async () => {
+        const subject = await this.prisma.subject.findUnique({
+          where: { id: subjectId },
+          select: { examQuestionCount: true, examTimeLimitMinutes: true, examTotalPoints: true, examPassPercent: true, examMaxMultipleChoice: true },
+        });
+        if (!subject) throw new NotFoundException('Subject not found');
+        const pool = await this.prisma.question.findMany({
+          where: { subjectId, status: 'PUBLISHED' },
+          select: { id: true, type: true },
+        });
+        const maxMultiple = Math.min(subject.examMaxMultipleChoice, Math.floor(subject.examQuestionCount / 2));
+        const picked = pickExamQuestions(pool, subject.examQuestionCount, maxMultiple);
+        if (!picked) throw new BadRequestException('Imtihon hozircha mavjud emas');
+        return {
+          userId,
+          subjectId,
+          mode: 'EXAM_SIMULATION',
+          questionIds: picked.map((q) => q.id),
+          config: {
+            totalPoints: Number(subject.examTotalPoints),
+            passPercent: subject.examPassPercent,
+            timeLimitMinutes: subject.examTimeLimitMinutes,
+          },
+        };
       },
-    });
+    );
   }
 
   /** Active exam, next exam's rules and finished exams, newest first. */

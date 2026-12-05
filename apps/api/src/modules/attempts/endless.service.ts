@@ -37,17 +37,21 @@ export class EndlessService {
   /** Continues the unfinished Endless of this subject, or starts a new one. */
   async start(userId: string, subjectId: string): Promise<{ id: string }> {
     await this.access.forMode(userId, subjectId, 'ENDLESS');
-    const open = await this.findOpen(userId, subjectId);
-    if (open) return open;
-    const pool = await this.prisma.question.findMany({ where: { subjectId, status: 'PUBLISHED' }, select: { id: true } });
-    if (pool.length === 0) throw new BadRequestException('No questions');
-    return this.attempts.start({
-      userId,
-      subjectId,
-      mode: 'ENDLESS',
-      questionIds: shuffle(pool).map((q) => q.id),
-      config: { totalPoints: Math.round(pool.length * QUESTION_VALUE * 100) / 100 },
-    });
+    return this.attempts.startOnce(
+      { userId, subjectId, mode: 'ENDLESS' },
+      () => this.findOpen(userId, subjectId),
+      async () => {
+        const pool = await this.prisma.question.findMany({ where: { subjectId, status: 'PUBLISHED' }, select: { id: true } });
+        if (pool.length === 0) throw new BadRequestException('No questions');
+        return {
+          userId,
+          subjectId,
+          mode: 'ENDLESS',
+          questionIds: shuffle(pool).map((q) => q.id),
+          config: { totalPoints: Math.round(pool.length * QUESTION_VALUE * 100) / 100 },
+        };
+      },
+    );
   }
 
   /** The unfinished Endless and the finished ones with their statistics, newest first. */
