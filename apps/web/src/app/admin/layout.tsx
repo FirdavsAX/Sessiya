@@ -11,7 +11,6 @@ export const metadata: Metadata = { title: 'Admin · Sessiya' };
 const MENU = [
   { href: '/admin/universities', label: 'Universitetlar' },
   { href: '/admin/subjects', label: 'Fanlar' },
-  { label: 'Savollar' },
   { href: '/admin/users', label: 'Foydalanuvchilar' },
   { label: 'Kodlar' },
 ];

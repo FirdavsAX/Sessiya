@@ -60,6 +60,33 @@ export default function SubjectAdmin({
       </div>
 
       <Publish subject={subject} onChange={merge} />
+      <section className={styles.card}>
+        <div className={styles.cardHead}>
+          <div>
+            <h2 className={styles.cardTitle}>
+              Savollar ({subject.questionCount})
+            </h2>
+            <p className={styles.muted}>
+              Fayldan yuklangan savollar darhol nashr qilinadi. Xato savolni
+              raqami bo&apos;yicha topib tuzatish mumkin.
+            </p>
+          </div>
+          <div className={styles.actions}>
+            <Link
+              href={`/admin/subjects/${subject.id}/questions`}
+              className={styles.ghostLink}
+            >
+              Ro&apos;yxat
+            </Link>
+            <Link
+              href={`/admin/subjects/${subject.id}/import`}
+              className={styles.buttonLink}
+            >
+              Savollarni yuklash
+            </Link>
+          </div>
+        </div>
+      </section>
       <Details subject={subject} onChange={merge} />
       <Settings subject={subject} onChange={merge} />
       <Topics
@@ -101,6 +128,7 @@ function Publish({
   onChange: (s: Subject) => void;
 }) {
   const { patch, error, busy } = usePatch(s.id, onChange);
+  const short = !s.isPublished && s.questionCount < s.examQuestionCount;
   return (
     <section className={styles.card}>
       <div className={styles.cardHead}>
@@ -113,13 +141,15 @@ function Publish({
           <p className={styles.muted}>
             {s.isPublished
               ? "Katalogda ko'rinadi. Nashrdan olinsa yashiriladi, lekin sotib olganlar kirishni yo'qotmaydi."
-              : "Talabalarga ko'rinmaydi. Tayyor bo'lgach nashr qiling."}
+              : short
+                ? `Nashr qilish uchun kamida ${s.examQuestionCount} ta savol kerak: hozir ${s.questionCount} ta. Imtihon har safar shuncha savolni tasodifiy oladi.`
+                : "Talabalarga ko'rinmaydi. Tayyor bo'lgach nashr qiling."}
           </p>
         </div>
         <button
           type="button"
           className={s.isPublished ? styles.ghost : styles.button}
-          disabled={busy}
+          disabled={busy || short}
           onClick={() => patch({ isPublished: !s.isPublished })}
         >
           {s.isPublished ? "Nashrdan olish" : "Nashr qilish"}

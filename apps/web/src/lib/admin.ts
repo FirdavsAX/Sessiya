@@ -40,6 +40,8 @@ export type Subject = SubjectSettings & {
   priceAmount: number;
   isPublished: boolean;
   topicCount: number;
+  /** Published questions; publishing needs at least examQuestionCount (D69) */
+  questionCount: number;
 };
 export type SubjectDetail = Subject & {
   term: {
@@ -87,6 +89,29 @@ export async function adminApi<T>(
   }
 }
 
+/** Sends a file (multipart) to the admin API; same error handling as adminApi. */
+export async function adminUpload<T>(
+  path: string,
+  form: FormData,
+): Promise<Result<T>> {
+  try {
+    const res = await fetch(`/api/admin${path}`, {
+      method: "POST",
+      body: form,
+    });
+    if (res.ok) return { ok: true, data: (await res.json()) as T };
+    const error =
+      res.status === 413
+        ? "Fayl juda katta: ko'pi bilan 10 MB"
+        : res.status === 400
+          ? "Faylni o'qib bo'lmadi: UTF-8 matn (.txt) yoki .json bo'lishi kerak"
+          : (MESSAGES[res.status] ?? "Xatolik yuz berdi. Qayta urinib ko'ring");
+    return { ok: false, status: res.status, error };
+  } catch {
+    return { ok: false, error: "Tarmoq xatosi. Qayta urinib ko'ring" };
+  }
+}
+
 /** URL-friendly slug from a name: "Toshkent davlat …" → "toshkent-davlat-…" (apostrophes dropped). */
 export function slugify(name: string): string {
   return name
@@ -125,4 +150,51 @@ export const ROLE_LABEL: Record<Role, string> = {
   STUDENT: "Talaba",
   ADMIN: "Admin",
   SUPER_ADMIN: "Super admin",
+};
+
+export type QuestionStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
+export type QuestionType = "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+export type AdminQuestion = {
+  id: string;
+  /** Permanent number in the subject (D70) */
+  position: number;
+  type: QuestionType;
+  status: QuestionStatus;
+  text: string;
+  explanation: string | null;
+  isSample: boolean;
+  replacesId: string | null;
+  topic: { id: string; name: string } | null;
+  options: { id: string; position: number; text: string; isCorrect: boolean }[];
+};
+export type QuestionPage = {
+  items: AdminQuestion[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type ImportIssue = { at: number; message: string };
+export type ImportPreview = {
+  format: "text" | "json";
+  valid: number;
+  errors: ImportIssue[];
+  warnings: ImportIssue[];
+  duplicates: { at: number; firstAt: number | null }[];
+  newTopics: string[];
+  questions: {
+    at: number;
+    topic: string | null;
+    type: QuestionType;
+    text: string;
+    options: number;
+    duplicate: boolean;
+  }[];
+};
+export type ImportResult = {
+  created: number;
+  skippedErrors: number;
+  skippedDuplicates: number;
+  firstNumber: number | null;
+  lastNumber: number | null;
 };
