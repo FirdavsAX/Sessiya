@@ -15,6 +15,8 @@
   --color-error-text: #b3261e;
   --color-error-bg: #fdf1f0;
   --color-error-border: #f2c4bf;
+  --color-success-bg: #eaf5ee;
+  --color-success-text: #2f7d4f;
 }
 
 *,

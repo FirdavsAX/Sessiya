@@ -171,7 +171,7 @@ model Subject {
   id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   programTermId         String   @map("program_term_id") @db.Uuid
   name                  String
-  /// Optional short code that only admins see, e.g. "ANAT-1"
+  /// Optional short code, e.g. "ANAT-1"; students see it too (D75)
   code                  String?
   description           String?
   /// Whole so'm, > 0

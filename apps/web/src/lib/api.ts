@@ -38,3 +38,26 @@ export function getMe(): Promise<Me | null> {
 export async function getUniversities(): Promise<Option[]> {
   return (await apiGet<Option[]>('/universities')) ?? [];
 }
+
+import type { SubjectCard, SubjectView } from './subjects';
+export type { SubjectCard, SubjectView } from './subjects';
+
+/** Published subjects of the student's university. */
+export async function getCatalog(): Promise<SubjectCard[]> {
+  return (await apiGet<SubjectCard[]>('/subjects')) ?? [];
+}
+
+/** Subjects the student can use now. */
+export async function getMySubjects(): Promise<SubjectCard[]> {
+  return (await apiGet<SubjectCard[]>('/me/subjects')) ?? [];
+}
+
+/** The subject page, or null when the subject is hidden or missing. */
+export async function getSubject(id: string): Promise<SubjectView | null> {
+  try {
+    return await apiGet<SubjectView>(`/subjects/${encodeURIComponent(id)}`);
+  } catch (e) {
+    if (e instanceof Error && /: (400|404)$/.test(e.message)) return null;
+    throw e;
+  }
+}
