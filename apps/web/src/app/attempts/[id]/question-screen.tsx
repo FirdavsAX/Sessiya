@@ -43,7 +43,7 @@ function Screen({ attempt, original }: Props) {
   const router = useRouter();
   const { questions } = attempt;
   const [answers, setAnswers] = useState<Answers>(() => restore({ attempt, original }));
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() => Math.min(attempt.startIndex ?? 0, Math.max(0, questions.length - 1)));
   const [sheet, setSheet] = useState(false);
   const [exit, setExit] = useState(false);
   const [checks, setChecks] = useState<Record<string, Checked>>({});
@@ -58,6 +58,20 @@ function Screen({ attempt, original }: Props) {
       localStorage.setItem(storageKey(attempt.id), JSON.stringify(answers));
     } catch {}
   }, [answers, attempt.id]);
+
+  // All Questions (D39, D90): remember the last viewed question so the next visit resumes there.
+  const lastQuestionId = questions[index]?.questionId;
+  useEffect(() => {
+    if (attempt.mode !== 'ALL_QUESTIONS' || !lastQuestionId) return;
+    const t = setTimeout(() => {
+      void fetch(`/api/subjects/${attempt.subjectId}/all-questions/progress`, {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ questionId: lastQuestionId }),
+      }).catch(() => {});
+    }, 500);
+    return () => clearTimeout(t);
+  }, [attempt.mode, attempt.subjectId, lastQuestionId]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -192,7 +206,7 @@ function Screen({ attempt, original }: Props) {
           <div className={styles.progressTop}>
             <div>
               <p className={styles.counter}>
-                Savol {index + 1} / {questions.length}
+                {attempt.mode === 'ALL_QUESTIONS' ? `Savol № ${q.number}` : `Savol ${index + 1} / ${questions.length}`}
               </p>
               <p className={styles.sub}>
                 {attempt.mode === 'SHADOW' ? 'Asl urinish' : [modeLabel, q.topic].filter(Boolean).join(' · ')}
@@ -284,7 +298,7 @@ function Screen({ attempt, original }: Props) {
           </div>
         )}
 
-        {attempt.mode === 'PRACTICE' && (
+        {(attempt.mode === 'PRACTICE' || attempt.mode === 'ALL_QUESTIONS') && (
           <div className={styles.notice}>
             <Clock />
             <p>

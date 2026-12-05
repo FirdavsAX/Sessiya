@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getExamActive, getMe, getSubject } from '@/lib/api';
+import AllQuestionsCard from './all-questions-card';
 import ExamCard from './exam-card';
 import { formatPrice, type SubjectView } from '@/lib/subjects';
 import { Badge, meta } from '../../student-ui';
@@ -105,7 +106,6 @@ function Opened({ subject, examActive }: { subject: SubjectView; examActive: boo
   const { exam } = subject;
   const modes: { title: string; text: string; href?: string }[] = [
     { title: 'Practice', text: 'Yangi mashq yoki oldingi urinishni qayta ishlash', href: `/fanlar/${subject.id}/practice` },
-    { title: 'Barcha savollar', text: "Mavzu bo'yicha, to'xtagan joydan" },
     { title: 'Endless', text: "Vaqt chegarasisiz, to'xtagan joydan davom ettirish" },
   ];
   return (
@@ -125,6 +125,9 @@ function Opened({ subject, examActive }: { subject: SubjectView; examActive: boo
             text={`${exam.questionCount} savol · ${exam.timeLimitMinutes} daqiqa · o'tish ${exam.passPercent}%`}
             active={examActive}
           />
+        </li>
+        <li>
+          <AllQuestionsCard subjectId={subject.id} />
         </li>
         {modes.map((m) => {
           const body = (
