@@ -70,7 +70,7 @@ const cardSelect = {
 type CardRow = Prisma.UserGetPayload<{ select: typeof cardSelect }>;
 /** BigInt does not go into JSON, so the Telegram id is sent as text. */
 export type UserCard = Omit<CardRow, 'telegramId' | 'actionsAbout'> & {
-  telegramId: string;
+  telegramId: string | null;
   journal: CardRow['actionsAbout'];
 };
 
@@ -131,7 +131,7 @@ export class UsersAdminService {
     const { telegramId, actionsAbout, ...rest } = await this.prisma.user
       .findUniqueOrThrow({ where: { id }, select: cardSelect })
       .catch(notFound);
-    return { ...rest, telegramId: telegramId.toString(), journal: actionsAbout };
+    return { ...rest, telegramId: telegramId?.toString() ?? null, journal: actionsAbout };
   }
 
   /**
@@ -139,6 +139,31 @@ export class UsersAdminService {
    * transaction. Same limits as roles (D67): nobody blocks themselves or the
    * super admin, and only the super admin blocks an admin.
    */
+  /**
+   * Deletes an account by anonymising it (D36): name, username, photo and
+   * Telegram id are cleared and sessions closed. Purchases, access and attempts
+   * stay for reports; rankings leave DELETED users out. The same Telegram can
+   * sign up again as a new user.
+   */
+  async remove(actor: Pick<User, 'id' | 'role'>, id: string, { note }: Block): Promise<AdminUser> {
+    await this.guard(actor, id);
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const user = await tx.user.update({
+        where: { id },
+        data: { status: 'DELETED', displayName: DELETED_NAME, telegramUsername: null, avatarUrl: null, telegramId: null },
+        select: userSelect,
+      });
+      await tx.session.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now, revokeReason: 'USER_DELETED' },
+      });
+      await tx.telegramLoginRequest.deleteMany({ where: { userId: id } });
+      await logAdminAction(tx, { adminId: actor.id, action: 'DELETE_USER', targetType: 'users', targetId: id, targetUserId: id, note });
+      return user;
+    });
+  }
+
   async block(actor: Pick<User, 'id' | 'role'>, id: string, { note }: Block): Promise<AdminUser> {
     const target = await this.guard(actor, id);
     if (target.status === 'BLOCKED') throw new ConflictException('The user is already blocked');
@@ -170,11 +195,14 @@ export class UsersAdminService {
       .findUniqueOrThrow({ where: { id }, select: { role: true, status: true } })
       .catch(notFound);
     if (target.role === 'SUPER_ADMIN') throw new ForbiddenException('The super admin cannot be changed here');
+    if (target.status === 'DELETED') throw new ConflictException('The account is deleted');
     if (target.role === 'ADMIN' && !isSuperAdmin(actor.role)) {
       throw new ForbiddenException('Only the super admin can do this to an admin');
     }
     return target;
   }
 }
+
+export const DELETED_NAME = "O'chirilgan foydalanuvchi";
 
 const isSuperAdmin = (role: UserRole) => role === 'SUPER_ADMIN';

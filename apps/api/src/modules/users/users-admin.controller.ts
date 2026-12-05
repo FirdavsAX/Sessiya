@@ -39,6 +39,16 @@ export class UsersAdminController {
     return this.users.block(auth.user, id, body);
   }
 
+  /** POST, not DELETE: the row stays, anonymised (D36). */
+  @Post(':id/delete')
+  remove(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: blockSchema }) body: Block,
+  ): Promise<AdminUser> {
+    return this.users.remove(auth.user, id, body);
+  }
+
   @Post(':id/unblock')
   unblock(
     @CurrentAuth() auth: AuthContext,

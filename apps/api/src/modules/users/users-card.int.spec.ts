@@ -3,7 +3,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { DbFixture } from '../../test/db-fixtures.js';
 import { AccessAdminService } from '../access/access-admin.service.js';
 import { SessionsService } from '../auth/sessions.service.js';
-import { UsersAdminService } from './users-admin.service.js';
+import { DELETED_NAME, UsersAdminService } from './users-admin.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -23,14 +23,14 @@ describe.skipIf(!url)('UsersAdminService card and blocking (database)', () => {
 
   it('finds a user by Telegram id', async () => {
     const user = await db.user();
-    expect((await users.list({ q: user.telegramId.toString() })).map((u) => u.id)).toEqual([user.id]);
+    expect((await users.list({ q: user.telegramId!.toString() })).map((u) => u.id)).toEqual([user.id]);
   });
 
   it('shows purchases, access and the journal on the card', async () => {
     const [a, user, subject] = await Promise.all([db.user('ADMIN', 'Admin'), db.user(), db.subject()]);
     const purchase = await access.grant(a.id, user.id, { subjectId: subject.id, note: 'naqd' });
     const card = await users.card(user.id);
-    expect(card.telegramId).toBe(user.telegramId.toString());
+    expect(card.telegramId).toBe(user.telegramId!.toString());
     expect(card.purchases).toMatchObject([{ id: purchase.id, subject: { name: subject.name }, createdBy: { id: a.id } }]);
     expect(card.subjectAccess).toMatchObject([{ subject: { id: subject.id }, revokedAt: null }]);
     expect(card.journal).toMatchObject([{ action: 'GRANT_ACCESS', admin: { id: a.id }, note: 'naqd' }]);
@@ -57,5 +57,24 @@ describe.skipIf(!url)('UsersAdminService card and blocking (database)', () => {
     await expect(users.block(a, other.id, {})).rejects.toBeInstanceOf(ForbiddenException);
     await expect(users.block(a, sa.id, {})).rejects.toBeInstanceOf(ForbiddenException);
     expect(await users.block(sa, other.id, {})).toMatchObject({ status: 'BLOCKED' });
+  });
+
+  it('deletes an account by anonymising it; the same Telegram can sign up again', async () => {
+    const [a, user, subject] = await Promise.all([db.user('ADMIN', 'Admin'), db.user(), db.subject()]);
+    await access.grant(a.id, user.id, { subjectId: subject.id });
+    const { token } = await sessions.create(user.id, {});
+    const deleted = await users.remove(a, user.id, { note: "o'zi so'radi" });
+    expect(deleted).toMatchObject({ status: 'DELETED', displayName: DELETED_NAME, telegramUsername: null });
+    expect(await sessions.validate(token)).toBeNull();
+
+    const card = await users.card(user.id);
+    expect(card.telegramId).toBeNull();
+    expect(card.purchases).toHaveLength(1);
+    expect(card.journal.map((j) => j.action)).toEqual(['DELETE_USER', 'GRANT_ACCESS']);
+    await expect(users.block(a, user.id, {})).rejects.toBeInstanceOf(ConflictException);
+    await expect(users.remove(a, user.id, {})).rejects.toBeInstanceOf(ConflictException);
+
+    const again = await db.prisma.user.create({ data: { telegramId: user.telegramId, displayName: 'Yangi' } });
+    await db.prisma.user.delete({ where: { id: again.id } });
   });
 });

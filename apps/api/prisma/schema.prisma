@@ -25,12 +25,15 @@ enum UserRole {
 enum UserStatus {
   ACTIVE
   BLOCKED
+  /// Anonymised by an admin (D36): personal data and the Telegram id are cleared
+  DELETED
 }
 
-/// Login is Telegram only (D8), so the Telegram id lives on the user.
+/// Login is Telegram only (D8), so the Telegram id lives on the user. It is
+/// empty only for a DELETED user, so the same Telegram can sign up again.
 model User {
   id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  telegramId       BigInt     @unique @map("telegram_id")
+  telegramId       BigInt?    @unique @map("telegram_id")
   telegramUsername String?    @map("telegram_username")
   role             UserRole   @default(STUDENT)
   status           UserStatus @default(ACTIVE)
@@ -59,6 +62,7 @@ enum SessionRevokeReason {
   LOGOUT
   SESSION_LIMIT
   USER_BLOCKED
+  USER_DELETED
 }
 
 /// One login on one device, identified by an HttpOnly cookie holding a random
