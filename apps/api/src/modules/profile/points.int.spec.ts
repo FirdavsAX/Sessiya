@@ -33,6 +33,7 @@ describe.skipIf(!url)('PointsService (database)', () => {
 
   it('sums passed exams per subject; failed exams and Practice add nothing', async () => {
     const [user, a, b] = await Promise.all([db.user(), db.subject(), db.subject()]);
+    await Promise.all([db.grant(user.id, a.id), db.grant(user.id, b.id)]);
     await finished(user.id, a.id, 'EXAM_SIMULATION', true);
     await finished(user.id, a.id, 'EXAM_SIMULATION', true);
     await finished(user.id, a.id, 'EXAM_SIMULATION', false);

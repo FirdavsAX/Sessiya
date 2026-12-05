@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma, SubjectAccess } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
@@ -37,11 +37,25 @@ export class AccessService {
     return isActive(row);
   }
 
-  /** Throws 403 when the mode is closed; otherwise says whether only samples may be used. */
+  /**
+   * Throws 403 when the mode is closed; otherwise says whether only samples may be used.
+   * Samples come only from a subject listed in the catalog: a hidden subject is not
+   * found for a student without access, as on its page (catalog).
+   */
   async forMode(userId: string, subjectId: string, mode: TestMode, db: Db = this.prisma): Promise<'FULL' | 'SAMPLE'> {
     const access = modeAccess(await this.hasAccess(userId, subjectId, db), mode);
     if (access === 'DENIED') throw new ForbiddenException('Buy the subject to use this mode');
+    if (access === 'SAMPLE' && !(await this.isListed(subjectId, db))) throw new NotFoundException('Subject not found');
     return access;
+  }
+
+  /** Shown in the catalog: published, in an active term of an active program. */
+  async isListed(subjectId: string, db: Db = this.prisma): Promise<boolean> {
+    const row = await db.subject.findUnique({
+      where: { id: subjectId },
+      select: { isPublished: true, programTerm: { select: { isActive: true, program: { select: { isActive: true } } } } },
+    });
+    return !!row && row.isPublished && row.programTerm.isActive && row.programTerm.program.isActive;
   }
 
   /** Subjects the user can use now, for "my subjects" (M6). */

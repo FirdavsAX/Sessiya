@@ -1,5 +1,5 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DbFixture } from '../../test/db-fixtures.js';
 import { AccessService } from './access.service.js';
 
@@ -29,6 +29,9 @@ describe.skipIf(!url)('AccessService (database)', () => {
     expect(await access.subjectIds(user.id)).toEqual([open.id]);
 
     expect(await access.forMode(user.id, open.id, 'EXAM_SIMULATION')).toBe('FULL');
+    // Samples only from a subject listed in the catalog
+    await expect(access.forMode(user.id, none.id, 'PRACTICE')).rejects.toThrow(NotFoundException);
+    await db.prisma.subject.update({ where: { id: none.id }, data: { isPublished: true } });
     expect(await access.forMode(user.id, none.id, 'PRACTICE')).toBe('SAMPLE');
     await expect(access.forMode(user.id, revoked.id, 'ENDLESS')).rejects.toThrow(ForbiddenException);
   });

@@ -24,7 +24,7 @@ describe.skipIf(!url)('ShadowService (database)', () => {
   afterAll(() => db.cleanup());
 
   async function setup(withAccess = true) {
-    const [user, subject] = await Promise.all([db.user(), db.subject()]);
+    const [user, subject] = await Promise.all([db.user(), db.subject('Anatomiya', 50_000, true)]);
     if (withAccess) await db.prisma.subjectAccess.create({ data: { userId: user.id, subjectId: subject.id, source: 'ADMIN_GRANT' } });
     const qs = [];
     for (let n = 1; n <= 12; n++) qs.push(await db.question(subject.id, n, [true, false], null, { isSample: n <= 10 }));
