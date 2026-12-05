@@ -34,6 +34,27 @@ export function getMe(): Promise<Me | null> {
   return apiGet<Me>('/me');
 }
 
+export type ProfileView = {
+  university: Option;
+  program: Option;
+  term: { id: string; course: number; semester: number };
+};
+
+/** The student's university, programme and term. */
+export function getProfile(): Promise<ProfileView | null> {
+  return apiGet<ProfileView>('/me/profile');
+}
+
+export type PointsView = {
+  total: number;
+  subjects: { subjectId: string; name: string; code: string | null; points: number; passedExams: number }[];
+};
+
+/** Competitive points: total and per subject (D89). */
+export async function getPoints(): Promise<PointsView> {
+  return (await apiGet<PointsView>('/me/points')) ?? { total: 0, subjects: [] };
+}
+
 /** Active universities for the onboarding form. */
 export async function getUniversities(): Promise<Option[]> {
   return (await apiGet<Option[]>('/universities')) ?? [];

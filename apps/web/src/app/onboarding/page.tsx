@@ -7,7 +7,7 @@ import styles from './onboarding.module.css';
 
 export const metadata: Metadata = { title: 'Profil · Sessiya' };
 
-export default function OnboardingPage() {
+export default function OnboardingPage({ searchParams }: PageProps<'/onboarding'>) {
   return (
     <main className={styles.page}>
       <header className={styles.topbar}>
@@ -16,16 +16,18 @@ export default function OnboardingPage() {
         </span>
       </header>
       <Suspense fallback={null}>
-        <Onboarding />
+        <Onboarding searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Onboarding() {
-  const me = await getMe();
+async function Onboarding({ searchParams }: { searchParams: PageProps<'/onboarding'>['searchParams'] }) {
+  const [me, { edit }] = await Promise.all([getMe(), searchParams]);
   if (!me) redirect('/login');
-  if (me.profileCompleted) redirect('/');
+  // "Tahrirlash" on the profile page reopens this form (D89)
+  const editing = edit === '1' && me.profileCompleted;
+  if (me.profileCompleted && !editing) redirect('/');
   const universities = await getUniversities();
-  return <OnboardingForm displayName={me.displayName} universities={universities} />;
+  return <OnboardingForm displayName={me.displayName} universities={universities} redirectTo={editing ? '/profil' : '/'} />;
 }
