@@ -55,7 +55,7 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 - 💡 Vaqt backend'da nazorat qilinadi: muddat o'tgandan keyin kelgan javob qabul qilinmaydi, urinish avtomatik yakunlanadi.
 
 - ✅ Talaba imtihon davomida istalgan savolga qaytib, javobini o'zgartira oladi. Hisobga oxirgi javob olinadi.
-- 💡 Javoblar har tanlovda serverga saqlanadi (sahifa yangilansa yoki internet uzilsa yo'qolmaydi). Ball faqat imtihon yakunlanganda hisoblanadi.
+- 💡 Javoblar brauzerda saqlanadi (sahifa yangilansa tiklanadi) va yakunlashda bitta so'rov bilan yuboriladi (D76). Ball faqat imtihon yakunlanganda hisoblanadi.
 - 💡 Imtihon "Yakunlash" tugmasi bilan yoki 25 daqiqa tugaganda avtomatik yakunlanadi; javobsiz savollar 0 ball.
 
 ## 5. Boshqa rejimlar ✅
