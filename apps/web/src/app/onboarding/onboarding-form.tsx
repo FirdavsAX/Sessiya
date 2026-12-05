@@ -27,9 +27,11 @@ function initials(name: string): string {
 export default function OnboardingForm({
   displayName,
   universities,
+  redirectTo = '/',
 }: {
   displayName: string;
   universities: Option[];
+  redirectTo?: string;
 }) {
   const router = useRouter();
   const [name, setName] = useState(displayName);
@@ -95,7 +97,7 @@ export default function OnboardingForm({
       body: JSON.stringify({ universityId: university.id, programTermId: term.id }),
     });
     if (res.ok) {
-      router.replace('/');
+      router.replace(redirectTo);
       router.refresh();
       return;
     }

@@ -22,6 +22,9 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
         </summary>
         <div className={styles.menuPanel}>
           <p className={styles.menuName}>{me.displayName}</p>
+          <Link href="/profil" className={styles.menuItem}>
+            Profil
+          </Link>
           {me.role !== 'STUDENT' && (
             <Link href="/admin" className={styles.menuItem}>
               Admin panel

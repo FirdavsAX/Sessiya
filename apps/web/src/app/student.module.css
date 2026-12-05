@@ -623,3 +623,76 @@
     padding: 40px 20px 56px;
   }
 }
+
+/* ── Profile (Figma S·15) ────────────────────────────────────────────────── */
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.bigMonogram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 32px;
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.textLink {
+  align-self: flex-start;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-accent);
+  text-decoration: none;
+}
+
+.pointsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 20px 0;
+}
+
+.pointsValue {
+  margin: 0;
+  font-size: 44px;
+  line-height: 54px;
+  font-weight: 600;
+  letter-spacing: -1.4px;
+}
+
+.pointsValue span {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--color-text-muted);
+}
+
+.profileFoot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 40px;
+}
+
+.logoutLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--color-error-text);
+  cursor: pointer;
+}
