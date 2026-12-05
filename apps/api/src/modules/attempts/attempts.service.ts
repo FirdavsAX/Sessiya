@@ -84,6 +84,8 @@ export interface AttemptResult {
   scorePercent: number | null;
   passed: boolean | null;
   pointsAwarded: number;
+  /** Exam only: the pass mark the attempt started with */
+  passPercent: number | null;
   questions: {
     position: number;
     questionId: string;
@@ -315,6 +317,7 @@ export class AttemptsService {
       scorePercent: a.scorePercent === null ? null : Number(a.scorePercent),
       passed: a.passed,
       pointsAwarded: Number(a.pointsAwarded),
+      passPercent: (a.configSnapshot as unknown as AttemptConfig).passPercent ?? null,
       questions: a.questions.map((aq) => ({
         position: aq.position,
         questionId: aq.questionId,
