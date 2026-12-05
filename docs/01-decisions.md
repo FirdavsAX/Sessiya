@@ -92,6 +92,8 @@
 | D84 | **Shadow (Qayta ishlash) qoidalari.** Shadow mustaqil mashq emas: faqat yakunlangan Practice urinishidan yaratiladi. Har fan uchun **bitta** Shadow bor va u doim shu fandagi **eng oxirgi yakunlangan** Practice'ga asoslanadi. Yangi Practice boshlanib yakunlanmasa, Shadow o'zgarmaydi; yakunlansa, eski Shadow yangisi bilan **almashtiriladi** (eski Shadow tarixi saqlanmaydi). Shadow'da Practice'dagi savollar tartibi, savol versiyalari, tanlangan javoblar va javob vaqtlari saqlanadi; talaba javoblarni o'zgartira oladi. Shadow natijasi Practice natijasidan alohida saqlanadi, Practice natijasi o'zgarmaydi. UI: "Oldingi urinishlar" — barcha avvalgi Practice urinishlari; "Qayta ishlash" — faqat shu yagona Shadow; eski urinishdan Shadow tanlab bo'lmaydi. Qoida har fan uchun alohida | Firdavs, 2026-12-05 |
 | D85 | **Imtihon sozlamalari fan sozlamalarida qoladi** (D65 ni to'ldiradi; "jami ballni olib tashlash" qarori bekor). Admin fan yaratganda yoki tahrirlaganda belgilaydi: imtihon vaqti, savollar soni, jami ball, o'tish bali, har savolning maksimal bali (hozir 1.2). Amalda admin **vaqt va savollar sonini** belgilaydi; jami ball, o'tish foizi (70%) va savol bali (1.2) tasdiqlangan qoidalarga muvofiq belgilanadi va **backend ularning o'zaro mosligini tekshiradi** (jami ball = savollar soni × savol bali). Hozir bitta universitet ishga tushadi: bu qiymatlar universitet kesimida sozlanmaydi, universal konfiguratsiya tizimi qurilmaydi, lekin arxitektura keyinchalik ularni universitetga bog'lashga to'sqinlik qilmasligi kerak. Mavjud Figma dizayni saqlanadi. M9 da bajariladi | Firdavs, 2026-12-05 |
 | D86 | **Tugallanmagan imtihon davom ettiriladi.** «Imtihon» bosilganda faol (IN_PROGRESS) imtihon bo'lsa, yangisi yaratilmaydi, o'sha qaytariladi (savollar, qolgan vaqt saqlanadi); yangisi faqat oldingisi yakunlangach. Vaqti tugab (+15 s) talaba qaytmagan imtihon EXPIRED bo'ladi (D80), keyin yangisi boshlanadi. Jami ball kasr qoladi (26 → 31.2, o'tish 21.84). Ko'p javobli ≤ savollar yarmi, backend tanlashda tekshiradi | Firdavs, 2026-12-05 |
+| D87 | **Figma'dagi ball matni keyinroq tuzatiladi.** Figma'dagi «+24 ball, faqat to'liq to'g'ri javoblar uchun» matni D83 ga nisbatan eskirgan. Hozir Figma'ga tegilmaydi; implementatsiya D83 ga amal qiladi. Matn keyingi UI matnlarini yangilash bosqichida D83 ga moslab yangilanadi (bajarilmagan vazifa, pastdagi «Kutilayotgan vazifalar» va issue #105) | Firdavs, 2026-12-05 |
+| D88 | **Imtihon tarixi uchun yangi ekran hozir yaratilmaydi.** Figma'da bunday ekran dizayni yo'q, shuning uchun yangi frontend ekran/sahifa/komponent qo'shilmaydi; dizayn tayyor bo'lgach qilinadi. Mavjud natija va tarixni saqlash mexanizmi o'zgarmaydi, yangi backend funksiya qo'shilmaydi (issue #106) | Firdavs, 2026-12-05 |
 
 ## Takliflar 💡 (tasdiqlash kerak)
 
@@ -106,6 +108,11 @@
 | P7 | Redis, navbatlar, fayl xotirasi hozircha yo'q; kerak bo'lganda qo'shiladi | Arzon va sodda | — |
 | P8 | Admin qo'lda kirish berishning ikki usuli: (a) talabaga to'g'ridan-to'g'ri fan ochish (izoh bilan, masalan "naqd to'ladi"); (b) fan uchun bir martalik **faollashtirish kodlari** yaratish, talaba kodni kiritib fanni ochadi | (a) tez yordam uchun, (b) naqd sotuv va aksiyalar uchun | Faqat (a) |
 | P10 | Import ikki formatda: matn formati (`##` savol, `+` to'g'ri, `-` noto'g'ri, `#` mavzu) va JSON. Batafsil: 07-question-bank.md | Mavjud baza matn ko'rinishida, JSON esa aniq tuzilma | Faqat JSON |
+
+## Kutilayotgan vazifalar ⏳
+
+- **UI matnlari bosqichi:** Figma'dagi «+24 ball, faqat to'liq to'g'ri javoblar uchun» matnini D83 ga moslab yangilash (D87, #105).
+- **Keyingi dizayn bosqichi:** Figma'da imtihon tarixi ekrani dizayni paydo bo'lgach, uni frontend'da qilish (D88, #106).
 
 ## Ochiq savollar ❓
 
