@@ -31,7 +31,7 @@ Misollar:
 - Bitta va ko'p javobli savol to'liq to'g'ri bo'lsa, bir xil (1.2).
 - Duel (keyin): faqat **g'olib** har to'liq to'g'ri javobi uchun 2.4 oladi; yutqazgan 0. Durang qoidasi Duel hujjatida kelishiladi.
 - Takroriy imtihonlar ham ball beradi; urinishlar soniga chegara yo'q (MVP, D45). Kuzatib boramiz.
-- Ball imtihon **yakunlanganda** bir marta beriladi (imtihon davomida javob o'zgartirilishi mumkin, D29), faqat imtihon o'tgan bo'lsa. Vaqti tugab avtomatik yakunlangan imtihon ham shu qoida bo'yicha.
+- Ball imtihon **yakunlanganda** bir marta beriladi (imtihon davomida javob o'zgartirilishi mumkin, D29), faqat imtihon o'tgan bo'lsa. Vaqti tugaganda talaba sahifada bo'lib avtomatik yuborilgan imtihon ham shu qoida bo'yicha; talaba qaytmagan (EXPIRED) imtihon hisoblanmaydi va points bermaydi (D80).
 - O'tmagan imtihonda `pointsAwarded = 0`; natijasi `TestAttempt` da saqlanadi.
 - Faqat backend hisoblaydi va saqlaydi; frontend faqat ko'rsatadi.
 - Qiymatlar (1.2, 2.4) kodda bitta joyda konstanta sifatida; o'zgartirish bitta qator.

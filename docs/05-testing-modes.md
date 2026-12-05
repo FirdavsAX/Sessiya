@@ -48,11 +48,11 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 | Vaqt chegarasi | 25 daqiqa | Admin fan uchun o'zgartira oladi |
 
 - ✅ Har urinishda savollar turlarining soni har xil bo'lishi mumkin (tasodifiy tanlanadi), lekin ko'p javoblilar bitta javoblilardan oshmaydi.
-- 💡 Fanda ko'p javobli savollar kam bo'lsa, ular borlaricha olinadi va qolgani bitta javoblilar bilan to'ldiriladi. Savollar umumiy soni 25 tadan kam bo'lsa, imtihon boshlanmaydi va admin ogohlantiriladi.
+- ✅ Imtihon uchun fanda kamida 25 ta nashr qilingan savol kerak, aks holda "Imtihon hozircha mavjud emas" (D81). 💡 Fanda ko'p javobli savollar kam bo'lsa, ular borlaricha olinadi va qolgani bitta javoblilar bilan to'ldiriladi. Savollar umumiy soni 25 tadan kam bo'lsa, imtihon boshlanmaydi va admin ogohlantiriladi.
 - Natija ball va foizda ko'rsatiladi: "25.6 / 30 · 85.3% · O'tdi". O'tmagan natija ham saqlanadi va tarixda ko'rinadi.
 - Competitive points faqat o'tgan imtihondan (08-hujjat).
 - 💡 To'g'ri javoblar imtihon yakunlangandan keyingina ko'rsatiladi.
-- 💡 Vaqt backend'da nazorat qilinadi: muddat o'tgandan keyin kelgan javob qabul qilinmaydi, urinish avtomatik yakunlanadi.
+- ✅ Vaqt backend'da nazorat qilinadi (D80): talaba sahifada bo'lsa, vaqt tugaganda javoblar avtomatik yuboriladi va hisoblanadi. Talaba qaytmasa, urinish natija sifatida hisoblanmaydi (EXPIRED, ball va points yo'q). Vaqt tugashi avtomatik 0 ball emas.
 
 - ✅ Talaba imtihon davomida istalgan savolga qaytib, javobini o'zgartira oladi. Hisobga oxirgi javob olinadi.
 - 💡 Javoblar brauzerda saqlanadi (sahifa yangilansa tiklanadi) va yakunlashda bitta so'rov bilan yuboriladi (D76). Ball faqat imtihon yakunlanganda hisoblanadi.
