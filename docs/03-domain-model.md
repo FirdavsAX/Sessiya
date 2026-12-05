@@ -62,7 +62,7 @@ Fan bitta semestrga tegishli (D64); `subjects` va `topics` M3 da qo'shildi. Fan 
 |--------|------------------|------|
 | **Subject** | `programTermId` (D64; universitet va yo'nalish shu orqali), `name`, `code`, `description`, `priceAmount`, `isPublished`; sozlamalar ustun sifatida: `examQuestionCount` (25), `examTotalPoints` (30), `examPassPercent` (70), `examTimeLimitMinutes` (25), `examMaxMultipleChoice` (12, savollar sonining yarmidan oshmaydi), `freeSampleCount` (10); oraliqlar D65 da va bazada CHECK bilan | Sotiladigan birlik (D10). Sozlamalarni admin har fan uchun o'zgartiradi (D21, D26, D29, D37, D41, D50); alohida sozlamalar jadvali yo'q |
 | **Topic** | `subjectId`, `name`, `position` | Import faylidagi `#` qatoridan yaratiladi |
-| **Question** | `subjectId`, `topicId?`, `position`, `type` (SINGLE_CHOICE/MULTIPLE_CHOICE), `status` (DRAFT/IN_REVIEW/PUBLISHED/ARCHIVED), `text`, `explanation?`, `contentHash`, `isSample`, `replacesId?` | DRAFT/IN_REVIEW da tahrirlanadi, PUBLISHED bo'lgach o'zgarmaydi. Tuzatish — nusxa (`replacesId` eski savolga), eskisi ARCHIVED (D53). Versiyalar jadvali yo'q |
+| **Question** | `subjectId`, `topicId?`, `position`, `type` (SINGLE_CHOICE/MULTIPLE_CHOICE), `status` (DRAFT/PUBLISHED/ARCHIVED; import darhol PUBLISHED, D69), `text`, `explanation?`, `contentHash`, `isSample`, `replacesId?` | DRAFT da tahrirlanadi, PUBLISHED bo'lgach o'zgarmaydi. Tuzatish — nusxa (`replacesId` eski savolga), eskisi ARCHIVED (D53). Versiyalar jadvali yo'q |
 | **QuestionOption** | `questionId`, `position`, `text`, `isCorrect` | Nashrdan keyin o'zgarmaydi; savol o'chirilmaydi (`ON DELETE RESTRICT`) |
 
 Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bilan.

@@ -178,6 +178,7 @@ model Subject {
 
   programTerm ProgramTerm @relation(fields: [programTermId], references: [id], onDelete: Restrict)
   topics      Topic[]
+  questions   Question[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -193,11 +194,71 @@ model Topic {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  questions Question[]
 
   @@unique([subjectId, name])
   @@index([subjectId, position])
   @@map("topics")
+}
+
+// ─────────────────────────────── Questions ─────────────────────────────────
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+}
+
+/// DRAFT → PUBLISHED → ARCHIVED. Imports publish at once (D69). A published
+/// question and its options never change; a fix is a copy (D53).
+enum QuestionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Question {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectId   String         @map("subject_id") @db.Uuid
+  topicId     String?        @map("topic_id") @db.Uuid
+  /// Order inside the subject, from the import file
+  position    Int
+  type        QuestionType
+  status      QuestionStatus @default(DRAFT)
+  text        String
+  /// Shown after the answer (`>` line in the text format)
+  explanation String?
+  /// SHA-256 of the normalized text and options, for duplicates (docs/07 §4)
+  contentHash String         @map("content_hash")
+  /// Free sample, picked once by the system and then fixed (D37, D69)
+  isSample    Boolean        @default(false) @map("is_sample")
+  /// The published question this one fixes (D53)
+  replacesId  String?        @unique @map("replaces_id") @db.Uuid
+  createdAt   DateTime       @default(now()) @map("created_at")
+  updatedAt   DateTime       @updatedAt @map("updated_at")
+
+  subject    Subject          @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic      Topic?           @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  replaces   Question?        @relation("QuestionFix", fields: [replacesId], references: [id], onDelete: Restrict)
+  replacedBy Question?        @relation("QuestionFix")
+  options    QuestionOption[]
+
+  @@index([subjectId, status])
+  @@index([subjectId, contentHash])
+  @@map("questions")
+}
+
+model QuestionOption {
+  id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  questionId String  @map("question_id") @db.Uuid
+  position   Int
+  text       String
+  isCorrect  Boolean @map("is_correct")
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([questionId, position])
+  @@map("question_options")
 }
 
 /// Minimal profile (D33): the student's university and current term. The term

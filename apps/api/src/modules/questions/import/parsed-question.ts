@@ -1,0 +1,120 @@
+import { createHash } from "node:crypto";
+
+/** One question read from an import file, before it is saved. */
+export interface ParsedQuestion {
+  /** Where it starts: line number (text) or 1-based position (JSON) */
+  at: number;
+  topic: string | null;
+  type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+  text: string;
+  explanation: string | null;
+  options: { text: string; correct: boolean }[];
+  contentHash: string;
+}
+
+/** A problem that keeps one question (or the whole file) out of the import. */
+export interface ImportIssue {
+  /** Line number (text) or question number (JSON); 0 for the whole file */
+  at: number;
+  message: string;
+}
+
+export interface ParseResult {
+  questions: ParsedQuestion[];
+  errors: ImportIssue[];
+  /** Ignored fields and the like: the questions still import */
+  warnings: ImportIssue[];
+}
+
+/** Limits from D69 */
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_QUESTIONS = 5000;
+export const MAX_QUESTION_TEXT = 5000;
+export const MAX_OPTION_TEXT = 1000;
+export const MAX_EXPLANATION = 5000;
+
+const APOSTROPHES = /[‘’ʻʼ`´]/g;
+
+/** Lowercase, one apostrophe shape (o‘ oʻ o' → o'), single spaces (docs/07 §4). */
+export function normalize(text: string): string {
+  return text
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(APOSTROPHES, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Same text and the same options in any order give the same hash; correctness is not part of it. */
+export function contentHash(
+  text: string,
+  options: readonly { text: string }[],
+): string {
+  const parts = [
+    normalize(text),
+    ...options.map((o) => normalize(o.text)).sort(),
+  ];
+  return createHash("sha256").update(parts.join("\n")).digest("hex");
+}
+
+/**
+ * Checks one question; returns the problems in Uzbek for the admin, or the
+ * question with its type and hash when it is fine.
+ */
+export function finishQuestion(draft: {
+  at: number;
+  topic: string | null;
+  text: string;
+  explanation: string | null;
+  options: { text: string; correct: boolean }[];
+}): { question: ParsedQuestion } | { error: string } {
+  const text = draft.text.trim();
+  const options = draft.options.map((o) => ({
+    text: o.text.trim(),
+    correct: o.correct,
+  }));
+  if (!text) return { error: "Savol matni bo'sh" };
+  if (text.length > MAX_QUESTION_TEXT)
+    return { error: `Savol matni ${MAX_QUESTION_TEXT} belgidan uzun` };
+  if (options.some((o) => !o.text)) return { error: "Bo'sh variant bor" };
+  if (options.some((o) => o.text.length > MAX_OPTION_TEXT))
+    return { error: `Variant ${MAX_OPTION_TEXT} belgidan uzun` };
+  if (options.length < 2) return { error: "Variantlar 2 tadan kam" };
+  const correct = options.filter((o) => o.correct).length;
+  if (correct === 0) return { error: "To'g'ri javob yo'q" };
+  const seen = new Set<string>();
+  for (const o of options) {
+    const key = normalize(o.text);
+    if (seen.has(key)) return { error: `Variant takrorlangan: "${o.text}"` };
+    seen.add(key);
+  }
+  const explanation = draft.explanation?.trim() || null;
+  if (explanation && explanation.length > MAX_EXPLANATION)
+    return { error: `Izoh ${MAX_EXPLANATION} belgidan uzun` };
+  return {
+    question: {
+      at: draft.at,
+      topic: draft.topic?.trim() || null,
+      type: correct > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE",
+      text,
+      explanation,
+      options,
+      contentHash: contentHash(text, options),
+    },
+  };
+}
+
+/** Adds the "too many questions" error once the list passes the limit. */
+export function checkCount(result: ParseResult): ParseResult {
+  if (result.questions.length <= MAX_QUESTIONS) return result;
+  return {
+    ...result,
+    errors: [
+      {
+        at: 0,
+        message: `Faylda ${result.questions.length} ta savol bor: bir faylda ko'pi bilan ${MAX_QUESTIONS} ta`,
+      },
+      ...result.errors,
+    ],
+  };
+}
