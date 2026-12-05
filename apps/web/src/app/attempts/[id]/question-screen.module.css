@@ -460,3 +460,82 @@
   line-height: 16px;
   color: var(--color-error-text);
 }
+
+/* Practice feedback after an answer (D78, Figma S·19/S·20) */
+.optionRight {
+  border-color: #bfe0cb;
+  background: var(--color-success-bg);
+}
+
+.optionWrong {
+  border-color: var(--color-error-border);
+  background: var(--color-error-bg);
+}
+
+.optionRight .key {
+  background: var(--color-success-text);
+  color: #fff;
+}
+
+.optionWrong .key {
+  background: var(--color-error-text);
+  color: #fff;
+}
+
+.option:disabled {
+  cursor: default;
+}
+
+.feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+}
+
+.feedback b {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 600;
+}
+
+.feedback p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+
+.feedbackOk {
+  background: var(--color-success-bg);
+}
+
+.feedbackOk b {
+  color: var(--color-success-text);
+}
+
+.feedbackBad {
+  background: var(--color-error-bg);
+}
+
+.feedbackBad b {
+  color: var(--color-error-text);
+}
+
+/* Exit sheet (Figma S·16) */
+.exitTitle {
+  align-self: stretch;
+  margin: 0;
+  font-size: 19px;
+  line-height: 26px;
+  font-weight: 600;
+}
+
+.exitText {
+  align-self: stretch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 19px;
+  color: var(--color-text-muted);
+}

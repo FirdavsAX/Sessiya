@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { MODE_LABEL, mmss, type Answers, type AttemptView, type OriginalAnswer } from '@/lib/attempts';
+import { MODE_LABEL, mmss, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from './icons';
 import styles from './question-screen.module.css';
 
@@ -45,6 +45,8 @@ function Screen({ attempt, original }: Props) {
   const [answers, setAnswers] = useState<Answers>(() => restore({ attempt, original }));
   const [index, setIndex] = useState(0);
   const [sheet, setSheet] = useState(false);
+  const [exit, setExit] = useState(false);
+  const [checks, setChecks] = useState<Record<string, Checked>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -80,13 +82,13 @@ function Screen({ attempt, original }: Props) {
       try {
         localStorage.removeItem(storageKey(attempt.id));
       } catch {}
-      // Result screens arrive with M8/M9; until then back to the subject.
-      router.replace(`/fanlar/${attempt.subjectId}`);
+      // Practice has its result screen (M8); the other modes get theirs later.
+      router.replace(attempt.mode === 'PRACTICE' ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
     } catch {
       setError("Yuborib bo'lmadi. Internetni tekshirib, qayta urining.");
       setBusy(false);
     }
-  }, [answers, attempt.id, attempt.subjectId, busy, router]);
+  }, [answers, attempt.id, attempt.mode, attempt.subjectId, busy, router]);
 
   // Time is up: send what we have once.
   const autoSent = useRef(false);
@@ -98,7 +100,45 @@ function Screen({ attempt, original }: Props) {
     }
   }, [remaining, finish]);
 
+  // Practice feedback (D78, D79): once a question has all its answers, the server says what is right.
+  // The right answers are never in the payload, so each question is asked once. Checked answers are locked.
+  const asked = useRef(new Set<string>());
+  const ask = useCallback(
+    async (questionId: string, selectedOptionIds: string[]): Promise<Checked | null> => {
+      if (asked.current.has(questionId)) return null;
+      asked.current.add(questionId);
+      try {
+        const res = await fetch(`/api/attempts/${attempt.id}/check`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ questionId, selectedOptionIds }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        return (await res.json()) as Checked;
+      } catch {
+        asked.current.delete(questionId);
+        return null;
+      }
+    },
+    [attempt.id],
+  );
+  const check = useCallback(
+    (questionId: string, selectedOptionIds: string[]) =>
+      void ask(questionId, selectedOptionIds).then((c) => c && setChecks((prev) => ({ ...prev, [questionId]: c }))),
+    [ask],
+  );
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !attempt.instantFeedback) return;
+    restored.current = true;
+    for (const x of questions) {
+      const sel = answers[x.questionId]?.selected ?? [];
+      if (sel.length === x.correctCount) check(x.questionId, sel);
+    }
+  }, [answers, attempt.instantFeedback, check, questions]);
+
   const q = questions[index]!;
+  const checked = checks[q.questionId];
   const picked = answers[q.questionId]?.selected ?? [];
   const multi = q.type === 'MULTIPLE_CHOICE';
   const answered = questions.filter((x) => (answers[x.questionId]?.selected.length ?? 0) > 0).length;
@@ -107,6 +147,7 @@ function Screen({ attempt, original }: Props) {
   const elapsed = (now - started) / 1000;
 
   function toggle(optionId: string, clickedAt: number) {
+    if (checked) return;
     const at = Math.max(0, Math.floor((clickedAt - started) / 1000));
     setAnswers((prev) => {
       const cur = prev[q.questionId]?.selected ?? [];
@@ -117,6 +158,11 @@ function Screen({ attempt, original }: Props) {
       else next = [...cur, optionId];
       return { ...prev, [q.questionId]: { selected: next, at } };
     });
+    if (attempt.instantFeedback) {
+      const cur = picked;
+      const next = !multi ? [optionId] : cur.includes(optionId) ? cur.filter((id) => id !== optionId) : [...cur, optionId];
+      if (next.length === q.correctCount) check(q.questionId, next);
+    }
   }
 
   const timer =
@@ -136,7 +182,7 @@ function Screen({ attempt, original }: Props) {
           <span>/</span>
           <span>{modeLabel}</span>
         </p>
-        <button type="button" className={styles.secondary} onClick={() => setSheet(true)}>
+        <button type="button" className={styles.secondary} onClick={() => (attempt.mode === 'PRACTICE' ? setExit(true) : setSheet(true))}>
           Yakunlash
         </button>
       </header>
@@ -192,18 +238,26 @@ function Screen({ attempt, original }: Props) {
         <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
           {q.options.map((o, i) => {
             const on = picked.includes(o.id);
+            const right = checked?.correctOptionIds.includes(o.id) ?? false;
+            const wrong = !!checked && on && !right;
+            const tone = right ? styles.optionRight : wrong ? styles.optionWrong : on && !checked ? styles.optionOn : '';
             return (
               <button
                 key={o.id}
                 type="button"
                 role={multi ? 'checkbox' : 'radio'}
                 aria-checked={on}
-                className={`${styles.option} ${on ? styles.optionOn : ''}`}
+                disabled={!!checked}
+                className={`${styles.option} ${tone}`}
                 onClick={() => toggle(o.id, Date.now())}
               >
                 <span className={styles.key}>{LETTERS[i]}</span>
                 <span className={styles.optionText}>{o.text}</span>
-                {multi ? (
+                {right ? (
+                  <Check color="#2f7d4f" size={16} />
+                ) : wrong ? (
+                  <Close color="#b3261e" size={16} />
+                ) : checked ? null : multi ? (
                   <span className={`${styles.box} ${on ? styles.boxOn : ''}`}>{on && <Check />}</span>
                 ) : (
                   <Radio checked={on} />
@@ -213,7 +267,14 @@ function Screen({ attempt, original }: Props) {
           })}
         </div>
 
-        {multi && picked.length > 0 && picked.length < q.correctCount && (
+        {checked && (
+          <div className={`${styles.feedback} ${checked.isFullyCorrect ? styles.feedbackOk : styles.feedbackBad}`}>
+            <b>{checked.isFullyCorrect ? "To'g'ri!" : "Noto'g'ri."}</b>
+            {checked.explanation && <p>{checked.explanation}</p>}
+          </div>
+        )}
+
+        {!checked && multi && picked.length > 0 && picked.length < q.correctCount && (
           <div className={`${styles.notice} ${styles.noticeAccent}`}>
             <Warn />
             <p>
@@ -258,6 +319,27 @@ function Screen({ attempt, original }: Props) {
           </button>
         </div>
       </footer>
+
+      {exit && (
+        <div className={styles.scrim} onClick={() => !busy && setExit(false)}>
+          <div className={styles.sheet} role="dialog" aria-label="Mashqdan chiqish" onClick={(e) => e.stopPropagation()}>
+            <span className={styles.grabber} />
+            <h2 className={styles.exitTitle}>Mashqdan chiqasizmi?</h2>
+            <p className={styles.exitText}>
+              Chiqsangiz mashq yakunlangan hisoblanadi. Javob berilmagan savollar 0 ball, natija tarixda saqlanadi.
+            </p>
+            {error && <p className={styles.error}>{error}</p>}
+            <div className={styles.nav}>
+              <button type="button" className={styles.secondary} disabled={busy} onClick={() => setExit(false)}>
+                Davom etish
+              </button>
+              <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish()}>
+                Chiqish va yakunlash
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {sheet && (
         <div className={styles.scrim} onClick={() => !busy && setSheet(false)}>
