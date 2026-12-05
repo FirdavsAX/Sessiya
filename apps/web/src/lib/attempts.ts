@@ -43,6 +43,8 @@ export type AttemptResult = {
   pointsAwarded: number;
   /** Exam only: the pass mark the attempt started with */
   passPercent: number | null;
+  /** Endless only: answered questions, fully correct ones and the best streak */
+  endless: { answered: number; correct: number; bestStreak: number } | null;
   questions: {
     position: number;
     questionId: string;

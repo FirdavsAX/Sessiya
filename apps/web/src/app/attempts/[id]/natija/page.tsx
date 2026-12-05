@@ -11,7 +11,7 @@ import shell from '../../../student.module.css';
 
 export const metadata: Metadata = { title: 'Natija · Sessiya' };
 
-// Figma S·11 (Practice result), S·08 / S·09 (Exam result: passed / not passed).
+// Figma S·11 (Practice result), S·08 / S·09 (Exam result: passed / not passed). Endless reuses S·11 with its own statistics (D41).
 export default function ResultPage({ params }: PageProps<'/attempts/[id]/natija'>) {
   return (
     <Suspense fallback={null}>
@@ -29,8 +29,10 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   if (!attempt) notFound();
   if (!result) redirect(`/attempts/${id}`);
   const exam = result.mode === 'EXAM_SIMULATION';
-  if (result.mode !== 'PRACTICE' && !exam) redirect(`/fanlar/${attempt.subjectId}`);
-  const back = exam ? `/fanlar/${attempt.subjectId}` : `/fanlar/${attempt.subjectId}/practice`;
+  const endless = result.mode === 'ENDLESS' ? result.endless : null;
+  if (result.mode !== 'PRACTICE' && !exam && !endless) redirect(`/fanlar/${attempt.subjectId}`);
+  const back = exam || endless ? `/fanlar/${attempt.subjectId}` : `/fanlar/${attempt.subjectId}/practice`;
+  if (endless) return <EndlessResult attempt={attempt} result={result} stats={endless} back={back} />;
   const expired = result.score === null;
 
   const full = result.questions.filter((q) => q.isFullyCorrect).length;
@@ -107,6 +109,60 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
             </Link>
           </>
         )}
+      </footer>
+    </div>
+  );
+}
+
+function EndlessResult({
+  attempt,
+  result,
+  stats,
+  back,
+}: {
+  attempt: NonNullable<Awaited<ReturnType<typeof getAttempt>>>;
+  result: NonNullable<Awaited<ReturnType<typeof getAttemptResult>>>;
+  stats: { answered: number; correct: number; bestStreak: number };
+  back: string;
+}) {
+  // Only the questions the student reached are reviewed
+  const reached = result.questions.filter((q) => q.selectedOptionIds.length > 0);
+  const ids = new Set(reached.map((q) => q.questionId));
+  return (
+    <div className={shell.shell}>
+      <header className={shell.topBar}>
+        <Link href={back} className={shell.back}>
+          <Image src="/icons/back.svg" width={20} height={20} alt="Orqaga" unoptimized />
+          <span className={shell.backText}>
+            <span className={shell.backTitle}>Endless natijasi</span>
+            <span className={shell.backCode}>{attempt.subjectName}</span>
+          </span>
+        </Link>
+      </header>
+      <main className={styles.content}>
+        <section className={styles.score}>
+          <div className={styles.scoreMain}>
+            <b>{stats.correct}</b>
+            <span>/ {stats.answered}</span>
+          </div>
+          <p className={styles.scoreSub}>to&apos;g&apos;ri javob</p>
+        </section>
+        <div className={styles.notice}>Endless ball bermaydi va reytingga ta&apos;sir qilmaydi.</div>
+        <section className={styles.breakdown}>
+          <div><span>Javoblar</span><b>{stats.answered}</b></div>
+          <div><span>To&apos;g&apos;ri</span><b>{stats.correct}</b></div>
+          <div><span>Eng yaxshi streak</span><b>{stats.bestStreak}</b></div>
+        </section>
+        <div className={styles.head}>
+          <h2>Javoblar</h2>
+          <span>{reached.length} ta</span>
+        </div>
+        <ResultReview questions={attempt.questions.filter((q) => ids.has(q.questionId))} result={reached} />
+      </main>
+      <footer className={styles.bottom}>
+        <Link href={back} className={styles.primary}>
+          Fanga qaytish
+        </Link>
       </footer>
     </div>
   );
