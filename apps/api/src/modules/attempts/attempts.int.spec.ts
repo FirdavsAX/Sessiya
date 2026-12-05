@@ -17,6 +17,7 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
 
   async function setup(mode: 'PRACTICE' | 'EXAM_SIMULATION' = 'EXAM_SIMULATION', timeLimitMinutes?: number) {
     const [user, subject] = await Promise.all([db.user(), db.subject()]);
+    await db.grant(user.id, subject.id);
     const single = await db.question(subject.id, 1, [true, false, false]);
     const multi = await db.question(subject.id, 2, [true, true, false, false], 'Izoh');
     const { id } = await svc.start({
