@@ -26,18 +26,20 @@ export default function CatalogList({ subjects }: { subjects: SubjectCard[] }) {
       {shown.length === 0 ? (
         <p className={styles.empty}>{subjects.length === 0 ? "Universitetingizda hali fan yo'q." : 'Hech narsa topilmadi.'}</p>
       ) : (
-        <ul className={styles.list}>
+        <ul className={styles.tiles}>
           {shown.map((s) => (
             <li key={s.id}>
-              <Link href={`/fanlar/${s.id}`} className={styles.row}>
+              <Link href={`/fanlar/${s.id}`} className={styles.tile}>
                 <span className={styles.rowText}>
                   <span className={styles.rowTitle}>{s.name}</span>
                   <span className={styles.rowMeta}>
                     {meta(s.code, `${s.questionCount} savol`, `${s.topicCount} mavzu`)}
                   </span>
                 </span>
-                {s.hasAccess ? <Badge tone="success">Sizda bor</Badge> : <span className={styles.price}>{formatPrice(s.priceAmount)}</span>}
-                <Image src="/icons/chev-right.svg" width={16} height={16} alt="" unoptimized />
+                <span className={styles.tileFoot}>
+                  {s.hasAccess ? <Badge tone="success">Sizda bor</Badge> : <span className={styles.price}>{formatPrice(s.priceAmount)}</span>}
+                  <Image src="/icons/chev-right.svg" width={16} height={16} alt="" unoptimized />
+                </span>
               </Link>
             </li>
           ))}

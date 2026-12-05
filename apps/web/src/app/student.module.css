@@ -599,6 +599,44 @@
   gap: 12px;
 }
 
+/* Catalog tiles: one column on a phone, a grid on a wide screen */
+.tiles {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  height: 100%;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.tile:hover {
+  border-color: var(--color-accent);
+}
+
+.tile:hover .rowTitle {
+  color: var(--color-accent);
+}
+
+.tileFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 /* ── Wide screens ────────────────────────────────────────────────────────── */
 
 @media (min-width: 900px) {
@@ -621,6 +659,10 @@
 
   .content {
     padding: 40px 20px 56px;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(2, 1fr);
   }
 }
 
