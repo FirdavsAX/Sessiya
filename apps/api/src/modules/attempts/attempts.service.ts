@@ -33,6 +33,8 @@ export interface AttemptConfig {
   timeLimitMinutes?: number;
   /** Practice: show right/wrong and the explanation after each answer (D79) */
   instantFeedback?: boolean;
+  /** All Questions: the topic being read */
+  topicId?: string;
 }
 
 export interface StartAttempt {
@@ -71,6 +73,8 @@ export interface AttemptView {
   totalQuestions: number;
   /** Whether /check may be used for this attempt */
   instantFeedback: boolean;
+  /** Index of the question to open first (All Questions: the saved place) */
+  startIndex: number;
   questions: AttemptQuestionView[];
 }
 
@@ -122,9 +126,9 @@ const attemptInclude = {
 } satisfies Prisma.TestAttemptInclude;
 type AttemptRow = Prisma.TestAttemptGetPayload<{ include: typeof attemptInclude }>;
 
-/** Feedback after each answer: Practice unless the student turned it off (D79), Endless always. Other modes decide later. */
+/** Feedback after each answer: Practice unless the student turned it off (D79), Endless and All Questions always. Other modes decide later. */
 function feedbackAllowed(a: { mode: StartAttempt['mode']; configSnapshot: unknown }): boolean {
-  if (a.mode === 'ENDLESS') return true;
+  if (a.mode === 'ENDLESS' || a.mode === 'ALL_QUESTIONS') return true;
   if (a.mode === 'PRACTICE') return (a.configSnapshot as AttemptConfig).instantFeedback !== false;
   return false;
 }
@@ -186,6 +190,7 @@ export class AttemptsService {
   async view(userId: string, attemptId: string): Promise<AttemptView> {
     const a = await this.load(userId, attemptId);
     return {
+      startIndex: await this.startIndex(a),
       id: a.id,
       subjectId: a.subjectId,
       subjectName: a.subject.name,
@@ -210,6 +215,18 @@ export class AttemptsService {
         };
       }),
     };
+  }
+
+  /** All Questions opens at the saved place: the first question numbered at or after it. */
+  private async startIndex(a: AttemptRow): Promise<number> {
+    const topicId = (a.configSnapshot as unknown as AttemptConfig).topicId;
+    if (a.mode !== 'ALL_QUESTIONS' || !topicId) return 0;
+    const saved = await this.prisma.allQuestionsProgress.findUnique({
+      where: { userId_subjectId_topicId: { userId: a.userId, subjectId: a.subjectId, topicId } },
+    });
+    if (!saved) return 0;
+    const i = a.questions.findIndex((aq) => aq.question.position >= saved.lastPosition);
+    return i === -1 ? a.questions.length - 1 : i;
   }
 
   /** Practice-style feedback for one answer. Nothing is saved. Never in an exam. */
