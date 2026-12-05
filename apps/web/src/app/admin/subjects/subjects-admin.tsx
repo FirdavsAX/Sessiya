@@ -240,12 +240,15 @@ export default function SubjectsAdmin({
   );
 }
 
-function CreateSubject({
+export function CreateSubject({
   termId,
   onCreated,
+  inSheet = false,
 }: {
   termId: string;
   onCreated: (s: Subject) => void;
+  /** Inside a Sheet: no card frame or title, fields stacked */
+  inSheet?: boolean;
 }) {
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -273,9 +276,9 @@ function CreateSubject({
   }
 
   return (
-    <form className={styles.card} onSubmit={submit}>
-      <h2 className={styles.cardTitle}>Yangi fan</h2>
-      <div className={styles.form}>
+    <form className={inSheet ? styles.sheetForm : styles.card} onSubmit={submit}>
+      {!inSheet && <h2 className={styles.cardTitle}>Yangi fan</h2>}
+      <div className={inSheet ? styles.sheetForm : styles.form}>
         <Field label="Nomi">
           <input
             className={styles.input}
@@ -284,7 +287,7 @@ function CreateSubject({
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <Field label="Narx (so'm)" small>
+        <Field label="Narx (so'm)" small={!inSheet}>
           <input
             className={styles.input}
             inputMode="numeric"

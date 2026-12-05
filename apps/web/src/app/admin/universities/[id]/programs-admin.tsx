@@ -2,6 +2,7 @@
 
 import { use, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   adminApi,
   subjectsHref,
@@ -11,6 +12,8 @@ import {
   type University,
 } from "@/lib/admin";
 import { Field, StatusToggle } from "../universities-admin";
+import { CreateSubject } from "../../subjects/subjects-admin";
+import { Sheet } from "../../sheet";
 import styles from "../../admin.module.css";
 
 const COURSES = [1, 2, 3, 4, 5, 6, 7];
@@ -222,9 +225,9 @@ function ProgramCard({
           bo&apos;lib ko&apos;rinadi.
         </p>
       ) : (
-        <div className={styles.terms}>
+        <div className={styles.rows}>
           {p.terms.map((t) => (
-            <TermChip
+            <TermRow
               key={t.id}
               term={t}
               subjects={subjectsHref({
@@ -237,12 +240,12 @@ function ProgramCard({
           ))}
         </div>
       )}
-      <AddTerm programId={p.id} onCreated={setTerm} />
+      <AddTerm programId={p.id} taken={p.terms} onCreated={setTerm} />
     </section>
   );
 }
 
-function TermChip({
+function TermRow({
   term: t,
   subjects,
   onChange,
@@ -251,14 +254,19 @@ function TermChip({
   subjects: string;
   onChange: (t: Term) => void;
 }) {
+  const router = useRouter();
   const [edit, setEdit] = useState<{ course: number; semester: number } | null>(
     null,
   );
+  const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function save(patch: Partial<Omit<Term, "id">>) {
     const r = await adminApi<Term>(`/terms/${t.id}`, "PATCH", patch);
-    if (!r.ok) return setError(r.error);
+    if (!r.ok)
+      return setError(
+        r.status === 409 ? "Bu kurs va semestr allaqachon bor" : r.error,
+      );
     onChange(r.data);
     setEdit(null);
     setError(null);
@@ -267,7 +275,7 @@ function TermChip({
   if (edit) {
     return (
       <form
-        className={styles.term}
+        className={styles.row}
         onSubmit={(e) => {
           e.preventDefault();
           void save(edit);
@@ -280,7 +288,10 @@ function TermChip({
         <button
           type="button"
           className={styles.ghost}
-          onClick={() => setEdit(null)}
+          onClick={() => {
+            setEdit(null);
+            setError(null);
+          }}
         >
           Bekor
         </button>
@@ -290,25 +301,49 @@ function TermChip({
   }
 
   return (
-    <span className={styles.term} data-inactive={!t.isActive || undefined}>
-      {termLabel(t)}
+    <div className={styles.row} data-inactive={!t.isActive || undefined}>
+      <span className={styles.rowTitle}>{termLabel(t)}</span>
       <Link href={subjects} className={styles.subjectsLink}>
         Fanlar ({t.subjectCount})
       </Link>
-      <button
-        type="button"
-        className={styles.ghost}
-        aria-label={`${termLabel(t)}ni tahrirlash`}
-        onClick={() => setEdit({ course: t.course, semester: t.semester })}
-      >
-        ✎
-      </button>
-      <StatusToggle
-        active={t.isActive}
-        onToggle={() => save({ isActive: !t.isActive })}
-      />
+      <div className={styles.rowActions}>
+        <button
+          type="button"
+          className={styles.addSmall}
+          onClick={() => setAdding(true)}
+        >
+          + Fan qo&apos;shish
+        </button>
+        <button
+          type="button"
+          className={styles.ghost}
+          aria-label={`${termLabel(t)}ni tahrirlash`}
+          onClick={() => setEdit({ course: t.course, semester: t.semester })}
+        >
+          ✎
+        </button>
+        <StatusToggle
+          active={t.isActive}
+          onToggle={() => save({ isActive: !t.isActive })}
+        />
+      </div>
       {error && <span className={styles.error}>{error}</span>}
-    </span>
+      <Sheet
+        open={adding}
+        title={`Yangi fan · ${termLabel(t)}`}
+        onClose={() => setAdding(false)}
+      >
+        <CreateSubject
+          termId={t.id}
+          inSheet
+          onCreated={(created) => {
+            onChange({ ...t, subjectCount: t.subjectCount + 1 });
+            setAdding(false);
+            router.push(`/admin/subjects/${created.id}`);
+          }}
+        />
+      </Sheet>
+    </div>
   );
 }
 
@@ -351,35 +386,75 @@ function TermSelects({
   );
 }
 
+/** One button; the sheet offers only the course+semester pairs not added yet. */
 function AddTerm({
   programId,
+  taken,
   onCreated,
 }: {
   programId: string;
+  taken: Term[];
   onCreated: (t: Term) => void;
 }) {
-  const [value, setValue] = useState({ course: 1, semester: 1 });
+  const free = COURSES.flatMap((course) =>
+    SEMESTERS.map((semester) => ({ course, semester })),
+  ).filter(
+    (v) => !taken.some((t) => t.course === v.course && t.semester === v.semester),
+  );
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  function start() {
+    const first = free[0];
+    setValue(first ? `${first.course}-${first.semester}` : "");
+    setError(null);
+    setOpen(true);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    const r = await adminApi<Term>(
-      `/programs/${programId}/terms`,
-      "POST",
-      value,
-    );
+    const [course, semester] = value.split("-").map(Number);
+    const r = await adminApi<Term>(`/programs/${programId}/terms`, "POST", {
+      course,
+      semester,
+    });
     if (!r.ok) return setError(r.error);
     onCreated(r.data);
-    setError(null);
+    setOpen(false);
   }
 
+  if (free.length === 0) return null;
   return (
-    <form className={styles.form} onSubmit={submit}>
-      <TermSelects value={value} onChange={setValue} />
-      <button type="submit" className={styles.ghost}>
+    <>
+      <button type="button" className={styles.addLink} onClick={start}>
         + Kurs va semestr qo&apos;shish
       </button>
-      {error && <p className={styles.error}>{error}</p>}
-    </form>
+      <Sheet
+        open={open}
+        title="Kurs va semestr qo'shish"
+        onClose={() => setOpen(false)}
+      >
+        <form className={styles.sheetForm} onSubmit={submit}>
+          <Field label="Kurs va semestr">
+            <select
+              className={styles.input}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            >
+              {free.map((v) => (
+                <option key={`${v.course}-${v.semester}`} value={`${v.course}-${v.semester}`}>
+                  {v.course}-kurs {v.semester}-semestr
+                </option>
+              ))}
+            </select>
+          </Field>
+          <button type="submit" className={styles.button}>
+            Qo&apos;shish
+          </button>
+          {error && <p className={styles.error}>{error}</p>}
+        </form>
+      </Sheet>
+    </>
   );
 }
