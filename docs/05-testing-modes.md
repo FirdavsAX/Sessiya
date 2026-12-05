@@ -47,6 +47,9 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 | Ko'p javobli savollar ulushi | Bitta javoblilardan ko'p emas | 25 tadan ko'pi bilan 12 tasi ko'p javobli |
 | Vaqt chegarasi | 25 daqiqa | Admin fan uchun o'zgartira oladi |
 
+- ✅ (D85) Admin faqat **vaqt** va **savollar sonini** belgilaydi. Jami ball = savollar soni × 1.2, kasr saqlanadi, yaxlitlanmaydi (26 → 31.2). O'tish bali = jami ballning 70% i (26 → 21.84). Admin ekranida bu ikkisi faqat o'qiladigan, hisoblangan qiymat. Hamma hisob backend'da, frontend faqat ko'rsatadi.
+- ✅ Tugallanmagan faol imtihon bo'lsa, «Imtihon» yangisini yaratmaydi, o'shani davom ettiradi (savollar, javoblar, qolgan vaqt saqlanadi). Yangisi faqat oldingisi yakunlangandan keyin.
+- ✅ Ko'p javobli savollar soni savollar sonining yarmidan oshmaydi (26 → ko'pi bilan 13); backend savollarni tanlashda tekshiradi.
 - ✅ Har urinishda savollar turlarining soni har xil bo'lishi mumkin (tasodifiy tanlanadi), lekin ko'p javoblilar bitta javoblilardan oshmaydi.
 - ✅ Imtihon uchun fanda kamida 25 ta nashr qilingan savol kerak, aks holda "Imtihon hozircha mavjud emas" (D81). 💡 Fanda ko'p javobli savollar kam bo'lsa, ular borlaricha olinadi va qolgani bitta javoblilar bilan to'ldiriladi. Savollar umumiy soni 25 tadan kam bo'lsa, imtihon boshlanmaydi va admin ogohlantiriladi.
 - Natija ball va foizda ko'rsatiladi: "25.6 / 30 · 85.3% · O'tdi". O'tmagan natija ham saqlanadi va tarixda ko'rinadi.
