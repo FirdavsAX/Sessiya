@@ -5,9 +5,10 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { ProfileModule } from './modules/profile/profile.module.js';
 import { AcademicModule } from './modules/academic/academic.module.js';
+import { QuestionsModule } from './modules/questions/questions.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule],
+  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule],
 })
 export class AppModule {}
