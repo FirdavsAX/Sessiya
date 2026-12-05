@@ -8,8 +8,9 @@ import { AcademicModule } from './modules/academic/academic.module.js';
 import { QuestionsModule } from './modules/questions/questions.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { AccessModule } from './modules/access/access.module.js';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule],
+  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule],
 })
 export class AppModule {}

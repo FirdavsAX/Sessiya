@@ -37,6 +37,12 @@ export class DbFixture {
     return this.prisma.subject.create({ data: { programTermId, name: `${name} ${seq++}`, priceAmount } });
   }
 
+  /** A student profile at the fixture's university and term. */
+  async profile(userId: string) {
+    const programTermId = await this.term();
+    return this.prisma.studentProfile.create({ data: { userId, universityId: this.universityId!, programTermId } });
+  }
+
   async user(role: UserRole = 'STUDENT', name = 'Ali') {
     const u = await this.prisma.user.create({
       data: {
@@ -61,6 +67,10 @@ export class DbFixture {
     await p.user.deleteMany({ where: { id: users } });
     if (this.universityId) {
       const universityId = this.universityId;
+      const subject = { subject: { programTerm: { program: { universityId } } } };
+      await p.questionOption.deleteMany({ where: { question: subject } });
+      await p.question.deleteMany({ where: subject });
+      await p.topic.deleteMany({ where: subject });
       await p.subject.deleteMany({ where: { programTerm: { program: { universityId } } } });
       await p.programTerm.deleteMany({ where: { program: { universityId } } });
       await p.program.deleteMany({ where: { universityId } });
