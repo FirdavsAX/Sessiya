@@ -1,16 +1,21 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { adminApi, slugify, type University } from '@/lib/admin';
+import { Sheet } from '../sheet';
+import { ListRow, PageHeader, Pill } from '../ui';
 import styles from '../admin.module.css';
 
-type Draft = { name: string; city: string; slug: string };
+export type Draft = { name: string; city: string; slug: string };
 const EMPTY: Draft = { name: '', city: '', slug: '' };
 
+/** Figma A·02: list of universities; a new one is added in a sheet. */
 export default function UniversitiesAdmin() {
+  const router = useRouter();
   const [list, setList] = useState<University[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -24,176 +29,120 @@ export default function UniversitiesAdmin() {
     };
   }, []);
 
-  const replace = (u: University) => setList((l) => l && l.map((x) => (x.id === u.id ? u : x)));
-
   return (
     <>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Universitetlar</h1>
-        <p className={styles.muted}>
-          Yangi universitet talabalarga ko&apos;rinmaydi. Yo&apos;nalish va semestrlarni qo&apos;shib, keyin
-          &quot;Faol&quot; qiling.
-        </p>
-      </div>
-
-      <CreateUniversity onCreated={(u) => setList((l) => [...(l ?? []), u].sort((a, b) => a.name.localeCompare(b.name)))} />
+      <PageHeader
+        title="Universitetlar"
+        subtitle="Talabalar onboarding'da faqat faol universitetlarni ko'radi."
+        action={
+          <button type="button" className={styles.button} onClick={() => setAdding(true)}>
+            + Universitet qo&apos;shish
+          </button>
+        }
+      />
 
       {loadError && <p className={styles.error}>{loadError}</p>}
       {list === null && !loadError && <p className={styles.muted}>Yuklanmoqda…</p>}
       {list?.length === 0 && <p className={styles.muted}>Hali universitet yo&apos;q.</p>}
       {list && list.length > 0 && (
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th>Nomi</th>
-              <th className={styles.optional}>Shahar</th>
-              <th className={styles.optional}>Slug</th>
-              <th>Holat</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((u) => (
-              <UniversityRow key={u.id} university={u} onChange={replace} />
-            ))}
-          </tbody>
-        </table>
+        <div className={styles.listRows}>
+          {list.map((u) => (
+            <ListRow
+              key={u.id}
+              href={`/admin/universities/${u.id}`}
+              avatar={u.name}
+              title={u.name}
+              meta={u.city}
+              pill={u.isActive ? <Pill tone="on">Faol</Pill> : <Pill tone="off">Yashirin</Pill>}
+            />
+          ))}
+        </div>
       )}
+
+      <Sheet open={adding} title="Yangi universitet" onClose={() => setAdding(false)}>
+        <UniversityForm
+          submitLabel="Qo'shish"
+          onSubmit={(draft) => adminApi<University>('/universities', 'POST', draft)}
+          onDone={(u) => {
+            setAdding(false);
+            router.push(`/admin/universities/${u.id}`);
+          }}
+        />
+      </Sheet>
     </>
   );
 }
 
-function CreateUniversity({ onCreated }: { onCreated: (u: University) => void }) {
-  const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [slugTouched, setSlugTouched] = useState(false);
+/** Name, city and slug; the slug follows the name until edited by hand. */
+export function UniversityForm({
+  initial,
+  submitLabel,
+  onSubmit,
+  onDone,
+}: {
+  initial?: Draft;
+  submitLabel: string;
+  onSubmit: (d: Draft) => Promise<{ ok: true; data: University } | { ok: false; error: string }>;
+  onDone: (u: University) => void;
+}) {
+  const [draft, setDraft] = useState<Draft>(initial ?? EMPTY);
+  const [slugTouched, setSlugTouched] = useState(!!initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const r = await adminApi<University>('/universities', 'POST', draft);
+    const r = await onSubmit(draft);
     setBusy(false);
     if (!r.ok) return setError(r.error);
-    onCreated(r.data);
-    setDraft(EMPTY);
-    setSlugTouched(false);
-    setError(null);
+    onDone(r.data);
   }
 
   const ready = draft.name.trim() && draft.city.trim() && draft.slug;
   return (
-    <form className={styles.card} onSubmit={submit}>
-      <h2 className={styles.cardTitle}>Yangi universitet</h2>
-      <div className={styles.form}>
-        <Field label="Nomi">
-          <input
-            className={styles.input}
-            value={draft.name}
-            maxLength={200}
-            onChange={(e) => {
-              const name = e.target.value;
-              setDraft((d) => ({ ...d, name, slug: slugTouched ? d.slug : slugify(name) }));
-            }}
-          />
-        </Field>
-        <Field label="Shahar">
-          <input
-            className={styles.input}
-            value={draft.city}
-            maxLength={100}
-            onChange={(e) => setDraft((d) => ({ ...d, city: e.target.value }))}
-          />
-        </Field>
-        <Field label="Slug (havola uchun)">
-          <input
-            className={styles.input}
-            value={draft.slug}
-            maxLength={60}
-            onChange={(e) => {
-              setSlugTouched(true);
-              setDraft((d) => ({ ...d, slug: e.target.value.toLowerCase() }));
-            }}
-          />
-        </Field>
-        <button type="submit" className={styles.button} disabled={!ready || busy}>
-          Qo&apos;shish
-        </button>
-      </div>
+    <form className={styles.sheetForm} onSubmit={submit}>
+      <Field label="Nomi">
+        <input
+          className={styles.input}
+          value={draft.name}
+          maxLength={200}
+          onChange={(e) => {
+            const name = e.target.value;
+            setDraft((d) => ({ ...d, name, slug: slugTouched ? d.slug : slugify(name) }));
+          }}
+        />
+      </Field>
+      <Field label="Shahar">
+        <input
+          className={styles.input}
+          value={draft.city}
+          maxLength={100}
+          onChange={(e) => setDraft((d) => ({ ...d, city: e.target.value }))}
+        />
+      </Field>
+      <Field label="Slug (havola uchun)">
+        <input
+          className={styles.input}
+          value={draft.slug}
+          maxLength={60}
+          onChange={(e) => {
+            setSlugTouched(true);
+            setDraft((d) => ({ ...d, slug: e.target.value.toLowerCase() }));
+          }}
+        />
+      </Field>
+      <button type="submit" className={styles.button} disabled={!ready || busy}>
+        {submitLabel}
+      </button>
       {error && <p className={styles.error}>{error}</p>}
     </form>
   );
 }
 
-function UniversityRow({ university: u, onChange }: { university: University; onChange: (u: University) => void }) {
-  const [edit, setEdit] = useState<Draft | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(patch: Partial<University>) {
-    const r = await adminApi<University>(`/universities/${u.id}`, 'PATCH', patch);
-    if (!r.ok) return setError(r.error);
-    onChange(r.data);
-    setEdit(null);
-    setError(null);
-  }
-
-  if (edit) {
-    return (
-      <tr>
-        <td colSpan={5}>
-          <form
-            className={styles.form}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void save(edit);
-            }}
-          >
-            <Field label="Nomi">
-              <input className={styles.input} value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-            </Field>
-            <Field label="Shahar">
-              <input className={styles.input} value={edit.city} onChange={(e) => setEdit({ ...edit, city: e.target.value })} />
-            </Field>
-            <Field label="Slug">
-              <input
-                className={styles.input}
-                value={edit.slug}
-                onChange={(e) => setEdit({ ...edit, slug: e.target.value.toLowerCase() })}
-              />
-            </Field>
-            <button type="submit" className={styles.button}>
-              Saqlash
-            </button>
-            <button type="button" className={styles.ghost} onClick={() => setEdit(null)}>
-              Bekor qilish
-            </button>
-          </form>
-          {error && <p className={styles.error}>{error}</p>}
-        </td>
-      </tr>
-    );
-  }
-
-  return (
-    <tr>
-      <td>
-        <Link href={`/admin/universities/${u.id}`}>{u.name}</Link>
-        {error && <p className={styles.error}>{error}</p>}
-      </td>
-      <td className={styles.optional}>{u.city}</td>
-      <td className={styles.optional}>{u.slug}</td>
-      <td>
-        <StatusToggle active={u.isActive} onToggle={() => save({ isActive: !u.isActive })} />
-      </td>
-      <td>
-        <div className={styles.actions}>
-          <button type="button" className={styles.ghost} onClick={() => setEdit({ name: u.name, city: u.city, slug: u.slug })}>
-            Tahrirlash
-          </button>
-        </div>
-      </td>
-    </tr>
-  );
+/** Figma on/off switch (A·03 "Talabalarga ko'rinadi"). */
+export function Switch({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} className={styles.switch} onClick={onToggle} />;
 }
 
 export function StatusToggle({ active, onToggle }: { active: boolean; onToggle: () => void }) {

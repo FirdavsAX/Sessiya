@@ -11,7 +11,13 @@ import {
   type Term,
   type University,
 } from "@/lib/admin";
-import { Field, StatusToggle } from "../universities-admin";
+import {
+  Field,
+  StatusToggle,
+  Switch,
+  UniversityForm,
+} from "../universities-admin";
+import { PageHeader } from "../../ui";
 import { CreateSubject } from "../../subjects/subjects-admin";
 import { Sheet } from "../../sheet";
 import styles from "../../admin.module.css";
@@ -54,35 +60,77 @@ export default function ProgramsAdmin({
   const replace = (p: Program) =>
     setPrograms((l) => l && l.map((x) => (x.id === p.id ? p : x)));
 
+  const [editing, setEditing] = useState(false);
+  const [addingProgram, setAddingProgram] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function saveUniversity(patch: Partial<University>) {
+    const r = await adminApi<University>(`/universities/${id}`, "PATCH", patch);
+    if (r.ok) setUniversity(r.data);
+    return r;
+  }
+
   return (
     <>
-      <div className={styles.header}>
-        <Link href="/admin/universities" className={styles.back}>
-          ← Universitetlar
-        </Link>
-        <h1 className={styles.title}>{university?.name ?? "Yo‘nalishlar"}</h1>
-        {university && !university.isActive && (
-          <p className={styles.muted}>
-            Universitet hali nofaol: talabalarga ko&apos;rinmaydi.
-          </p>
-        )}
-      </div>
+      <PageHeader
+        back={{ href: "/admin/universities", label: "Universitetlar" }}
+        title={university?.name ?? "Universitet"}
+        subtitle={university?.city}
+        action={
+          university && (
+            <button
+              type="button"
+              className={styles.ghost}
+              onClick={() => setEditing(true)}
+            >
+              Tahrirlash
+            </button>
+          )
+        }
+      />
 
       {loadError && <p className={styles.error}>{loadError}</p>}
       {programs === null && !loadError && (
         <p className={styles.muted}>Yuklanmoqda…</p>
       )}
 
+      {university && (
+        <div className={styles.facts}>
+          <div className={styles.fact}>
+            <span>Slug</span>
+            <code>{university.slug}</code>
+          </div>
+          <div className={styles.fact}>
+            <span>Shahar</span>
+            <span>{university.city}</span>
+          </div>
+          <div className={styles.fact}>
+            <span>Talabalarga ko&apos;rinadi</span>
+            <Switch
+              on={university.isActive}
+              label="Talabalarga ko'rinadi"
+              onToggle={async () => {
+                const r = await saveUniversity({ isActive: !university.isActive });
+                setError(r.ok ? null : r.error);
+              }}
+            />
+          </div>
+          {error && <p className={styles.error}>{error}</p>}
+        </div>
+      )}
+
       {programs && (
         <>
-          <CreateProgram
-            universityId={id}
-            onCreated={(p) =>
-              setPrograms((l) =>
-                [...(l ?? []), p].sort((a, b) => a.name.localeCompare(b.name)),
-              )
-            }
-          />
+          <div className={styles.sectionHead}>
+            <h2 className={styles.sectionTitle}>Yo&apos;nalishlar</h2>
+            <button
+              type="button"
+              className={styles.ghost}
+              onClick={() => setAddingProgram(true)}
+            >
+              + Yo&apos;nalish
+            </button>
+          </div>
           {programs.length === 0 && (
             <p className={styles.muted}>Hali yo&apos;nalish yo&apos;q.</p>
           )}
@@ -96,6 +144,40 @@ export default function ProgramsAdmin({
           ))}
         </>
       )}
+
+      {university && (
+        <Sheet
+          open={editing}
+          title="Universitetni tahrirlash"
+          onClose={() => setEditing(false)}
+        >
+          <UniversityForm
+            initial={{
+              name: university.name,
+              city: university.city,
+              slug: university.slug,
+            }}
+            submitLabel="Saqlash"
+            onSubmit={saveUniversity}
+            onDone={() => setEditing(false)}
+          />
+        </Sheet>
+      )}
+      <Sheet
+        open={addingProgram}
+        title="Yangi yo'nalish"
+        onClose={() => setAddingProgram(false)}
+      >
+        <CreateProgram
+          universityId={id}
+          onCreated={(p) => {
+            setPrograms((l) =>
+              [...(l ?? []), p].sort((a, b) => a.name.localeCompare(b.name)),
+            );
+            setAddingProgram(false);
+          }}
+        />
+      </Sheet>
     </>
   );
 }
@@ -124,9 +206,8 @@ function CreateProgram({
   }
 
   return (
-    <form className={styles.card} onSubmit={submit}>
-      <h2 className={styles.cardTitle}>Yangi yo&apos;nalish</h2>
-      <div className={styles.form}>
+    <form className={styles.sheetForm} onSubmit={submit}>
+      <div className={styles.sheetForm}>
         <Field label="Nomi">
           <input
             className={styles.input}
