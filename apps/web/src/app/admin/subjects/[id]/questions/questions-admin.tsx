@@ -1,0 +1,427 @@
+"use client";
+
+import { use, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
+import {
+  adminApi,
+  type AdminQuestion,
+  type QuestionPage,
+  type QuestionStatus,
+  type SubjectDetail,
+  type Topic,
+} from "@/lib/admin";
+import { Field } from "../../../universities/universities-admin";
+import styles from "../../../admin.module.css";
+
+const STATUS_LABEL: Record<QuestionStatus, string> = {
+  DRAFT: "Qoralama",
+  PUBLISHED: "Nashr qilingan",
+  ARCHIVED: "Arxiv",
+};
+
+/**
+ * Questions of a subject (D70): find one by its permanent number or text, then
+ * fix it (a copy replaces it and keeps the number) or archive it.
+ */
+export default function QuestionsAdmin({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = use(params);
+  const [subject, setSubject] = useState<SubjectDetail | null>(null);
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<"" | QuestionStatus>("PUBLISHED");
+  const [topicId, setTopicId] = useState("");
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<QuestionPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+
+  useEffect(() => {
+    void adminApi<SubjectDetail>(`/subjects/${id}`).then((r) => {
+      if (r.ok) setSubject(r.data);
+      else setError(r.error);
+    });
+  }, [id]);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      const p = new URLSearchParams({ page: String(page) });
+      if (q.trim()) p.set("q", q.trim());
+      if (status) p.set("status", status);
+      if (topicId) p.set("topicId", topicId);
+      void adminApi<QuestionPage>(
+        `/subjects/${id}/questions?${p.toString()}`,
+      ).then((r) => {
+        if (!active) return;
+        if (r.ok) {
+          setData(r.data);
+          setError(null);
+        } else setError(r.error);
+      });
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [id, q, status, topicId, page, reload]);
+
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const filter =
+    <T,>(set: (v: T) => void) =>
+    (v: T) => {
+      set(v);
+      setPage(1);
+    };
+
+  return (
+    <>
+      <div className={styles.header}>
+        <Link href={`/admin/subjects/${id}`} className={styles.back}>
+          ← {subject?.name ?? "Fan"}
+        </Link>
+        <h1 className={styles.title}>Savollar</h1>
+        <p className={styles.muted}>
+          Har savolning doimiy raqami bor. Tuzatilgan savol o&apos;sha raqamni
+          saqlaydi, eskisi arxivga o&apos;tadi.
+        </p>
+      </div>
+
+      <div className={styles.form}>
+        <Field label="Qidirish">
+          <input
+            className={styles.input}
+            placeholder="Raqam (masalan 123) yoki matn"
+            value={q}
+            maxLength={200}
+            onChange={(e) => filter(setQ)(e.target.value)}
+          />
+        </Field>
+        <Field label="Holat" small>
+          <select
+            className={styles.input}
+            value={status}
+            onChange={(e) =>
+              filter(setStatus)(e.target.value as "" | QuestionStatus)
+            }
+          >
+            <option value="PUBLISHED">Nashr qilingan</option>
+            <option value="ARCHIVED">Arxiv</option>
+            <option value="">Hammasi</option>
+          </select>
+        </Field>
+        {subject && subject.topics.length > 0 && (
+          <Field label="Mavzu" small>
+            <select
+              className={styles.input}
+              value={topicId}
+              onChange={(e) => filter(setTopicId)(e.target.value)}
+            >
+              <option value="">Hammasi</option>
+              {subject.topics.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+      </div>
+
+      {error && <p className={styles.error}>{error}</p>}
+      {!data && !error && <p className={styles.muted}>Yuklanmoqda…</p>}
+      {data && (
+        <section className={styles.card}>
+          <p className={styles.muted}>
+            {data.total} ta savol
+            {data.total === 0 && (
+              <>
+                {" "}
+                ·{" "}
+                <Link href={`/admin/subjects/${id}/import`}>
+                  Savollarni yuklash
+                </Link>
+              </>
+            )}
+          </p>
+          {data.items.map((item) => (
+            <QuestionItem
+              key={item.id}
+              question={item}
+              topics={subject?.topics ?? []}
+              onChange={() => setReload((n) => n + 1)}
+            />
+          ))}
+          {pages > 1 && (
+            <div className={styles.actions}>
+              <button
+                className={styles.ghost}
+                disabled={page <= 1}
+                onClick={() => setPage(page - 1)}
+              >
+                ← Oldingi
+              </button>
+              <span className={styles.muted}>
+                {page} / {pages}
+              </span>
+              <button
+                className={styles.ghost}
+                disabled={page >= pages}
+                onClick={() => setPage(page + 1)}
+              >
+                Keyingi →
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+function QuestionItem({
+  question: x,
+  topics,
+  onChange,
+}: {
+  question: AdminQuestion;
+  topics: Topic[];
+  onChange: () => void;
+}) {
+  const [mode, setMode] = useState<"view" | "fix" | "archive">("view");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function archive() {
+    setBusy(true);
+    const r = await adminApi<AdminQuestion>(
+      `/questions/${x.id}/archive`,
+      "POST",
+    );
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    onChange();
+  }
+
+  return (
+    <div className={styles.question}>
+      <div className={styles.questionHead}>
+        <span className={styles.number}>#{x.position}</span>
+        <p className={styles.questionText}>{x.text}</p>
+        {x.type === "MULTIPLE_CHOICE" && (
+          <span className={styles.badge}>Ko&apos;p javobli</span>
+        )}
+        {x.isSample && <span className={styles.badge}>Namuna</span>}
+        {x.status !== "PUBLISHED" && (
+          <span className={styles.badge}>{STATUS_LABEL[x.status]}</span>
+        )}
+        {x.topic && <span className={styles.muted}>{x.topic.name}</span>}
+      </div>
+      {mode === "fix" ? (
+        <FixForm
+          question={x}
+          topics={topics}
+          onCancel={() => setMode("view")}
+          onDone={() => {
+            setMode("view");
+            onChange();
+          }}
+        />
+      ) : (
+        <>
+          <ul className={styles.options}>
+            {x.options.map((o) => (
+              <li key={o.id} data-correct={o.isCorrect || undefined}>
+                {o.isCorrect ? "✓" : "–"} {o.text}
+              </li>
+            ))}
+          </ul>
+          {x.explanation && (
+            <p className={`${styles.muted} ${styles.options}`}>
+              Izoh: {x.explanation}
+            </p>
+          )}
+          {x.status === "PUBLISHED" && (
+            <div className={styles.actions}>
+              {mode === "archive" ? (
+                <>
+                  <span className={styles.muted}>
+                    Arxivga o&apos;tkazilsinmi? Talabalarga boshqa chiqmaydi.
+                  </span>
+                  <button
+                    className={styles.button}
+                    disabled={busy}
+                    onClick={() => void archive()}
+                  >
+                    Ha, arxivga
+                  </button>
+                  <button
+                    className={styles.ghost}
+                    onClick={() => setMode("view")}
+                  >
+                    Yo&apos;q
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className={styles.ghost}
+                    onClick={() => setMode("fix")}
+                  >
+                    Tuzatish
+                  </button>
+                  <button
+                    className={styles.ghost}
+                    onClick={() => setMode("archive")}
+                  >
+                    Arxivga
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {error && <p className={styles.error}>{error}</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function FixForm({
+  question: x,
+  topics,
+  onCancel,
+  onDone,
+}: {
+  question: AdminQuestion;
+  topics: Topic[];
+  onCancel: () => void;
+  onDone: () => void;
+}) {
+  const [text, setText] = useState(x.text);
+  const [explanation, setExplanation] = useState(x.explanation ?? "");
+  const [topicId, setTopicId] = useState(x.topic?.id ?? "");
+  const [options, setOptions] = useState(
+    x.options.map((o) => ({ text: o.text, correct: o.isCorrect })),
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const setOption = (
+    i: number,
+    patch: Partial<{ text: string; correct: boolean }>,
+  ) =>
+    setOptions((list) =>
+      list.map((o, j) => (j === i ? { ...o, ...patch } : o)),
+    );
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const r = await adminApi<AdminQuestion>(`/questions/${x.id}/fix`, "POST", {
+      text,
+      explanation: explanation.trim() || null,
+      topicId: topicId || null,
+      options,
+    });
+    setBusy(false);
+    if (!r.ok)
+      return setError(
+        r.status === 400
+          ? "Savolni tekshiring: kamida 2 variant va 1 to'g'ri javob kerak"
+          : r.error,
+      );
+    onDone();
+  }
+
+  return (
+    <form className={styles.list} onSubmit={(e) => void submit(e)}>
+      <Field label="Savol matni">
+        <textarea
+          className={styles.textarea}
+          value={text}
+          maxLength={5000}
+          required
+          onChange={(e) => setText(e.target.value)}
+        />
+      </Field>
+      {options.map((o, i) => (
+        <div key={i} className={styles.actions}>
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={o.correct}
+              onChange={(e) => setOption(i, { correct: e.target.checked })}
+            />
+            To&apos;g&apos;ri
+          </label>
+          <input
+            className={`${styles.input} ${styles.grow}`}
+            value={o.text}
+            maxLength={1000}
+            required
+            onChange={(e) => setOption(i, { text: e.target.value })}
+          />
+          <button
+            type="button"
+            className={styles.ghost}
+            disabled={options.length <= 2}
+            onClick={() => setOptions((list) => list.filter((_, j) => j !== i))}
+          >
+            O&apos;chirish
+          </button>
+        </div>
+      ))}
+      <div className={styles.actions}>
+        <button
+          type="button"
+          className={styles.ghost}
+          onClick={() =>
+            setOptions((l) => [...l, { text: "", correct: false }])
+          }
+        >
+          + Variant
+        </button>
+      </div>
+      <Field label="Izoh (ixtiyoriy)">
+        <textarea
+          className={styles.textarea}
+          value={explanation}
+          maxLength={5000}
+          onChange={(e) => setExplanation(e.target.value)}
+        />
+      </Field>
+      {topics.length > 0 && (
+        <Field label="Mavzu" small>
+          <select
+            className={styles.input}
+            value={topicId}
+            onChange={(e) => setTopicId(e.target.value)}
+          >
+            <option value="">Mavzusiz</option>
+            {topics.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <p className={styles.hint}>
+        Saqlanganda yangi nusxa #{x.position} raqami bilan nashr qilinadi,
+        eskisi arxivga o&apos;tadi. Tugatilgan urinishlar o&apos;zgarmaydi.
+      </p>
+      {error && <p className={styles.error}>{error}</p>}
+      <div className={styles.actions}>
+        <button className={styles.button} disabled={busy}>
+          Saqlash
+        </button>
+        <button type="button" className={styles.ghost} onClick={onCancel}>
+          Bekor qilish
+        </button>
+      </div>
+    </form>
+  );
+}
