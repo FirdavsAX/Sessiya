@@ -1,0 +1,310 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+import { z } from 'zod';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { scoreSession } from './scoring.js';
+
+/** Value of one question outside the exam (docs/05 §3): 10 questions → 12 points. */
+export const QUESTION_VALUE = 1.2;
+/** Late-submit allowance for the network (D76). */
+export const GRACE_SECONDS = 15;
+
+export const finishSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        questionId: z.uuid(),
+        selectedOptionIds: z.array(z.uuid()).max(10),
+        /** Seconds from the start to the last choice; counted by the browser, not trusted */
+        answeredAtSeconds: z.int().min(0).max(86_400).optional(),
+      }),
+    )
+    .max(1000),
+});
+export const checkSchema = z.object({ questionId: z.uuid(), selectedOptionIds: z.array(z.uuid()).max(10) });
+export type Finish = z.infer<typeof finishSchema>;
+export type Check = z.infer<typeof checkSchema>;
+
+/** Copy of the settings at start; later subject changes never touch it. */
+export interface AttemptConfig {
+  totalPoints: number;
+  passPercent?: number;
+  timeLimitMinutes?: number;
+}
+
+export interface StartAttempt {
+  userId: string;
+  subjectId: string;
+  mode: 'ALL_QUESTIONS' | 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
+  /** Published questions of this subject, in the order they are shown */
+  questionIds: string[];
+  config: AttemptConfig;
+  sourceAttemptId?: string;
+  isSample?: boolean;
+}
+
+export interface AttemptQuestionView {
+  position: number;
+  questionId: string;
+  /** The question's permanent number in the subject (D70) */
+  number: number;
+  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
+  text: string;
+  /** How many options to pick */
+  correctCount: number;
+  options: { id: string; text: string }[];
+  selectedOptionIds: string[];
+}
+
+export interface AttemptView {
+  id: string;
+  mode: StartAttempt['mode'];
+  status: 'IN_PROGRESS' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED';
+  startedAt: Date;
+  deadlineAt: Date | null;
+  totalQuestions: number;
+  questions: AttemptQuestionView[];
+}
+
+export interface AttemptResult {
+  id: string;
+  mode: StartAttempt['mode'];
+  status: 'COMPLETED' | 'EXPIRED';
+  score: number;
+  maxScore: number;
+  scorePercent: number;
+  passed: boolean | null;
+  pointsAwarded: number;
+  questions: {
+    position: number;
+    questionId: string;
+    number: number;
+    selectedOptionIds: string[];
+    correctOptionIds: string[];
+    score: number;
+    isFullyCorrect: boolean;
+    explanation: string | null;
+  }[];
+}
+
+export interface Checked {
+  correctOptionIds: string[];
+  isFullyCorrect: boolean;
+  explanation: string | null;
+}
+
+const shuffle = <T>(items: T[]): T[] => {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+};
+
+const attemptInclude = {
+  questions: {
+    orderBy: { position: 'asc' },
+    include: { question: { include: { options: true } } },
+  },
+} satisfies Prisma.TestAttemptInclude;
+type AttemptRow = Prisma.TestAttemptGetPayload<{ include: typeof attemptInclude }>;
+
+@Injectable()
+export class AttemptsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Creates the attempt: fixes the questions, shuffles each question's options
+   * and sets the deadline. Callers (Practice, Exam, ...) check access and pick
+   * the questions first.
+   */
+  async start(input: StartAttempt): Promise<{ id: string }> {
+    if (input.questionIds.length === 0) throw new BadRequestException('No questions');
+    const questions = await this.prisma.question.findMany({
+      where: { id: { in: input.questionIds }, subjectId: input.subjectId, status: 'PUBLISHED' },
+      select: { id: true, options: { select: { id: true } } },
+    });
+    const byId = new Map(questions.map((q) => [q.id, q]));
+    if (input.questionIds.some((id) => !byId.has(id))) throw new BadRequestException('Question is not available');
+    const now = new Date();
+    const { timeLimitMinutes } = input.config;
+    const attempt = await this.prisma.testAttempt.create({
+      data: {
+        userId: input.userId,
+        subjectId: input.subjectId,
+        mode: input.mode,
+        sourceAttemptId: input.sourceAttemptId ?? null,
+        isSample: input.isSample ?? false,
+        configSnapshot: input.config as unknown as Prisma.InputJsonObject,
+        totalQuestions: input.questionIds.length,
+        maxScore: input.config.totalPoints,
+        startedAt: now,
+        deadlineAt: timeLimitMinutes ? new Date(now.getTime() + timeLimitMinutes * 60_000) : null,
+        questions: {
+          create: input.questionIds.map((questionId, i) => ({
+            position: i + 1,
+            questionId,
+            optionOrder: shuffle(byId.get(questionId)!.options.map((o) => o.id)),
+          })),
+        },
+      },
+      select: { id: true },
+    });
+    return attempt;
+  }
+
+  private async load(userId: string, attemptId: string): Promise<AttemptRow> {
+    const attempt = await this.prisma.testAttempt.findFirst({
+      where: { id: attemptId, userId },
+      include: attemptInclude,
+    });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+    return attempt;
+  }
+
+  /** What the student sees: questions in order, options shuffled, no correct answers. */
+  async view(userId: string, attemptId: string): Promise<AttemptView> {
+    const a = await this.load(userId, attemptId);
+    return {
+      id: a.id,
+      mode: a.mode,
+      status: a.status,
+      startedAt: a.startedAt,
+      deadlineAt: a.deadlineAt,
+      totalQuestions: a.totalQuestions,
+      questions: a.questions.map((aq) => {
+        const options = new Map(aq.question.options.map((o) => [o.id, o]));
+        return {
+          position: aq.position,
+          questionId: aq.questionId,
+          number: aq.question.position,
+          type: aq.question.type,
+          text: aq.question.text,
+          correctCount: aq.question.options.filter((o) => o.isCorrect).length,
+          options: aq.optionOrder.map((id) => ({ id, text: options.get(id)!.text })),
+          selectedOptionIds: aq.selectedOptionIds,
+        };
+      }),
+    };
+  }
+
+  /** Practice-style feedback for one answer. Nothing is saved. Never in an exam. */
+  async check(userId: string, attemptId: string, input: Check): Promise<Checked> {
+    const a = await this.load(userId, attemptId);
+    if (a.status !== 'IN_PROGRESS') throw new ConflictException('Attempt is finished');
+    if (a.mode === 'EXAM_SIMULATION') throw new ForbiddenException('No feedback during an exam');
+    const aq = a.questions.find((q) => q.questionId === input.questionId);
+    if (!aq) throw new NotFoundException('Question is not in this attempt');
+    const found = this.validate(aq, input.selectedOptionIds);
+    const correct = aq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
+    return { correctOptionIds: correct, isFullyCorrect: found === correct.length, explanation: aq.question.explanation };
+  }
+
+  /** Number of correct options picked. Rejects foreign options, duplicates and picks above the correct count (D27). */
+  private validate(aq: AttemptRow['questions'][number], selected: string[]): number {
+    const shown = new Set(aq.optionOrder);
+    const unique = new Set(selected);
+    const correct = aq.question.options.filter((o) => o.isCorrect);
+    if (unique.size !== selected.length || selected.some((id) => !shown.has(id))) {
+      throw new BadRequestException('Invalid options');
+    }
+    if (selected.length > correct.length) throw new BadRequestException('Too many options selected');
+    const correctIds = new Set(correct.map((o) => o.id));
+    return selected.filter((id) => correctIds.has(id)).length;
+  }
+
+  /**
+   * Scores all answers at once and writes the result a single time (D54, D76).
+   * Repeating the call returns the stored result. After `deadlineAt` + grace
+   * the answers are dropped and the attempt closes as EXPIRED.
+   */
+  async finish(userId: string, attemptId: string, input: Finish): Promise<AttemptResult> {
+    const a = await this.load(userId, attemptId);
+    if (a.status !== 'IN_PROGRESS') return this.result(a);
+    const now = new Date();
+    const late = a.deadlineAt !== null && now.getTime() > a.deadlineAt.getTime() + GRACE_SECONDS * 1000;
+    const config = a.configSnapshot as unknown as AttemptConfig;
+    const elapsed = Math.floor((now.getTime() - a.startedAt.getTime()) / 1000);
+
+    const given = new Map<string, Finish['answers'][number]>();
+    for (const ans of late ? [] : input.answers) {
+      if (given.has(ans.questionId)) throw new BadRequestException('Duplicate answer');
+      given.set(ans.questionId, ans);
+    }
+    const byQuestion = new Map(a.questions.map((q) => [q.questionId, q]));
+    for (const id of given.keys()) if (!byQuestion.has(id)) throw new BadRequestException('Question is not in this attempt');
+
+    const scored = scoreSession(
+      a.questions.map((aq) => {
+        const ans = given.get(aq.questionId);
+        return {
+          correctCount: aq.question.options.filter((o) => o.isCorrect).length,
+          foundCorrect: ans ? this.validate(aq, ans.selectedOptionIds) : 0,
+        };
+      }),
+      {
+        totalPoints: config.totalPoints,
+        questionCount: a.totalQuestions,
+        ...(a.mode === 'EXAM_SIMULATION' && config.passPercent !== undefined ? { passPercent: config.passPercent } : {}),
+      },
+    );
+
+    await this.prisma.$transaction(async (tx) => {
+      const done = await tx.testAttempt.updateMany({
+        where: { id: a.id, status: 'IN_PROGRESS' },
+        data: {
+          status: late ? 'EXPIRED' : 'COMPLETED',
+          finishedAt: now,
+          score: scored.score,
+          scorePercent: scored.scorePercent,
+          passed: scored.passed ?? null,
+        },
+      });
+      if (done.count === 0) return; // another request finished it first
+      for (const [i, aq] of a.questions.entries()) {
+        const ans = given.get(aq.questionId);
+        await tx.attemptQuestion.update({
+          where: { id: aq.id },
+          data: {
+            selectedOptionIds: ans?.selectedOptionIds ?? [],
+            answeredAtSeconds: ans && ans.selectedOptionIds.length > 0 ? Math.min(ans.answeredAtSeconds ?? elapsed, elapsed) : null,
+            score: scored.questions[i]!.score,
+            isFullyCorrect: scored.questions[i]!.isFullyCorrect,
+          },
+        });
+      }
+    });
+    return this.result(await this.load(userId, attemptId));
+  }
+
+  private result(a: AttemptRow): AttemptResult {
+    if (a.status !== 'COMPLETED' && a.status !== 'EXPIRED') throw new ConflictException('Attempt is not finished');
+    return {
+      id: a.id,
+      mode: a.mode,
+      status: a.status,
+      score: Number(a.score ?? 0),
+      maxScore: Number(a.maxScore),
+      scorePercent: Number(a.scorePercent ?? 0),
+      passed: a.passed,
+      pointsAwarded: Number(a.pointsAwarded),
+      questions: a.questions.map((aq) => ({
+        position: aq.position,
+        questionId: aq.questionId,
+        number: aq.question.position,
+        selectedOptionIds: aq.selectedOptionIds,
+        correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
+        score: Number(aq.score ?? 0),
+        isFullyCorrect: aq.isFullyCorrect ?? false,
+        explanation: aq.question.explanation,
+      })),
+    };
+  }
+
+  /** Result of a finished attempt (history, result screen). */
+  async getResult(userId: string, attemptId: string): Promise<AttemptResult> {
+    return this.result(await this.load(userId, attemptId));
+  }
+}

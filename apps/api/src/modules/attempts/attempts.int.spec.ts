@@ -1,0 +1,80 @@
+// Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { DbFixture } from '../../test/db-fixtures.js';
+import { AttemptsService } from './attempts.service.js';
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)('AttemptsService (database)', () => {
+  let db: DbFixture;
+  let svc: AttemptsService;
+
+  beforeAll(() => {
+    db = new DbFixture(url!);
+    svc = new AttemptsService(db.prisma);
+  });
+  afterAll(() => db.cleanup());
+
+  async function setup(mode: 'PRACTICE' | 'EXAM_SIMULATION' = 'EXAM_SIMULATION', timeLimitMinutes?: number) {
+    const [user, subject] = await Promise.all([db.user(), db.subject()]);
+    const single = await db.question(subject.id, 1, [true, false, false]);
+    const multi = await db.question(subject.id, 2, [true, true, false, false], 'Izoh');
+    const { id } = await svc.start({
+      userId: user.id,
+      subjectId: subject.id,
+      mode,
+      questionIds: [single.id, multi.id],
+      config: { totalPoints: 2.4, passPercent: 70, ...(timeLimitMinutes ? { timeLimitMinutes } : {}) },
+    });
+    const ids = (q: typeof single) => q.options.filter((o) => o.isCorrect).map((o) => o.id);
+    return { user, subject, single, multi, id, ids };
+  }
+
+  it('shows shuffled options without correct answers', async () => {
+    const { user, id, single } = await setup();
+    const view = await svc.view(user.id, id);
+    expect(view.questions).toHaveLength(2);
+    expect(view.questions[0]!.options.map((o) => o.id).sort()).toEqual(single.options.map((o) => o.id).sort());
+    expect(JSON.stringify(view)).not.toContain('isCorrect');
+    await expect(svc.view((await db.user()).id, id)).rejects.toThrow(NotFoundException);
+  });
+
+  it('scores partial credit once and returns the same result on repeat', async () => {
+    const { user, id, single, multi, ids } = await setup();
+    const answers = [
+      { questionId: single.id, selectedOptionIds: ids(single), answeredAtSeconds: 3 },
+      { questionId: multi.id, selectedOptionIds: [ids(multi)[0]!] },
+    ];
+    const r = await svc.finish(user.id, id, { answers });
+    expect(r).toMatchObject({ status: 'COMPLETED', score: 1.8, maxScore: 2.4, scorePercent: 75, passed: true, pointsAwarded: 0 });
+    expect(r.questions.map((q) => q.score)).toEqual([1.2, 0.6]);
+    const again = await svc.finish(user.id, id, { answers: [] });
+    expect(again.score).toBe(1.8);
+  });
+
+  it('rejects foreign options, duplicates and too many picks', async () => {
+    const { user, id, single, multi } = await setup();
+    const [a, b] = single.options;
+    await expect(svc.finish(user.id, id, { answers: [{ questionId: single.id, selectedOptionIds: [a!.id, b!.id] }] })).rejects.toThrow(BadRequestException);
+    await expect(svc.finish(user.id, id, { answers: [{ questionId: single.id, selectedOptionIds: [multi.options[0]!.id] }] })).rejects.toThrow(BadRequestException);
+    await expect(
+      svc.finish(user.id, id, { answers: [{ questionId: single.id, selectedOptionIds: [] }, { questionId: single.id, selectedOptionIds: [] }] }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('closes as EXPIRED with no answers after the deadline', async () => {
+    const { user, id, single, ids } = await setup('EXAM_SIMULATION', 25);
+    await db.prisma.testAttempt.update({ where: { id }, data: { deadlineAt: new Date(Date.now() - 60_000) } });
+    const r = await svc.finish(user.id, id, { answers: [{ questionId: single.id, selectedOptionIds: ids(single) }] });
+    expect(r).toMatchObject({ status: 'EXPIRED', score: 0, passed: false });
+  });
+
+  it('gives feedback in practice but never in an exam', async () => {
+    const p = await setup('PRACTICE');
+    const fb = await svc.check(p.user.id, p.id, { questionId: p.multi.id, selectedOptionIds: [p.ids(p.multi)[0]!] });
+    expect(fb).toMatchObject({ isFullyCorrect: false, explanation: 'Izoh' });
+    expect(fb.correctOptionIds.sort()).toEqual(p.ids(p.multi).sort());
+    const e = await setup('EXAM_SIMULATION');
+    await expect(svc.check(e.user.id, e.id, { questionId: e.single.id, selectedOptionIds: [] })).rejects.toThrow(ForbiddenException);
+  });
+});

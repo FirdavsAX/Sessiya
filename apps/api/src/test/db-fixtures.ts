@@ -43,6 +43,23 @@ export class DbFixture {
     return this.prisma.studentProfile.create({ data: { userId, universityId: this.universityId!, programTermId } });
   }
 
+  /** A published question; `correct` marks which of the options are right. */
+  async question(subjectId: string, position: number, correct: boolean[], explanation: string | null = null) {
+    return this.prisma.question.create({
+      data: {
+        subjectId,
+        position,
+        type: correct.filter(Boolean).length > 1 ? 'MULTIPLE_CHOICE' : 'SINGLE_CHOICE',
+        status: 'PUBLISHED',
+        text: `Q${position} ${this.tag}`,
+        explanation,
+        contentHash: `${this.tag}-${position}`,
+        options: { create: correct.map((isCorrect, i) => ({ position: i + 1, text: `O${i + 1}`, isCorrect })) },
+      },
+      include: { options: { orderBy: { position: 'asc' } } },
+    });
+  }
+
   async user(role: UserRole = 'STUDENT', name = 'Ali') {
     const u = await this.prisma.user.create({
       data: {
@@ -59,6 +76,7 @@ export class DbFixture {
   async cleanup() {
     const p = this.prisma;
     const users = { in: this.userIds };
+    await p.testAttempt.deleteMany({ where: { userId: users } });
     await p.adminAction.deleteMany({ where: { OR: [{ adminId: users }, { targetUserId: users }] } });
     await p.subjectAccess.deleteMany({ where: { userId: users } });
     await p.activationCode.deleteMany({ where: { OR: [{ createdById: users }, { redeemedById: users }] } });
