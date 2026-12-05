@@ -116,6 +116,7 @@
 
 - **UI matnlari bosqichi:** Figma'dagi «+24 ball, faqat to'liq to'g'ri javoblar uchun» matnini D83 ga moslab yangilash (D87, #105).
 - **Keyingi dizayn bosqichi:** Figma'da imtihon tarixi ekrani dizayni paydo bo'lgach, uni frontend'da qilish (D88, #106).
+- **Duel o'yin mantiqi (#63):** ws-ticket tayyor; o'yin, Socket.IO gateway va ekranlar 10-duel.md dagi DQ1–DQ10 tasdiqlangach va Figma'da Duel ekranlari bo'lgach.
 
 ## Ochiq savollar ❓
 

@@ -84,10 +84,28 @@ model Session {
   revokedAt    DateTime?            @map("revoked_at")
   revokeReason SessionRevokeReason? @map("revoke_reason")
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wsTickets WsTicket[]
 
   @@index([userId, revokedAt])
   @@map("sessions")
+}
+
+/// One-time, short-lived ticket for the Duel Socket.IO connection, which goes
+/// straight to the API and does not carry the session cookie (D52). Only the
+/// SHA-256 hash is stored; the ticket dies with its session.
+model WsTicket {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId  String    @map("session_id") @db.Uuid
+  ticketHash String    @unique @map("ticket_hash")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  expiresAt  DateTime  @map("expires_at")
+  usedAt     DateTime? @map("used_at")
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@map("ws_tickets")
 }
 
 /// Telegram bot login (D62). The site starts a request and opens

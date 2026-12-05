@@ -7,12 +7,13 @@ import { DevAuthController } from './dev-auth.controller.js';
 import { SessionsService } from './sessions.service.js';
 import { TelegramLoginController } from './telegram-login.controller.js';
 import { TelegramLoginService } from './telegram-login.service.js';
+import { WsTicketsService } from './ws-tickets.service.js';
 
 @Module({
   controllers: devLoginEnabled(loadEnv())
     ? [AuthController, TelegramLoginController, DevAuthController]
     : [AuthController, TelegramLoginController],
-  providers: [TelegramLoginService, SessionsService, { provide: APP_GUARD, useClass: AuthGuard }],
-  exports: [SessionsService],
+  providers: [TelegramLoginService, SessionsService, WsTicketsService, { provide: APP_GUARD, useClass: AuthGuard }],
+  exports: [SessionsService, WsTicketsService],
 })
 export class AuthModule {}

@@ -79,6 +79,14 @@ export class SessionsService {
     return { sessionId: session.id, user: session.user };
   }
 
+  /** Like validate(), for a session already known by id (Duel ws-ticket, D52). */
+  async validateById(sessionId: string, now = new Date()): Promise<AuthContext | null> {
+    const session = await this.prisma.session.findUnique({ where: { id: sessionId }, include: { user: true } });
+    if (!session || session.revokedAt || session.expiresAt <= now) return null;
+    if (session.user.status !== 'ACTIVE') return null;
+    return { sessionId: session.id, user: session.user };
+  }
+
   async revoke(sessionId: string, now = new Date()): Promise<void> {
     await this.prisma.session.updateMany({
       where: { id: sessionId, revokedAt: null },

@@ -27,7 +27,7 @@ Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, havolani ko'rgan
 - GET so'rovlar holatni o'zgartirmaydi; holat o'zgartiruvchi amallar POST/PATCH/DELETE bilan (SameSite=Lax himoyasi shunga tayanadi).
 - Next.js server komponentlari API'ga so'rovda kelgan cookie'ni uzatadi.
 - Chiqish (logout) sessiyani `revokedAt` bilan yopadi va cookie'ni o'chiradi.
-- Duel (Socket.IO) uchun keyin qisqa muddatli "ws-ticket" endpoint qo'shiladi.
+- Duel (Socket.IO) uchun `POST /auth/ws-ticket`: 30 soniyalik, bir martalik ticket, bazada xeshi (`ws_tickets`), sessiyaga bog'langan. Batafsil: 10-duel.md.
 - ✅ Bitta foydalanuvchiga **ko'pi bilan 3 ta faol sessiya** (D9).
 - ✅ 4-qurilmadan kirilganda **eng uzoq ishlatilmagan sessiya avtomatik yopiladi** va u qurilma keyingi so'rovda login sahifasiga qaytadi.
 - Talaba "Mening qurilmalarim" bo'limida faol sessiyalarni ko'radi va istalganini yopa oladi.
