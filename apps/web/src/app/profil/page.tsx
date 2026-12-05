@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getMe, getPoints, getProfile } from '@/lib/api';
+import { getMe, getPoints, getProfile, getRanking } from '@/lib/api';
 import LogoutButton from '../logout-button';
 import { meta } from '../student-ui';
 import styles from '../student.module.css';
@@ -16,7 +16,7 @@ function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 }
 
-// Figma S·15. The rank line waits for the ranking page (M13, D89).
+// Figma S·15. The rank line comes from the university ranking (D89, D91).
 export default function ProfilePage() {
   return (
     <Suspense fallback={null}>
@@ -29,7 +29,7 @@ async function Profile() {
   const me = await getMe();
   if (!me) redirect('/login');
   if (!me.profileCompleted) redirect('/onboarding');
-  const [profile, points] = await Promise.all([getProfile(), getPoints()]);
+  const [profile, points, ranking] = await Promise.all([getProfile(), getPoints(), getRanking(1, 1)]);
 
   return (
     <div className={styles.shell}>
@@ -60,6 +60,11 @@ async function Profile() {
             {num(points.total)} <span>ball</span>
           </p>
           <p className={styles.rowMeta}>Faqat o&apos;tgan imtihonlardan</p>
+          {ranking.me && (
+            <p className={styles.rowMeta}>
+              Universitet reytingida <Link href="/reyting" className={styles.textLink}>{ranking.me.position}-o&apos;rin</Link>
+            </p>
+          )}
         </section>
 
         <div className={styles.sectionHead}>
