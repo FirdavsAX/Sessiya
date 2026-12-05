@@ -55,6 +55,14 @@ export async function getPoints(): Promise<PointsView> {
   return (await apiGet<PointsView>('/me/points')) ?? { total: 0, subjects: [] };
 }
 
+export type RankingRow = { position: number; name: string; photo: string | null; points: number };
+export type RankingView = { items: RankingRow[]; total: number; page: number; limit: number; me: RankingRow | null };
+
+/** University ranking page and the student's own row (D91). */
+export async function getRanking(page = 1, limit = 50): Promise<RankingView> {
+  return (await apiGet<RankingView>(`/ranking?page=${page}&limit=${limit}`)) ?? { items: [], total: 0, page, limit, me: null };
+}
+
 /** Active universities for the onboarding form. */
 export async function getUniversities(): Promise<Option[]> {
   return (await apiGet<Option[]>('/universities')) ?? [];
