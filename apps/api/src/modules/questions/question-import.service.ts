@@ -24,11 +24,8 @@ export interface ImportPreview {
   errors: ImportIssue[];
   warnings: ImportIssue[];
   duplicates: Duplicate[];
-  /** New topics the import would create */
-  newTopics: string[];
   questions: {
     at: number;
-    topic: string | null;
     type: ParsedQuestion["type"];
     text: string;
     options: number;
@@ -60,7 +57,7 @@ export class QuestionImportService {
     subjectId: string,
     file: UploadedImport,
   ): Promise<ImportPreview> {
-    const { format, result, duplicates, newTopics } = await this.read(
+    const { format, result, duplicates } = await this.read(
       subjectId,
       file,
     );
@@ -71,10 +68,8 @@ export class QuestionImportService {
       errors: result.errors,
       warnings: result.warnings,
       duplicates,
-      newTopics,
       questions: result.questions.map((q) => ({
         at: q.at,
-        topic: q.topic,
         type: q.type,
         text:
           q.text.length > PREVIEW_TEXT
@@ -114,24 +109,6 @@ export class QuestionImportService {
         // One import at a time per subject keeps question numbers gap-free (D70).
         await tx.$executeRaw`SELECT 1 FROM subjects WHERE id = ${subjectId}::uuid FOR UPDATE`;
 
-        const topicIds = new Map<string, string>();
-        const existing = await tx.topic.findMany({
-          where: { subjectId },
-          select: { id: true, name: true, position: true },
-        });
-        for (const t of existing) topicIds.set(t.name, t.id);
-        let topicPosition = Math.max(0, ...existing.map((t) => t.position));
-        for (const name of new Set(
-          questions.map((q) => q.topic).filter((t): t is string => t !== null),
-        )) {
-          if (topicIds.has(name)) continue;
-          const topic = await tx.topic.create({
-            data: { subjectId, name, position: ++topicPosition },
-            select: { id: true },
-          });
-          topicIds.set(name, topic.id);
-        }
-
         const max = await tx.question.aggregate({
           where: { subjectId },
           _max: { position: true },
@@ -146,7 +123,6 @@ export class QuestionImportService {
           data: rows.map(({ id, q, position }) => ({
             id,
             subjectId,
-            topicId: q.topic ? topicIds.get(q.topic)! : null,
             position,
             type: q.type,
             status: "PUBLISHED" as const,
@@ -199,15 +175,7 @@ export class QuestionImportService {
       result.questions,
       new Set(live.map((q) => q.contentHash)),
     );
-    const topics = await this.prisma.topic.findMany({
-      where: { subjectId },
-      select: { name: true },
-    });
-    const known = new Set(topics.map((t) => t.name));
-    const newTopics = [...new Set(result.questions.map((q) => q.topic))].filter(
-      (t): t is string => t !== null && !known.has(t),
-    );
-    return { format, result, duplicates, newTopics };
+    return { format, result, duplicates };
   }
 }
 

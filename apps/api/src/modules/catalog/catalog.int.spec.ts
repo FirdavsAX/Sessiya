@@ -41,8 +41,7 @@ describe.skipIf(!url)('CatalogService (database)', () => {
     ]);
     await db.prisma.subject.updateMany({ where: { id: { in: [published.id, opened.id] } }, data: { isPublished: true } });
     await db.profile(student.id);
-    const topic = await db.prisma.topic.create({ data: { subjectId: published.id, name: 'Hujayra', position: 1 } });
-    await question(published.id, 1, { topicId: topic.id, isSample: true });
+    await question(published.id, 1, { isSample: true });
     await question(published.id, 2);
     await question(published.id, 3, { status: 'DRAFT' });
     await question(published.id, 4, { status: 'ARCHIVED' });
@@ -50,13 +49,12 @@ describe.skipIf(!url)('CatalogService (database)', () => {
 
     const list = await catalog.catalog(student.id);
     expect(list.map((s) => s.id)).toEqual([opened.id, published.id]);
-    expect(list[1]).toMatchObject({ questionCount: 2, topicCount: 1, hasAccess: false, course: 1, semester: 1 });
+    expect(list[1]).toMatchObject({ questionCount: 2, hasAccess: false, course: 1, semester: 1 });
     expect(list[0]).toMatchObject({ questionCount: 0, hasAccess: true });
     expect(list.some((s) => s.id === hidden.id)).toBe(false);
 
     const page = await catalog.subject(student.id, published.id);
     expect(page).toMatchObject({ questionCount: 2, sampleCount: 1, hasAccess: false });
-    expect(page.topics).toEqual([{ id: topic.id, name: 'Hujayra', questionCount: 1 }]);
     expect(JSON.stringify(page)).not.toContain('isCorrect');
 
     await expect(catalog.subject(student.id, hidden.id)).rejects.toThrow(NotFoundException);

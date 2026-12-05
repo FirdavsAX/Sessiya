@@ -1,6 +1,5 @@
 import {
   createSubjectSchema,
-  moveTopicSchema,
   updateSubjectSchema,
 } from "./subjects-admin.service.js";
 
@@ -51,12 +50,5 @@ describe("subject admin schemas", () => {
     ]) {
       expect(updateSubjectSchema.safeParse(bad).success).toBe(false);
     }
-  });
-
-  it("moves topics up or down only", () => {
-    expect(moveTopicSchema.safeParse({ direction: "up" }).success).toBe(true);
-    expect(moveTopicSchema.safeParse({ direction: "left" }).success).toBe(
-      false,
-    );
   });
 });

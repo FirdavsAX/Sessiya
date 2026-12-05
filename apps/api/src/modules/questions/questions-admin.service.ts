@@ -2,7 +2,6 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  NotFoundException,
 } from "@nestjs/common";
 import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.js";
@@ -13,7 +12,6 @@ import { syncSamples } from "./question-samples.js";
 
 export const listQuestionsSchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
-  topicId: z.uuid().optional(),
   /** Question number (D70) or words from the text */
   q: z.string().trim().max(200).optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
@@ -22,7 +20,6 @@ export const listQuestionsSchema = z.object({
 export const fixQuestionSchema = z.object({
   text: z.string().max(5000),
   explanation: z.string().max(5000).nullish(),
-  topicId: z.uuid().nullable(),
   options: z
     .array(z.object({ text: z.string().max(1000), correct: z.boolean() }))
     .min(2)
@@ -41,7 +38,6 @@ const questionSelect = {
   explanation: true,
   isSample: true,
   replacesId: true,
-  topic: { select: { id: true, name: true } },
   options: {
     select: { id: true, position: true, text: true, isCorrect: true },
     orderBy: { position: "asc" },
@@ -63,7 +59,7 @@ const PAGE_SIZE = 50;
 /**
  * Admin view of a subject's questions. A published question and its options
  * never change (D53): only its status (→ ARCHIVED) and the sample mark move.
- * A fix is a copy that keeps the number, the topic and the sample mark.
+ * A fix is a copy that keeps the number and the sample mark.
  */
 @Injectable()
 export class QuestionsAdminService {
@@ -71,7 +67,7 @@ export class QuestionsAdminService {
 
   async list(
     subjectId: string,
-    { status, topicId, q, page = 1 }: Partial<ListQuestions>,
+    { status, q, page = 1 }: Partial<ListQuestions>,
   ): Promise<QuestionPage> {
     await this.prisma.subject
       .findUniqueOrThrow({ where: { id: subjectId }, select: { id: true } })
@@ -80,7 +76,6 @@ export class QuestionsAdminService {
     const where: Prisma.QuestionWhereInput = {
       subjectId,
       ...(status && { status }),
-      ...(topicId && { topicId }),
       ...(number !== null
         ? { position: number }
         : q
@@ -137,6 +132,7 @@ export class QuestionsAdminService {
           where: { id },
           select: {
             subjectId: true,
+            topicId: true,
             status: true,
             position: true,
             isSample: true,
@@ -145,13 +141,6 @@ export class QuestionsAdminService {
         .catch(notFound);
       if (old.status !== "PUBLISHED")
         throw new ConflictException("Only a published question can be fixed");
-      if (input.topicId) {
-        const topic = await tx.topic.findFirst({
-          where: { id: input.topicId, subjectId: old.subjectId },
-        });
-        if (!topic)
-          throw new NotFoundException("Topic not found in this subject");
-      }
       const checked = finishQuestion({
         at: old.position,
         topic: null,
@@ -172,7 +161,7 @@ export class QuestionsAdminService {
       const created = await tx.question.create({
         data: {
           subjectId: old.subjectId,
-          topicId: input.topicId,
+          topicId: old.topicId,
           position: old.position,
           type: q.type,
           status: "PUBLISHED",

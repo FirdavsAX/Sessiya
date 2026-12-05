@@ -28,7 +28,6 @@ const JSON_EXAMPLE = `{
   "format": "sessiya.questions.v1",
   "questions": [
     {
-      "topic": "Hujayra organoidlari",
       "text": "Hujayraning energiya stansiyasi qaysi organoid?",
       "explanation": "Mitoxondriya ATF hosil qiladi.",
       "options": [
@@ -175,11 +174,6 @@ export default function ImportAdmin({
             <span>
               Takror: <strong>{preview.duplicates.length}</strong>
             </span>
-            {preview.newTopics.length > 0 && (
-              <span>
-                Yangi mavzular: <strong>{preview.newTopics.join(", ")}</strong>
-              </span>
-            )}
           </div>
 
           {preview.errors.length > 0 && (
@@ -248,7 +242,6 @@ export default function ImportAdmin({
                     <span className={styles.muted}>
                       · {q.options} variant
                       {q.type === "MULTIPLE_CHOICE" ? " · ko'p javobli" : ""}
-                      {q.topic ? ` · ${q.topic}` : ""}
                       {q.duplicate ? " · takror" : ""}
                     </span>
                   </li>
@@ -279,7 +272,7 @@ export default function ImportAdmin({
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Fayl formati</h2>
         <p className={styles.muted}>
-          Matn (.txt): <code># </code> mavzu (ixtiyoriy), <code>## </code> savol
+          Matn (.txt): <code>## </code> savol
           matni, <code>+</code> to&apos;g&apos;ri variant, <code>-</code>{" "}
           noto&apos;g&apos;ri variant, <code>&gt; </code> izoh (ixtiyoriy).
           Bitta <code>+</code> bo&apos;lsa bitta javobli, bir nechta bo&apos;lsa

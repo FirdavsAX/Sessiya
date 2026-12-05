@@ -8,7 +8,7 @@ import styles from './admin.module.css';
 
 const MENU = [
   { href: '/admin/universities', label: 'Universitetlar', hint: "Yo'nalishlar, kurs va semestrlar" },
-  { href: '/admin/subjects', label: 'Fanlar', hint: 'Sozlamalar, mavzular va savollar' },
+  { href: '/admin/subjects', label: 'Fanlar', hint: 'Sozlamalar va savollar' },
   { href: '/admin/users', label: 'Foydalanuvchilar', hint: 'Kirish, bloklash va rollar' },
   { href: '/admin/codes', label: 'Faollashtirish kodlari', hint: 'Fan uchun bir martalik kodlar' },
 ];

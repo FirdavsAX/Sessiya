@@ -65,7 +65,6 @@ describe.skipIf(!url)("SubjectsAdminService (database)", () => {
       examTimeLimitMinutes: 25,
       examMaxMultipleChoice: 12,
       freeSampleCount: 10,
-      topicCount: 0,
       questionCount: 0,
     });
     expect((await subjects.listSubjects(termId)).map((s) => s.id)).toEqual([
@@ -146,47 +145,10 @@ describe.skipIf(!url)("SubjectsAdminService (database)", () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it("adds, renames and reorders topics", async () => {
+  it("returns the subject with its term and university", async () => {
     const [subject] = await subjects.listSubjects(termId);
-    const a = await subjects.createTopic(subject!.id, { name: "Suyaklar" });
-    const b = await subjects.createTopic(subject!.id, { name: "Muskullar" });
-    const c = await subjects.createTopic(subject!.id, { name: "Bo‘g‘imlar" });
-    expect([a.position, b.position, c.position]).toEqual([1, 2, 3]);
-    await expect(
-      subjects.createTopic(subject!.id, { name: "Suyaklar" }),
-    ).rejects.toBeInstanceOf(ConflictException);
-    await expect(
-      subjects.createTopic(missing, { name: "X" }),
-    ).rejects.toBeInstanceOf(NotFoundException);
-
-    expect(
-      await subjects.renameTopic(b.id, { name: "Mushaklar" }),
-    ).toMatchObject({ name: "Mushaklar" });
-    await expect(
-      subjects.renameTopic(b.id, { name: "Suyaklar" }),
-    ).rejects.toBeInstanceOf(ConflictException);
-
-    const names = (list: { name: string }[]) => list.map((t) => t.name);
-    expect(names(await subjects.moveTopic(c.id, { direction: "up" }))).toEqual([
-      "Suyaklar",
-      c.name,
-      "Mushaklar",
-    ]);
-    expect(names(await subjects.moveTopic(a.id, { direction: "up" }))).toEqual([
-      "Suyaklar",
-      c.name,
-      "Mushaklar",
-    ]);
-    expect(
-      names(await subjects.moveTopic(a.id, { direction: "down" })),
-    ).toEqual([c.name, "Suyaklar", "Mushaklar"]);
-    await expect(
-      subjects.moveTopic(missing, { direction: "up" }),
-    ).rejects.toBeInstanceOf(NotFoundException);
-
     const detail = await subjects.getSubject(subject!.id);
     expect(detail).toMatchObject({
-      topicCount: 3,
       term: {
         id: termId,
         course: 1,
@@ -195,6 +157,5 @@ describe.skipIf(!url)("SubjectsAdminService (database)", () => {
       },
       university: { id: universityId },
     });
-    expect(names(detail.topics)).toEqual([c.name, "Suyaklar", "Mushaklar"]);
   });
 });

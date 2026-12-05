@@ -51,7 +51,6 @@ export interface AttemptQuestionView {
   questionId: string;
   /** The question's permanent number in the subject (D70) */
   number: number;
-  topic: string | null;
   type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
   text: string;
   /** How many options to pick */
@@ -116,7 +115,7 @@ export const shuffle = <T>(items: T[]): T[] => {
 const attemptInclude = {
   questions: {
     orderBy: { position: 'asc' },
-    include: { question: { include: { options: true, topic: { select: { name: true } } } } },
+    include: { question: { include: { options: true } } },
   },
   subject: { select: { name: true } },
 } satisfies Prisma.TestAttemptInclude;
@@ -201,7 +200,6 @@ export class AttemptsService {
           position: aq.position,
           questionId: aq.questionId,
           number: aq.question.position,
-          topic: aq.question.topic?.name ?? null,
           type: aq.question.type,
           text: aq.question.text,
           correctCount: aq.question.options.filter((o) => o.isCorrect).length,

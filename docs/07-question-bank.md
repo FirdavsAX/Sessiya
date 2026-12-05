@@ -43,7 +43,7 @@ Qoidalar:
 - `+` bilan boshlangan qator — **to'g'ri** javob varianti.
 - `-` bilan boshlangan qator — **noto'g'ri** javob varianti.
 - `>` bilan boshlangan qator — **izoh** (ixtiyoriy, variantlardan keyin): talabaga javobdan keyin ko'rsatiladi. Bir necha `>` qatori bitta izohga qo'shiladi (D69).
-- `#` (bitta) bilan boshlangan qator — **mavzu**. Undan keyingi barcha savollar shu mavzuga tegishli bo'ladi. Ixtiyoriy.
+- ~~`#` (bitta) bilan boshlangan qator — mavzu~~ → D90: MVP'da mavzu yo'q. `#` qatori import paytida e'tiborga olinmaydi (eski fayllar ishlayversin), JSON'dagi `topic` ham. Keyinroq mavzularga ajratish import pipeline'ga alohida bosqich sifatida qo'shilishi mumkin.
 - Bo'sh qatorlar e'tiborga olinmaydi.
 - Savol turi avtomatik aniqlanadi: bitta `+` bo'lsa — **bitta javobli**, bir nechta `+` bo'lsa — **ko'p javobli**. Talabaga ko'p javobli savol checkbox, bitta javobli radio ko'rinishida chiqadi (D60).
 - Fayl kodirovkasi UTF-8.

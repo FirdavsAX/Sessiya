@@ -8,7 +8,6 @@ export type SubjectCard = {
   course: number;
   semester: number;
   questionCount: number;
-  topicCount: number;
   hasAccess: boolean;
 };
 
@@ -16,7 +15,6 @@ export type SubjectView = SubjectCard & {
   description: string | null;
   sampleCount: number;
   exam: { questionCount: number; timeLimitMinutes: number; passPercent: number };
-  topics: { id: string; name: string; questionCount: number }[];
 };
 
 

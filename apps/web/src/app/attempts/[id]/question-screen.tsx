@@ -195,7 +195,7 @@ function Screen({ attempt, original }: Props) {
                 Savol {index + 1} / {questions.length}
               </p>
               <p className={styles.sub}>
-                {attempt.mode === 'SHADOW' ? 'Asl urinish' : [modeLabel, q.topic].filter(Boolean).join(' · ')}
+                {attempt.mode === 'SHADOW' ? 'Asl urinish' : modeLabel}
               </p>
             </div>
             {timer && (

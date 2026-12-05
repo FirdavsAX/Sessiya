@@ -12,14 +12,7 @@ export interface SubjectCard {
   course: number;
   semester: number;
   questionCount: number;
-  topicCount: number;
   hasAccess: boolean;
-}
-
-export interface TopicView {
-  id: string;
-  name: string;
-  questionCount: number;
 }
 
 /** The subject page (Figma S·03, S·04). Never carries questions or answers. */
@@ -27,7 +20,6 @@ export interface SubjectView extends SubjectCard {
   description: string | null;
   sampleCount: number;
   exam: { questionCount: number; timeLimitMinutes: number; passPercent: number };
-  topics: TopicView[];
 }
 
 const cardSelect = {
@@ -36,7 +28,6 @@ const cardSelect = {
   code: true,
   priceAmount: true,
   programTerm: { select: { course: true, semester: true } },
-  _count: { select: { topics: true } },
 } satisfies Prisma.SubjectSelect;
 
 type CardRow = Prisma.SubjectGetPayload<{ select: typeof cardSelect }>;
@@ -94,7 +85,6 @@ export class CatalogService {
         examTimeLimitMinutes: true,
         examPassPercent: true,
         programTerm: { select: { course: true, semester: true, isActive: true, program: { select: { isActive: true } } } },
-        topics: { select: { id: true, name: true }, orderBy: { position: 'asc' } },
       },
     });
     const hasAccess = !!row && (await this.access.hasAccess(userId, subjectId));
@@ -102,12 +92,10 @@ export class CatalogService {
     if (!row || (!isListed && !hasAccess)) throw new NotFoundException('Subject not found');
 
     const published = { subjectId, status: 'PUBLISHED' } as const;
-    const [byTopic, sampleCount] = await Promise.all([
-      this.prisma.question.groupBy({ by: ['topicId'], where: published, _count: { _all: true } }),
+    const [questionCount, sampleCount] = await Promise.all([
+      this.prisma.question.count({ where: published }),
       this.prisma.question.count({ where: { ...published, isSample: true } }),
     ]);
-    const perTopic = new Map(byTopic.map((g) => [g.topicId, g._count._all]));
-    const questionCount = byTopic.reduce((sum, g) => sum + g._count._all, 0);
 
     return {
       ...toCard(row, questionCount, hasAccess),
@@ -118,7 +106,6 @@ export class CatalogService {
         timeLimitMinutes: row.examTimeLimitMinutes,
         passPercent: row.examPassPercent,
       },
-      topics: row.topics.map((t) => ({ id: t.id, name: t.name, questionCount: perTopic.get(t.id) ?? 0 })),
     };
   }
 
@@ -147,7 +134,6 @@ function toCard(row: CardRow, questionCount: number, hasAccess: boolean): Subjec
     course: row.programTerm.course,
     semester: row.programTerm.semester,
     questionCount,
-    topicCount: row._count.topics,
     hasAccess,
   };
 }

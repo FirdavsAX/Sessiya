@@ -10,21 +10,16 @@ import {
 import { Roles } from "../auth/roles.decorator.js";
 import {
   createSubjectSchema,
-  moveTopicSchema,
   SubjectsAdminService,
-  topicSchema,
   updateSubjectSchema,
   type AdminSubject,
   type AdminSubjectDetail,
-  type AdminTopic,
   type CreateSubject,
-  type MoveTopic,
-  type TopicInput,
   type UpdateSubject,
   type SubjectOption,
 } from "./subjects-admin.service.js";
 
-/** Admin API for subjects and their topics (M3, D64). SUPER_ADMIN passes too. */
+/** Admin API for subjects (M3, D64). SUPER_ADMIN passes too. */
 @Controller("admin")
 @Roles("ADMIN")
 export class SubjectsAdminController {
@@ -59,29 +54,5 @@ export class SubjectsAdminController {
     @Body({ schema: updateSubjectSchema }) body: UpdateSubject,
   ): Promise<AdminSubject> {
     return this.subjects.updateSubject(id, body);
-  }
-
-  @Post("subjects/:id/topics")
-  createTopic(
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body({ schema: topicSchema }) body: TopicInput,
-  ): Promise<AdminTopic> {
-    return this.subjects.createTopic(id, body);
-  }
-
-  @Patch("topics/:id")
-  renameTopic(
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body({ schema: topicSchema }) body: TopicInput,
-  ): Promise<AdminTopic> {
-    return this.subjects.renameTopic(id, body);
-  }
-
-  @Post("topics/:id/move")
-  moveTopic(
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body({ schema: moveTopicSchema }) body: MoveTopic,
-  ): Promise<AdminTopic[]> {
-    return this.subjects.moveTopic(id, body);
   }
 }
