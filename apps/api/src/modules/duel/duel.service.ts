@@ -64,6 +64,8 @@ export interface DuelPlayerView {
   displayName: string;
   avatarUrl: string | null;
   ready: boolean;
+  /** Competitive points (passed exams + Duels won), as in the ranking. */
+  points: number;
 }
 
 export interface DuelAnswerView {
@@ -101,7 +103,13 @@ export interface DuelView {
   readyDeadlineAt: Date | null;
   /** The question being played, with the server deadline; never its correct options. */
   current:
-    | (DuelQuestionView & { startedAt: Date; deadlineAt: Date; yourAnswer: string[] | null })
+    | (DuelQuestionView & {
+        startedAt: Date;
+        deadlineAt: Date;
+        yourAnswer: string[] | null;
+        /** Only that the opponent has answered; never what, or whether it is correct. */
+        opponentAnswered: boolean;
+      })
     | null;
   /** Finished questions, in order: both answers and the correct options. */
   revealed: DuelRevealView[];
@@ -366,7 +374,8 @@ export class DuelService {
     const head = await this.prisma.duel.findUnique({ where: { id: duelId }, select: { creatorId: true, opponentId: true, status: true } });
     if (!head || (head.creatorId !== userId && head.opponentId !== userId)) throw new NotFoundException('Duel topilmadi');
     if (OPEN_STATUSES.includes(head.status)) await this.tick(duelId, now);
-    return this.render(await this.load(duelId), userId, now);
+    const duel = await this.load(duelId);
+    return this.render(duel, userId, now, await this.pointsOf(this.playerIds(duel)));
   }
 
   /** Is the user one of the two players? For socket room membership. */
@@ -378,9 +387,9 @@ export class DuelService {
   /** Loads once and renders for each player, for broadcasting. */
   async viewsForPlayers(duelId: string, now = new Date()): Promise<Map<string, DuelView>> {
     const duel = await this.load(duelId);
-    const views = new Map<string, DuelView>();
-    for (const id of [duel.creatorId, duel.opponentId]) if (id) views.set(id, this.render(duel, id, now));
-    return views;
+    const ids = this.playerIds(duel);
+    const points = await this.pointsOf(ids);
+    return new Map(ids.map((id) => [id, this.render(duel, id, now, points)]));
   }
 
   /** Finished and cancelled Duels of the user, newest first. */
@@ -571,6 +580,10 @@ export class DuelService {
     if (done.count !== 1) throw new ConflictException('Duel allaqachon yakunlangan');
   }
 
+  private playerIds(d: { creatorId: string; opponentId: string | null }): string[] {
+    return d.opponentId ? [d.creatorId, d.opponentId] : [d.creatorId];
+  }
+
   private load(duelId: string): Promise<LoadedDuel> {
     return this.prisma.duel.findUniqueOrThrow({ where: { id: duelId }, include: viewInclude });
   }
@@ -581,7 +594,20 @@ export class DuelService {
     return d.winnerId === userId ? 'WON' : 'LOST';
   }
 
-  private render(d: LoadedDuel, userId: string, now: Date): DuelView {
+  /** Total competitive points per user: passed exams plus Duels won (same sum as the ranking, D91, D93). */
+  private async pointsOf(userIds: string[]): Promise<Map<string, number>> {
+    const rows = await this.prisma.$queryRaw<{ user_id: string; points: string }[]>`
+      SELECT user_id, SUM(points)::text AS points FROM (
+        SELECT user_id, points_awarded AS points FROM test_attempts
+        WHERE user_id = ANY(${userIds}::uuid[]) AND mode = 'EXAM_SIMULATION' AND status = 'COMPLETED' AND points_awarded > 0
+        UNION ALL
+        SELECT winner_id, winner_points FROM duels
+        WHERE winner_id = ANY(${userIds}::uuid[]) AND status = 'COMPLETED' AND winner_points > 0
+      ) e GROUP BY user_id`;
+    return new Map(rows.map((r) => [r.user_id, Number(r.points)]));
+  }
+
+  private render(d: LoadedDuel, userId: string, now: Date, points: Map<string, number>): DuelView {
     const you: PlayerRole = d.creatorId === userId ? 'PLAYER_ONE' : 'PLAYER_TWO';
     const opponentId = you === 'PLAYER_ONE' ? d.opponentId : d.creatorId;
     const answerOf = (position: number, uid: string | null): DuelAnswerView | null => {
@@ -607,6 +633,7 @@ export class DuelService {
             startedAt: currentRow.startedAt,
             deadlineAt: currentRow.deadlineAt,
             yourAnswer: answerOf(currentRow.position, userId)?.optionIds ?? null,
+            opponentAnswered: !!answerOf(currentRow.position, opponentId),
           }
         : null;
 
@@ -620,8 +647,10 @@ export class DuelService {
         opponent: answerOf(q.position, opponentId),
       }));
 
-    const players: DuelPlayerView[] = [{ role: 'PLAYER_ONE', ...d.creator, ready: !!d.creatorReadyAt }];
-    if (d.opponent) players.push({ role: 'PLAYER_TWO', ...d.opponent, ready: !!d.opponentReadyAt });
+    const players: DuelPlayerView[] = [{ role: 'PLAYER_ONE', ...d.creator, ready: !!d.creatorReadyAt, points: points.get(d.creatorId) ?? 0 }];
+    if (d.opponent && d.opponentId) {
+      players.push({ role: 'PLAYER_TWO', ...d.opponent, ready: !!d.opponentReadyAt, points: points.get(d.opponentId) ?? 0 });
+    }
 
     const mine = you === 'PLAYER_ONE';
     const score =

@@ -212,9 +212,12 @@ describe.skipIf(!url)('DuelService (database)', () => {
       expect(mine.current!.position).toBe(1);
       expect(mine.current!.yourAnswer).toEqual(correct);
       expect(mine.revealed).toHaveLength(0);
+      expect(mine.current!.opponentAnswered).toBe(false);
 
       const theirs = await svc.view(b.id, duelId, at(start, 4000));
       expect(theirs.current!.yourAnswer).toBeNull();
+      // Only the fact that A answered, as the design's "javob tanladi".
+      expect(theirs.current!.opponentAnswered).toBe(true);
       expect(theirs.revealed).toHaveLength(0);
       expect(JSON.stringify(theirs)).not.toContain('correctOptionIds');
       expect(JSON.stringify(theirs)).not.toContain('responseMs');
@@ -366,6 +369,7 @@ describe.skipIf(!url)('DuelService (database)', () => {
       // Only the winner gets points: 2.4 per own correct answer (D93).
       expect(view.pointsAwarded).toBe(40.8);
       expect((await svc.view(m.b.id, m.duelId)).pointsAwarded).toBe(0);
+      expect(view.players.map((p) => [p.role, p.points])).toEqual([['PLAYER_ONE', 40.8], ['PLAYER_TWO', 0]]);
       expect(view.revealed).toHaveLength(25);
       expect(view.current).toBeNull();
       expect((await svc.view(m.b.id, m.duelId)).outcome).toBe('LOST');

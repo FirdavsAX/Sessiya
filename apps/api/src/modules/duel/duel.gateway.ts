@@ -84,9 +84,9 @@ export class DuelGateway implements OnGatewayInit {
   }
 
   private async broadcast(duelId: string, changes: DuelChange[]): Promise<void> {
-    // A lone accepted answer changes nothing the opponent may see; the player
-    // who answered already has it in the REST response.
-    if (changes.every((c) => c === 'created' || c === 'answer-accepted')) return;
+    // An accepted answer reaches the opponent only as `current.opponentAnswered`
+    // in their own state, never the answer itself.
+    if (changes.every((c) => c === 'created')) return;
     try {
       const sockets = await this.server.in(room(duelId)).fetchSockets();
       if (!sockets.length) return;

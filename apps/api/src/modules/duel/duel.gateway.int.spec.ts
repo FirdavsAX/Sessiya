@@ -100,20 +100,22 @@ describe.skipIf(!url)('DuelGateway (socket)', () => {
     const va = ea.state;
     expect(va.status).toBe('IN_PROGRESS');
 
-    // A's answer alone sends nothing to B.
-    let bGotEvent = false;
-    sb.once('duel:state', () => (bGotEvent = true));
+    // A's answer reaches B only as "the opponent answered".
+    const seen = nextState(sb);
     const right = (await db.prisma.questionOption.findMany({ where: { id: { in: va.current!.options.map((o) => o.id) }, isCorrect: true } })).map((o) => o.id);
     await duels.answer(a.id, duelId, { position: 1, optionIds: right });
-    await new Promise((r) => setTimeout(r, 200));
-    expect(bGotEvent).toBe(false);
+    const told = await seen;
+    expect(told.changes).toEqual(['answer-accepted']);
+    expect(told.state.current).toMatchObject({ position: 1, yourAnswer: null, opponentAnswered: true });
+    expect(told.state.revealed).toHaveLength(0);
+    expect(JSON.stringify(told)).not.toContain('correctOptionIds');
 
     // B drops and comes back with a new ticket; the state is restored without A's answer.
     sb.disconnect();
     const sb2 = await connect(await ticketFor(b.id));
     const synced = await emit(sb2, 'duel:sync', { duelId });
     if (!('state' in synced)) throw new Error(synced.error);
-    expect(synced.state.current).toMatchObject({ position: 1, yourAnswer: null });
+    expect(synced.state.current).toMatchObject({ position: 1, yourAnswer: null, opponentAnswered: true });
     expect(synced.state.revealed).toHaveLength(0);
 
     // B answers: both get the reveal and question 2 at once.
