@@ -12,6 +12,8 @@ import {
   type University,
 } from "@/lib/admin";
 import { Field } from "../universities/universities-admin";
+import { Sheet } from "../sheet";
+import { Chips, ListRow, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
 
 type Query = { university?: string; program?: string; term?: string };
@@ -100,141 +102,118 @@ export default function SubjectsAdmin({
   const term = program?.terms.find((t) => t.id === query.term);
   const subjectList = term && subjects?.for === term.id ? subjects.list : null;
 
+  const [adding, setAdding] = useState(false);
+
   return (
     <>
-      <div className={styles.header}>
-        <h1 className={styles.title}>Fanlar</h1>
-        <p className={styles.muted}>
-          Har bir fan bitta kurs va semestrga tegishli. Boshqa
-          yo&apos;nalishdagi xuddi shu fan alohida qo&apos;shiladi.
-        </p>
-      </div>
+      <PageHeader
+        title="Fanlar"
+        subtitle="Har fan alohida sotiladi va o'z sozlamalariga ega. Fan bitta kurs va semestrga tegishli."
+        action={
+          term && (
+            <button
+              type="button"
+              className={styles.button}
+              onClick={() => setAdding(true)}
+            >
+              + Fan
+            </button>
+          )
+        }
+      />
 
-      <div className={styles.card}>
-        <div className={styles.form}>
-          <Field label="Universitet">
-            <select
-              className={styles.input}
-              value={query.university ?? ""}
-              onChange={(e) => go({ university: e.target.value })}
-            >
-              <option value="">Tanlang</option>
-              {universities?.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Yo'nalish">
-            <select
-              className={styles.input}
-              value={program?.id ?? ""}
-              disabled={!programList}
-              onChange={(e) =>
-                go({ university: query.university, program: e.target.value })
-              }
-            >
-              <option value="">Tanlang</option>
-              {programList?.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Kurs va semestr">
-            <select
-              className={styles.input}
-              value={term?.id ?? ""}
-              disabled={!program || program.terms.length === 0}
-              onChange={(e) => go({ ...query, term: e.target.value })}
-            >
-              <option value="">
-                {program && program.terms.length === 0
-                  ? "Qo'shilmagan"
-                  : "Tanlang"}
-              </option>
-              {program?.terms.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {termLabel(t)} ({t.subjectCount})
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-        {universities?.length === 0 && (
-          <p className={styles.muted}>
-            Avval <Link href="/admin/universities">universitet</Link>{" "}
-            qo&apos;shing.
-          </p>
-        )}
-        {program && program.terms.length === 0 && (
-          <p className={styles.muted}>
-            Bu yo&apos;nalishga kurs va semestr{" "}
-            <Link href={`/admin/universities/${query.university}`}>
-              universitet sahifasida
-            </Link>{" "}
-            qo&apos;shiladi.
-          </p>
-        )}
-      </div>
+      {universities && universities.length > 0 && (
+        <Chips
+          value={query.university ?? ""}
+          options={universities.map((u) => ({ value: u.id, label: u.name }))}
+          onChange={(university) => go({ university })}
+        />
+      )}
+      {programList && programList.length > 0 && (
+        <Chips
+          value={program?.id ?? ""}
+          options={programList.map((p) => ({ value: p.id, label: p.name }))}
+          onChange={(p) => go({ university: query.university, program: p })}
+        />
+      )}
+      {program && program.terms.length > 0 && (
+        <Chips
+          value={term?.id ?? ""}
+          options={program.terms.map((t) => ({
+            value: t.id,
+            label: `${termLabel(t)} (${t.subjectCount})`,
+          }))}
+          onChange={(t) => go({ ...query, term: t })}
+        />
+      )}
+      {universities?.length === 0 && (
+        <p className={styles.muted}>
+          Avval <Link href="/admin/universities">universitet</Link>{" "}
+          qo&apos;shing.
+        </p>
+      )}
+      {programList?.length === 0 && (
+        <p className={styles.muted}>
+          Bu universitetda hali yo&apos;nalish yo&apos;q.
+        </p>
+      )}
+      {program && program.terms.length === 0 && (
+        <p className={styles.muted}>
+          Bu yo&apos;nalishga kurs va semestr{" "}
+          <Link href={`/admin/universities/${query.university}`}>
+            universitet sahifasida
+          </Link>{" "}
+          qo&apos;shiladi.
+        </p>
+      )}
+      {!query.university && universities && universities.length > 0 && (
+        <p className={styles.muted}>Universitet, yo&apos;nalish va semestrni tanlang.</p>
+      )}
 
       {error && <p className={styles.error}>{error}</p>}
 
-      {term && query.university && program && (
-        <>
-          {subjectList === null ? (
-            <p className={styles.muted}>Yuklanmoqda…</p>
-          ) : subjectList.length === 0 ? (
-            <p className={styles.muted}>Bu semestrda hali fan yo&apos;q.</p>
-          ) : (
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th>Fan</th>
-                  <th>Narx</th>
-                  <th className={styles.optional}>Mavzular</th>
-                  <th>Holat</th>
-                </tr>
-              </thead>
-              <tbody>
-                {subjectList.map((s) => (
-                  <tr key={s.id}>
-                    <td>
-                      <Link href={`/admin/subjects/${s.id}`}>{s.name}</Link>
-                      {s.code && (
-                        <span className={styles.muted}> · {s.code}</span>
-                      )}
-                    </td>
-                    <td>{formatPrice(s.priceAmount)}</td>
-                    <td className={styles.optional}>{s.topicCount}</td>
-                    <td>
-                      <span
-                        className={styles.badge}
-                        data-on={s.isPublished || undefined}
-                      >
-                        {s.isPublished ? "Nashr qilingan" : "Qoralama"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+      {term &&
+        (subjectList === null ? (
+          <p className={styles.muted}>Yuklanmoqda…</p>
+        ) : subjectList.length === 0 ? (
+          <p className={styles.muted}>Bu semestrda hali fan yo&apos;q.</p>
+        ) : (
+          <div className={styles.listRows}>
+            {subjectList.map((s) => (
+              <ListRow
+                key={s.id}
+                href={`/admin/subjects/${s.id}`}
+                title={s.name}
+                meta={[s.code, formatPrice(s.priceAmount), `${s.questionCount} savol`]
+                  .filter(Boolean)
+                  .join(" · ")}
+                pill={
+                  s.isPublished ? (
+                    <Pill tone="on">Nashr</Pill>
+                  ) : (
+                    <Pill tone="off">Qoralama</Pill>
+                  )
+                }
+              />
+            ))}
+          </div>
+        ))}
+
+      {term && (
+        <Sheet
+          open={adding}
+          title={`Yangi fan · ${termLabel(term)}`}
+          onClose={() => setAdding(false)}
+        >
           <CreateSubject
             termId={term.id}
+            inSheet
             onCreated={(s) => {
-              setSubjects({
-                for: term.id,
-                list: [...(subjectList ?? []), s].sort((a, b) =>
-                  a.name.localeCompare(b.name),
-                ),
-              });
+              setAdding(false);
               router.push(`/admin/subjects/${s.id}`);
             }}
           />
-        </>
+        </Sheet>
       )}
     </>
   );
