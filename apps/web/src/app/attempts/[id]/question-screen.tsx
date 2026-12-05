@@ -96,8 +96,9 @@ function Screen({ attempt, original }: Props) {
       try {
         localStorage.removeItem(storageKey(attempt.id));
       } catch {}
-      // Practice (M8) and Exam (M9) have their result screens; the other modes get theirs later.
-      router.replace(attempt.mode === 'PRACTICE' || attempt.mode === 'EXAM_SIMULATION' ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
+      // Practice, Exam and Endless have their result screens; the other modes go back to the subject.
+      const withResult = attempt.mode === 'PRACTICE' || attempt.mode === 'EXAM_SIMULATION' || attempt.mode === 'ENDLESS';
+      router.replace(withResult ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
     } catch {
       setError("Yuborib bo'lmadi. Internetni tekshirib, qayta urining.");
       setBusy(false);
@@ -159,6 +160,25 @@ function Screen({ attempt, original }: Props) {
   const unanswered = questions.length - answered;
   const origin = original?.[q.questionId];
   const elapsed = (now - started) / 1000;
+  const endless = attempt.mode === 'ENDLESS';
+  const last = index === questions.length - 1;
+  // Endless streak (D41): runs of fully correct answers in the order shown; a wrong or skipped one breaks it.
+  const streak = useMemo(() => {
+    let run = 0;
+    let best = 0;
+    let current = 0;
+    for (const x of questions) {
+      const c = checks[x.questionId];
+      if (!c) {
+        if ((answers[x.questionId]?.selected.length ?? 0) === 0) break; // not reached yet
+        continue; // answered, waiting for the check
+      }
+      run = c.isFullyCorrect ? run + 1 : 0;
+      best = Math.max(best, run);
+      current = run;
+    }
+    return { current, best };
+  }, [answers, checks, questions]);
 
   function toggle(optionId: string, clickedAt: number) {
     if (checked) return;
@@ -184,7 +204,9 @@ function Screen({ attempt, original }: Props) {
       ? { label: 'Qolgan vaqt', value: mmss(remaining) }
       : attempt.mode === 'SHADOW'
         ? { label: "O'tgan vaqt", value: mmss(elapsed) }
-        : null;
+        : endless
+          ? { label: `Streak · eng yaxshi ${streak.best}`, value: String(streak.current) }
+          : null;
   const modeLabel = MODE_LABEL[attempt.mode];
   const letterOf = (id: string) => LETTERS[q.options.findIndex((o) => o.id === id)] ?? '?';
 
@@ -196,8 +218,8 @@ function Screen({ attempt, original }: Props) {
           <span>/</span>
           <span>{modeLabel}</span>
         </p>
-        <button type="button" className={styles.secondary} onClick={() => (attempt.mode === 'PRACTICE' ? setExit(true) : setSheet(true))}>
-          Yakunlash
+        <button type="button" className={styles.secondary} onClick={() => (attempt.mode === 'PRACTICE' || endless ? setExit(true) : setSheet(true))}>
+          {endless ? "To'xtatish" : 'Yakunlash'}
         </button>
       </header>
 
@@ -298,7 +320,7 @@ function Screen({ attempt, original }: Props) {
           </div>
         )}
 
-        {(attempt.mode === 'PRACTICE' || attempt.mode === 'ALL_QUESTIONS') && (
+        {(attempt.mode === 'PRACTICE' || attempt.mode === 'ALL_QUESTIONS' || endless) && (
           <div className={styles.notice}>
             <Clock />
             <p>
@@ -323,24 +345,28 @@ function Screen({ attempt, original }: Props) {
           <button type="button" className={styles.secondary} disabled={index === 0} onClick={() => setIndex(index - 1)}>
             ← Oldingi
           </button>
-          <button
-            type="button"
-            className={styles.primary}
-            disabled={index === questions.length - 1}
-            onClick={() => setIndex(index + 1)}
-          >
-            Keyingi →
-          </button>
+          {endless && last ? (
+            // Endless ends when the questions run out (D41)
+            <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish()}>
+              Yakunlash
+            </button>
+          ) : (
+            <button type="button" className={styles.primary} disabled={last} onClick={() => setIndex(index + 1)}>
+              Keyingi →
+            </button>
+          )}
         </div>
       </footer>
 
       {exit && (
         <div className={styles.scrim} onClick={() => !busy && setExit(false)}>
-          <div className={styles.sheet} role="dialog" aria-label="Mashqdan chiqish" onClick={(e) => e.stopPropagation()}>
+          <div className={styles.sheet} role="dialog" aria-label={endless ? "To'xtatish" : 'Mashqdan chiqish'} onClick={(e) => e.stopPropagation()}>
             <span className={styles.grabber} />
-            <h2 className={styles.exitTitle}>Mashqdan chiqasizmi?</h2>
+            <h2 className={styles.exitTitle}>{endless ? "Endless'ni to'xtatasizmi?" : 'Mashqdan chiqasizmi?'}</h2>
             <p className={styles.exitText}>
-              Chiqsangiz mashq yakunlangan hisoblanadi. Javob berilmagan savollar 0 ball, natija tarixda saqlanadi.
+              {endless
+                ? "To'xtatsangiz urinish yakunlanadi va statistika ko'rsatiladi: javoblar soni, to'g'rilari va eng yaxshi streak. Keyin xohlagan payt yangisini boshlaysiz."
+                : 'Chiqsangiz mashq yakunlangan hisoblanadi. Javob berilmagan savollar 0 ball, natija tarixda saqlanadi.'}
             </p>
             {error && <p className={styles.error}>{error}</p>}
             <div className={styles.nav}>
@@ -348,7 +374,7 @@ function Screen({ attempt, original }: Props) {
                 Davom etish
               </button>
               <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish()}>
-                Chiqish va yakunlash
+                {endless ? "To'xtatish" : 'Chiqish va yakunlash'}
               </button>
             </div>
           </div>
