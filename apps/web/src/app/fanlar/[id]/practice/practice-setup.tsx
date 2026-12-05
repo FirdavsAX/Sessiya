@@ -114,11 +114,11 @@ export default function PracticeSetup({ subject, history }: { subject: SubjectVi
                 <div className={styles.rangeRow}>
                   <label>
                     <span>Dan</span>
-                    <input className={styles.num} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
+                    <input className={styles.rangeInput} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
                   </label>
                   <label>
                     <span>Gacha</span>
-                    <input className={styles.num} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
+                    <input className={styles.rangeInput} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
                   </label>
                 </div>
                 <p className={rangeOk ? styles.rangeHint : styles.error}>
