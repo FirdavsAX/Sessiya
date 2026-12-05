@@ -74,9 +74,9 @@ function NotOpened({ subject }: { subject: SubjectView }) {
           <p className={styles.cardText}>
             Practice rejimida {subject.sampleCount} ta namuna savolni ishlang. Boshqa rejimlar fan ochilgandan keyin.
           </p>
-          <button type="button" className={styles.secondaryButton} disabled>
-            Namuna savollarni ishlash · tez kunda
-          </button>
+          <Link href={`/fanlar/${subject.id}/practice`} className={styles.secondaryButton}>
+            Namuna savollarni ishlash
+          </Link>
         </section>
       )}
       <div className={styles.sectionHead}>
@@ -102,13 +102,13 @@ function NotOpened({ subject }: { subject: SubjectView }) {
 
 function Opened({ subject }: { subject: SubjectView }) {
   const { exam } = subject;
-  const modes = [
+  const modes: { title: string; text: string; main?: boolean; href?: string }[] = [
     {
       title: 'Imtihon simulyatsiyasi',
       text: `${exam.questionCount} savol · ${exam.timeLimitMinutes} daqiqa · o'tish ${exam.passPercent}%`,
       main: true,
     },
-    { title: 'Practice', text: 'Yangi mashq yoki oldingi urinishni qayta ishlash' },
+    { title: 'Practice', text: 'Yangi mashq yoki oldingi urinishni qayta ishlash', href: `/fanlar/${subject.id}/practice` },
     { title: 'Barcha savollar', text: "Mavzu bo'yicha, to'xtagan joydan" },
     { title: 'Endless', text: "Vaqt chegarasisiz, to'xtagan joydan davom ettirish" },
   ];
@@ -123,19 +123,32 @@ function Opened({ subject }: { subject: SubjectView }) {
         <h2>Rejimni tanlang</h2>
       </div>
       <ul className={styles.modes}>
-        {modes.map((m) => (
-          <li key={m.title} className={`${styles.mode} ${m.main ? styles.modeMain : ''}`}>
-            <span className={styles.modeText}>
-              <span className={styles.modeTitle}>
-                {m.title}
-                {m.main && <Badge>Ball beradi</Badge>}
-                <Badge tone="muted">Tez kunda</Badge>
+        {modes.map((m) => {
+          const body = (
+            <>
+              <span className={styles.modeText}>
+                <span className={styles.modeTitle}>
+                  {m.title}
+                  {m.main && <Badge>Ball beradi</Badge>}
+                  {!m.href && <Badge tone="muted">Tez kunda</Badge>}
+                </span>
+                <span className={styles.rowMeta}>{m.text}</span>
               </span>
-              <span className={styles.rowMeta}>{m.text}</span>
-            </span>
-            <Image src={m.main ? '/icons/chev-right-accent.svg' : '/icons/chev-right.svg'} width={16} height={16} alt="" unoptimized />
-          </li>
-        ))}
+              <Image src={m.main ? '/icons/chev-right-accent.svg' : '/icons/chev-right.svg'} width={16} height={16} alt="" unoptimized />
+            </>
+          );
+          return (
+            <li key={m.title}>
+              {m.href ? (
+                <Link href={m.href} className={`${styles.mode} ${m.main ? styles.modeMain : ''}`}>
+                  {body}
+                </Link>
+              ) : (
+                <div className={`${styles.mode} ${m.main ? styles.modeMain : ''}`}>{body}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </>
   );

@@ -13,9 +13,9 @@ export const Radio = ({ checked }: { checked: boolean }) =>
     </svg>
   );
 
-export const Check = () => (
-  <svg {...base} width="12" height="12" viewBox="0 0 12 12">
-    <path d="M2.5 6.5l2.5 2.5 4.5-5.5" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+export const Check = ({ color = '#fff', size = 12 }: { color?: string; size?: number }) => (
+  <svg {...base} width={size} height={size} viewBox="0 0 12 12">
+    <path d="M2.5 6.5l2.5 2.5 4.5-5.5" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
@@ -41,9 +41,9 @@ export const Warn = () => (
   </svg>
 );
 
-export const Close = () => (
-  <svg {...base} width="20" height="20" viewBox="0 0 20 20">
-    <path d="M5 5l10 10M15 5L5 15" stroke="#686868" strokeWidth="1.6" strokeLinecap="round" />
+export const Close = ({ color = '#686868', size = 20 }: { color?: string; size?: number }) => (
+  <svg {...base} width={size} height={size} viewBox="0 0 20 20">
+    <path d="M5 5l10 10M15 5L5 15" stroke={color} strokeWidth="1.6" strokeLinecap="round" />
   </svg>
 );
 

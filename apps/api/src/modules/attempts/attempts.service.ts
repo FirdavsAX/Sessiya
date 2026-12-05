@@ -283,6 +283,8 @@ export class AttemptsService {
           score: scored?.score ?? null,
           scorePercent: scored?.scorePercent ?? null,
           passed: scored ? (scored.passed ?? null) : null,
+          // Competitive points (D83): only a passed exam adds its whole score, fractions kept
+          pointsAwarded: scored?.passed ? scored.score : 0,
         },
       });
       if (done.count === 0) return; // another request finished it first

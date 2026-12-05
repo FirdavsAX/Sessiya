@@ -98,7 +98,7 @@ Texnik qoidalar:
 - 💡 Namuna savollar **qat'iy belgilangan to'plam**: admin 10 ta savolni "namuna" deb belgilaydi; belgilamasa, tizim bir marta 10 tasini tanlab qotiradi. Shunday qilib, Practice'ni qayta-qayta boshlab butun bazani ko'rib chiqib bo'lmaydi.
 - Namuna savollar boshqa rejimlarda ishlatilmaydi.
 
-### Points va reytingga ta'siri ✅ (D45, D48)
+### Points va reytingga ta'siri ✅ (D83, D48)
 
 Competitive points faqat **Exam Simulation** (va keyin Duel) dan keladi. Practice, Shadow va Endless points bermaydi va reytingga ta'sir qilmaydi — ular faqat o'z natijasi/statistikasini ko'rsatadi. Batafsil: 08-points-and-rankings.md.
 
