@@ -13,7 +13,7 @@ export default function SubjectsPage({ searchParams }: PageProps<'/'>) {
   return (
     <>
       <h1 className={styles.pageTitle}>Fanlar</h1>
-      <Suspense fallback={null}>
+      <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
         <Subjects searchParams={searchParams} />
       </Suspense>
     </>
@@ -21,21 +21,25 @@ export default function SubjectsPage({ searchParams }: PageProps<'/'>) {
 }
 
 async function Subjects({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const [{ tab }, mine] = await Promise.all([searchParams, getMySubjects()]);
+  const { tab } = await searchParams;
+  // Fetch only what the tab needs; with no tab, "my subjects" decides the start tab.
+  const mine = tab === 'katalog' ? [] : await getMySubjects();
   // A student without subjects starts on the catalog.
   const catalog = tab === 'katalog' || (tab !== 'mening' && mine.length === 0);
 
   return (
     <>
       <nav className={styles.segmented}>
-        <Link href="/?tab=mening" className={styles.segment} aria-current={!catalog ? 'page' : undefined}>
+        <Link href="/?tab=mening" prefetch className={styles.segment} aria-current={!catalog ? 'page' : undefined}>
           Mening fanlarim
         </Link>
-        <Link href="/?tab=katalog" className={styles.segment} aria-current={catalog ? 'page' : undefined}>
+        <Link href="/?tab=katalog" prefetch className={styles.segment} aria-current={catalog ? 'page' : undefined}>
           Katalog
         </Link>
       </nav>
-      {catalog ? <Catalog /> : <MySubjects subjects={mine} />}
+      <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
+        {catalog ? <Catalog /> : <MySubjects subjects={mine} />}
+      </Suspense>
     </>
   );
 }
