@@ -62,7 +62,7 @@ export async function getSubject(id: string): Promise<SubjectView | null> {
   }
 }
 
-import type { AttemptView } from './attempts';
+import type { AttemptResult, AttemptView, PracticeHistoryItem } from './attempts';
 
 /** An attempt of the signed-in student, or null when missing. */
 export async function getAttempt(id: string): Promise<AttemptView | null> {
@@ -71,5 +71,24 @@ export async function getAttempt(id: string): Promise<AttemptView | null> {
   } catch (e) {
     if (e instanceof Error && /: (400|404)$/.test(e.message)) return null;
     throw e;
+  }
+}
+
+/** Result of a finished attempt, or null when missing or not finished. */
+export async function getAttemptResult(id: string): Promise<AttemptResult | null> {
+  try {
+    return await apiGet<AttemptResult>(`/attempts/${encodeURIComponent(id)}/result`);
+  } catch (e) {
+    if (e instanceof Error && /: (400|404|409)$/.test(e.message)) return null;
+    throw e;
+  }
+}
+
+/** Finished Practice attempts of a subject, newest first. */
+export async function getPracticeHistory(subjectId: string): Promise<PracticeHistoryItem[]> {
+  try {
+    return (await apiGet<PracticeHistoryItem[]>(`/subjects/${encodeURIComponent(subjectId)}/practice`)) ?? [];
+  } catch {
+    return [];
   }
 }

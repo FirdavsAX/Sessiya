@@ -23,7 +23,45 @@ export type AttemptView = {
   startedAt: string;
   deadlineAt: string | null;
   totalQuestions: number;
+  /** Practice: right/wrong and the explanation after each answer (D79) */
+  instantFeedback: boolean;
   questions: AttemptQuestion[];
+};
+
+/** POST /api/attempts/:id/check */
+export type Checked = { correctOptionIds: string[]; isFullyCorrect: boolean; explanation: string | null };
+
+/** GET /api/attempts/:id/result */
+export type AttemptResult = {
+  id: string;
+  mode: AttemptMode;
+  status: 'COMPLETED' | 'EXPIRED';
+  score: number | null;
+  maxScore: number;
+  scorePercent: number | null;
+  passed: boolean | null;
+  pointsAwarded: number;
+  questions: {
+    position: number;
+    questionId: string;
+    number: number;
+    selectedOptionIds: string[];
+    correctOptionIds: string[];
+    score: number | null;
+    isFullyCorrect: boolean | null;
+    explanation: string | null;
+  }[];
+};
+
+/** GET /api/subjects/:id/practice */
+export type PracticeHistoryItem = {
+  id: string;
+  startedAt: string;
+  totalQuestions: number;
+  score: number;
+  maxScore: number;
+  scorePercent: number;
+  isSample: boolean;
 };
 
 export const MODE_LABEL: Record<AttemptMode, string> = {
