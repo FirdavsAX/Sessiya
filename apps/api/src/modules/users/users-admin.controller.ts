@@ -8,6 +8,7 @@ import {
   setRoleSchema,
   UsersAdminService,
   type AdminUser,
+  type AdminUserRow,
   type Block,
   type UserCard,
   type ListUsers,
@@ -21,7 +22,7 @@ export class UsersAdminController {
   constructor(private readonly users: UsersAdminService) {}
 
   @Get()
-  list(@Query({ schema: listUsersSchema }) query: ListUsers): Promise<AdminUser[]> {
+  list(@Query({ schema: listUsersSchema }) query: ListUsers): Promise<AdminUserRow[]> {
     return this.users.list(query);
   }
 

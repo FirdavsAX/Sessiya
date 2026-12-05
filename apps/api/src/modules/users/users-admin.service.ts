@@ -8,6 +8,7 @@ import { logAdminAction } from '../access/admin-journal.js';
 export const listUsersSchema = z.object({
   q: z.string().trim().max(100).optional(),
   role: z.enum(['STUDENT', 'ADMIN', 'SUPER_ADMIN']).optional(),
+  status: z.enum(['ACTIVE', 'BLOCKED', 'DELETED']).optional(),
 });
 export const setRoleSchema = z.object({ role: z.enum(['STUDENT', 'ADMIN']) });
 export const blockSchema = z.object({ note: z.string().trim().max(500).optional() });
@@ -26,6 +27,14 @@ const userSelect = {
   lastLoginAt: true,
 } satisfies Prisma.UserSelect;
 export type AdminUser = Prisma.UserGetPayload<{ select: typeof userSelect }>;
+
+/** List rows also show the university and how many subjects are open (Figma A·11). */
+const listSelect = {
+  ...userSelect,
+  profile: { select: { university: { select: { name: true } } } },
+  _count: { select: { subjectAccess: { where: { revokedAt: null } } } },
+} satisfies Prisma.UserSelect;
+export type AdminUserRow = Prisma.UserGetPayload<{ select: typeof listSelect }>;
 
 const person = { select: { id: true, displayName: true } } as const;
 const subjectName = { select: { id: true, name: true } } as const;
@@ -86,9 +95,10 @@ export class UsersAdminService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Up to 50 users, admins first, matching the name, Telegram username or Telegram id. */
-  list({ q, role }: ListUsers): Promise<AdminUser[]> {
+  list({ q, role, status }: ListUsers): Promise<AdminUserRow[]> {
     const where: Prisma.UserWhereInput = {
-      ...(role && { role }),
+      ...(role === 'ADMIN' ? { role: { in: ['ADMIN', 'SUPER_ADMIN'] } } : role && { role }),
+      status: status ?? { not: 'DELETED' },
       ...(q && {
         OR: [
           { displayName: { contains: q, mode: 'insensitive' } },
@@ -99,7 +109,7 @@ export class UsersAdminService {
     };
     return this.prisma.user.findMany({
       where,
-      select: userSelect,
+      select: listSelect,
       orderBy: [{ role: 'desc' }, { createdAt: 'desc' }],
       take: LIMIT,
     });

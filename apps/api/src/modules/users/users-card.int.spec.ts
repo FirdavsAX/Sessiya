@@ -21,6 +21,16 @@ describe.skipIf(!url)('UsersAdminService card and blocking (database)', () => {
   });
   afterAll(() => db.cleanup());
 
+  it('filters by status and shows university and open subjects in the list', async () => {
+    const [a, user, blocked, subject] = await Promise.all([db.user('ADMIN', 'Admin'), db.user(), db.user(), db.subject()]);
+    await access.grant(a.id, user.id, { subjectId: subject.id });
+    await users.block(a, blocked.id, {});
+    const rows = await users.list({ q: db.tag });
+    expect(rows.find((r) => r.id === user.id)?._count.subjectAccess).toBe(1);
+    expect((await users.list({ q: db.tag, status: 'BLOCKED' })).map((r) => r.id)).toEqual([blocked.id]);
+    expect((await users.list({ q: db.tag, role: 'ADMIN' })).map((r) => r.id)).toEqual([a.id]);
+  });
+
   it('finds a user by Telegram id', async () => {
     const user = await db.user();
     expect((await users.list({ q: user.telegramId!.toString() })).map((u) => u.id)).toEqual([user.id]);
