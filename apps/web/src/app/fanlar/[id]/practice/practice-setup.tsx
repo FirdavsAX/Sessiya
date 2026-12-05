@@ -23,10 +23,17 @@ export default function PracticeSetup({ subject, history }: { subject: SubjectVi
   const sample = !subject.hasAccess; // without access only the free samples are used (D37)
   const [topics, setTopics] = useState<Set<string>>(() => new Set(subject.topics.map((t) => t.id)));
   const [count, setCount] = useState<(typeof COUNTS)[number]>(20);
+  const [pick, setPick] = useState<'random' | 'range'>('random');
+  const [from, setFrom] = useState('1');
+  const [to, setTo] = useState('25');
+  const [shuffled, setShuffled] = useState(false);
   const [instant, setInstant] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const f = Number(from);
+  const t = Number(to);
+  const rangeOk = Number.isInteger(f) && Number.isInteger(t) && f >= 1 && f <= t && t - f < 100;
   const all = topics.size === subject.topics.length;
   const toggle = (id: string) =>
     setTopics((prev) => {
@@ -43,7 +50,12 @@ export default function PracticeSetup({ subject, history }: { subject: SubjectVi
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          ...(sample ? {} : { count, ...(all ? {} : { topicIds: [...topics] }) }),
+          ...(sample
+            ? {}
+            : {
+                ...(pick === 'range' ? { range: { from: f, to: t }, random: shuffled } : { count }),
+                ...(all ? {} : { topicIds: [...topics] }),
+              }),
           instantFeedback: instant,
         }),
       });
@@ -79,15 +91,48 @@ export default function PracticeSetup({ subject, history }: { subject: SubjectVi
               })}
             </ul>
             <div className={styles.head}>
-              <h2>Savollar soni</h2>
+              <h2>Savollar</h2>
             </div>
-            <div className={styles.segmented} role="radiogroup" aria-label="Savollar soni">
-              {COUNTS.map((c) => (
-                <button key={c} type="button" role="radio" aria-checked={count === c} className={styles.segment} onClick={() => setCount(c)}>
-                  {c}
-                </button>
-              ))}
+            <div className={styles.segmented} role="radiogroup" aria-label="Savollarni tanlash">
+              <button type="button" role="radio" aria-checked={pick === 'random'} className={styles.segment} onClick={() => setPick('random')}>
+                Tasodifiy
+              </button>
+              <button type="button" role="radio" aria-checked={pick === 'range'} className={styles.segment} onClick={() => setPick('range')}>
+                Raqam oralig&apos;i
+              </button>
             </div>
+            {pick === 'random' ? (
+              <div className={styles.segmented} role="radiogroup" aria-label="Savollar soni">
+                {COUNTS.map((c) => (
+                  <button key={c} type="button" role="radio" aria-checked={count === c} className={styles.segment} onClick={() => setCount(c)}>
+                    {c}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className={styles.rangeRow}>
+                  <label>
+                    <span>Dan</span>
+                    <input className={styles.num} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
+                  </label>
+                  <label>
+                    <span>Gacha</span>
+                    <input className={styles.num} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
+                  </label>
+                </div>
+                <p className={rangeOk ? styles.rangeHint : styles.error}>
+                  {rangeOk ? `${t - f + 1} ta savol, raqam tartibida. Fanda jami ${subject.questionCount} ta.` : "Oraliq 1 dan boshlanib, ko'pi bilan 100 ta savol bo'lishi kerak."}
+                </p>
+                <div className={styles.switchRow}>
+                  <span>
+                    <b>Aralashtirish</b>
+                    <small>Oraliqdagi savollar tasodifiy tartibda</small>
+                  </span>
+                  <button type="button" role="switch" aria-checked={shuffled} aria-label="Aralashtirish" className={`${styles.switch} ${shuffled ? styles.switchOn : ''}`} onClick={() => setShuffled(!shuffled)} />
+                </div>
+              </>
+            )}
           </>
         )}
         {sample && <p className={styles.sampleNote}>Bepul namuna: {subject.sampleCount} ta savol.</p>}
@@ -130,7 +175,7 @@ export default function PracticeSetup({ subject, history }: { subject: SubjectVi
         )}
       </main>
       <footer className={styles.bottom}>
-        <button type="button" className={styles.primary} disabled={busy || (!sample && topics.size === 0)} onClick={() => void start()}>
+        <button type="button" className={styles.primary} disabled={busy || (!sample && (topics.size === 0 || (pick === 'range' && !rangeOk)))} onClick={() => void start()}>
           Mashqni boshlash
         </button>
       </footer>
