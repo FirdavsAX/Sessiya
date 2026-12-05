@@ -46,10 +46,22 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
       { questionId: multi.id, selectedOptionIds: [ids(multi)[0]!] },
     ];
     const r = await svc.finish(user.id, id, { answers });
-    expect(r).toMatchObject({ status: 'COMPLETED', score: 1.8, maxScore: 2.4, scorePercent: 75, passed: true, pointsAwarded: 0 });
+    expect(r).toMatchObject({ status: 'COMPLETED', score: 1.8, maxScore: 2.4, scorePercent: 75, passed: true, pointsAwarded: 1.8 });
     expect(r.questions.map((q) => q.score)).toEqual([1.2, 0.6]);
     const again = await svc.finish(user.id, id, { answers: [] });
     expect(again.score).toBe(1.8);
+  });
+
+  it('adds no points below the pass mark and keeps real score (D83)', async () => {
+    const { user, id, single } = await setup();
+    const r = await svc.finish(user.id, id, { answers: [{ questionId: single.id, selectedOptionIds: single.options.filter((o) => !o.isCorrect).map((o) => o.id).slice(0, 1) }] });
+    expect(r).toMatchObject({ score: 0, passed: false, pointsAwarded: 0 });
+  });
+
+  it('gives no points in Practice (D83)', async () => {
+    const { user, id, single, ids } = await setup('PRACTICE');
+    const r = await svc.finish(user.id, id, { answers: [{ questionId: single.id, selectedOptionIds: ids(single) }] });
+    expect(r.pointsAwarded).toBe(0);
   });
 
   it('rejects foreign options, duplicates and too many picks', async () => {

@@ -9,7 +9,7 @@
 |--|---------------------|------------------------|
 | Nima | Bitta sessiyaning bahosi | Foydalanuvchining umumiy to'planadigan hisobi |
 | Qaysi rejimlar | Exam, Practice, Shadow (Endless — statistika) | Faqat o'tgan Exam Simulation (keyin Duel g'olibi) |
-| Qisman ball | Bor: 1.2 to'g'ri javoblar orasida teng bo'linadi (D26) | Yo'q: faqat to'liq to'g'ri javob |
+| Qisman ball | Bor: 1.2 to'g'ri javoblar orasida teng bo'linadi (D26) | Bor: o'tgan imtihonda barcha to'plangan ball, kasrlar yaxlitlanmaydi (D83) |
 | O'tmagan imtihon (<70%) | Saqlanadi va ko'rsatiladi | 0 — reytingga qo'shilmaydi |
 | Nimaga ta'sir qiladi | Faqat shu sessiya ("25.6 / 30 · 85.3% · O'tdi") | Universitet reytingi va profildagi ballar |
 | Hujjat | 05 | Shu hujjat |
@@ -17,18 +17,18 @@
 Kodda ham ikkalasi alohida funksiya va alohida maydonlarda: sessiya natijasi `TestAttempt.score` da, points esa `TestAttempt.pointsAwarded` da (D54).
 
 Misollar:
-- 20 ta to'liq to'g'ri, 2 ta ko'p javobli savolda 3 tadan 2 tasi topilgan: natija 20 × 1.2 + 2 × 0.8 = **25.6 / 30 (85.3%) → o'tdi**; points 20 × 1.2 = **+24**.
+- 20 ta to'liq to'g'ri, 2 ta ko'p javobli savolda 3 tadan 2 tasi topilgan: natija 20 × 1.2 + 2 × 0.8 = **25.6 / 30 (85.3%) → o'tdi**; points ham **+25.6** (D83).
 - 15 ta to'liq to'g'ri, qolganlari noto'g'ri: natija **18 / 30 (60%) → o'tmadi**; points **0** (natija saqlanadi va ko'rsatiladi).
 
-## 2. Points qoidalari ✅ (D45, D48)
+## 2. Points qoidalari ✅ (D83, D48)
 
-| Faoliyat | Har to'liq to'g'ri javob uchun |
-|----------|-------------------------------:|
-| Exam Simulation (faqat o'tgan, ≥70%) | 1.2 |
+| Faoliyat | Points |
+|----------|-------:|
+| Exam Simulation (faqat o'tgan, ≥70%) | imtihon bali (savol ≤ 1.2, qisman ball bilan) |
 | Duel (keyin) — faqat g'olib | 2.4 |
 | Practice, Shadow, Endless, All Questions, bepul namuna | 0 — points bermaydi |
 
-- Bitta va ko'p javobli savol to'liq to'g'ri bo'lsa, bir xil (1.2).
+- Savol ko'pi bilan 1.2; ko'p javobli savolda 1.2 to'g'ri javoblar soniga teng bo'linadi, topilgan ulushlar qo'shiladi. Kasrlar saqlanadi, yaxlitlanmaydi (D83).
 - Duel (keyin): faqat **g'olib** har to'liq to'g'ri javobi uchun 2.4 oladi; yutqazgan 0. Durang qoidasi Duel hujjatida kelishiladi.
 - Takroriy imtihonlar ham ball beradi; urinishlar soniga chegara yo'q (MVP, D45). Kuzatib boramiz.
 - Ball imtihon **yakunlanganda** bir marta beriladi (imtihon davomida javob o'zgartirilishi mumkin, D29), faqat imtihon o'tgan bo'lsa. Vaqti tugaganda talaba sahifada bo'lib avtomatik yuborilgan imtihon ham shu qoida bo'yicha; talaba qaytmagan (EXPIRED) imtihon hisoblanmaydi va points bermaydi (D80).
@@ -66,6 +66,6 @@ Alohida ballar jadvali yo'q. Har urinishda bitta ustun:
 | Nima | Ta'siri |
 |------|---------|
 | Takroriy imtihon ball beradi | Reyting ko'proq faollikni o'lchaydi; savollar takrorlangani sabab yodlash mumkin. MVP'da qabul qilingan, kuzatiladi |
-| Natija va points farq qiladi | Interfeysda aniq yoziladi: "Natija: 25.6 / 30 · +24 ball" |
+| Natija va points | O'tgan imtihonda ikkalasi teng: "Natija: 25.6 / 30 · +25.6 ball". O'tmaganda: natija ko'rsatiladi, points yo'q (D83) |
 | Reyting hozirgi profil universiteti bo'yicha | Universitetni o'zgartirib boshqa reytingga o'tish mumkin. MVP uchun qabul qilinadi |
 | O'tmagan imtihon points bermaydi | Kuchsiz talaba reytingda ko'rinmasligi mumkin, lekin o'z natijalarini ko'radi |
