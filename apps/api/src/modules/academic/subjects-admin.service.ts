@@ -4,6 +4,7 @@ import { Prisma } from "../../generated/prisma/client.js";
 import { notFound, unique } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { syncSamples } from "../questions/question-samples.js";
+import { examTotalFor, PASS_PERCENT } from "./exam-rules.js";
 
 const name = z.string().trim().min(1).max(200);
 /** Optional text: an empty string clears it (null). */
@@ -19,7 +20,8 @@ const optionalText = (max: number) =>
 /** Exam settings per subject (docs/05). Ranges match the CHECKs in the database. */
 const settings = {
   examQuestionCount: z.number().int().min(5).max(100),
-  examTotalPoints: z.number().int().min(1).max(200),
+  /** Optional: derived from the question count; if sent, it must match (D85) */
+  examTotalPoints: z.number().min(1).max(200),
   examPassPercent: z.number().int().min(1).max(100),
   examTimeLimitMinutes: z.number().int().min(5).max(180),
   examMaxMultipleChoice: z.number().int().min(0).max(50),
@@ -81,9 +83,11 @@ const topicOrder = [
 ] satisfies Prisma.TopicOrderByWithRelationInput[];
 
 export type AdminTopic = Prisma.TopicGetPayload<{ select: typeof topicSelect }>;
-export type AdminSubject = Prisma.SubjectGetPayload<{
-  select: typeof subjectSelect;
-}> & {
+export type AdminSubject = Omit<
+  Prisma.SubjectGetPayload<{ select: typeof subjectSelect }>,
+  "examTotalPoints"
+> & {
+  examTotalPoints: number;
   topicCount: number;
   /** Published questions (D69: needed for publishing) */
   questionCount: number;
@@ -94,8 +98,12 @@ const counts = {
   },
 } satisfies Prisma.SubjectSelect;
 type Counts = { _count: { topics: number; questions: number } };
-const withCounts = <T extends Counts>({ _count, ...subject }: T) => ({
+const withCounts = <T extends Counts & { examTotalPoints: Prisma.Decimal }>({
+  _count,
+  ...subject
+}: T) => ({
   ...subject,
+  examTotalPoints: Number(subject.examTotalPoints),
   topicCount: _count.topics,
   questionCount: _count.questions,
 });
@@ -160,17 +168,26 @@ export class SubjectsAdminService {
     programTermId: string,
     input: CreateSubject,
   ): Promise<AdminSubject> {
-    checkMultipleChoice(
-      input.examQuestionCount ?? 25,
-      input.examMaxMultipleChoice ?? 12,
-    );
+    const questionCount = input.examQuestionCount ?? 25;
+    checkMultipleChoice(questionCount, input.examMaxMultipleChoice ?? 12);
+    checkExamRules(questionCount, input);
     const subject = await unique(DUPLICATE_SUBJECT, () =>
       this.prisma.subject.create({
-        data: { programTermId, ...input },
+        data: {
+          programTermId,
+          ...input,
+          examTotalPoints: examTotalFor(questionCount),
+          examPassPercent: PASS_PERCENT,
+        },
         select: subjectSelect,
       }),
     );
-    return { ...subject, topicCount: 0, questionCount: 0 };
+    return {
+      ...subject,
+      examTotalPoints: Number(subject.examTotalPoints),
+      topicCount: 0,
+      questionCount: 0,
+    };
   }
 
   async getSubject(id: string): Promise<AdminSubjectDetail> {
@@ -234,6 +251,7 @@ export class SubjectsAdminService {
           questionCount,
           input.examMaxMultipleChoice ?? current.examMaxMultipleChoice,
         );
+        checkExamRules(questionCount, input);
         if (
           (input.isPublished ?? current.isPublished) &&
           current._count.questions < questionCount
@@ -244,7 +262,12 @@ export class SubjectsAdminService {
         }
         const updated = await tx.subject.update({
           where: { id },
-          data: input,
+          data: {
+            ...input,
+            // Total and pass mark always follow the rules (D85)
+            examTotalPoints: examTotalFor(questionCount),
+            examPassPercent: PASS_PERCENT,
+          },
           select: { id: true },
         });
         if (input.freeSampleCount !== undefined)
@@ -334,5 +357,24 @@ function checkMultipleChoice(
     throw new BadRequestException(
       `examMaxMultipleChoice must be at most half of examQuestionCount (${Math.floor(questionCount / 2)})`,
     );
+  }
+}
+
+/** D85: total points and pass percent must agree with the confirmed rules. */
+function checkExamRules(
+  questionCount: number,
+  input: { examTotalPoints?: number; examPassPercent?: number },
+): void {
+  const total = examTotalFor(questionCount);
+  if (input.examTotalPoints !== undefined && input.examTotalPoints !== total) {
+    throw new BadRequestException(
+      `examTotalPoints must be ${total} (${questionCount} questions × 1.2)`,
+    );
+  }
+  if (
+    input.examPassPercent !== undefined &&
+    input.examPassPercent !== PASS_PERCENT
+  ) {
+    throw new BadRequestException(`examPassPercent must be ${PASS_PERCENT}`);
   }
 }

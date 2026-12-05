@@ -22,15 +22,16 @@ export type Program = {
 };
 
 export type Topic = { id: string; name: string; position: number };
+/** Editable by the admin. Total points and pass percent are derived by the backend (D85). */
 export type SubjectSettings = {
   examQuestionCount: number;
-  examTotalPoints: number;
-  examPassPercent: number;
   examTimeLimitMinutes: number;
   examMaxMultipleChoice: number;
   freeSampleCount: number;
 };
 export type Subject = SubjectSettings & {
+  examTotalPoints: number;
+  examPassPercent: number;
   id: string;
   programTermId: string;
   name: string;
