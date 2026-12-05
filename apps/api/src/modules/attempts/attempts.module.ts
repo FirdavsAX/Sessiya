@@ -10,11 +10,13 @@ import { ExamController } from './exam.controller.js';
 import { ExamService } from './exam.service.js';
 import { PracticeController } from './practice.controller.js';
 import { PracticeService } from './practice.service.js';
+import { ShadowController } from './shadow.controller.js';
+import { ShadowService } from './shadow.service.js';
 
 @Module({
   imports: [AccessModule],
-  controllers: [AttemptsController, PracticeController, ExamController, EndlessController, AllQuestionsController],
-  providers: [AttemptsService, PracticeService, ExamService, EndlessService, AllQuestionsService],
+  controllers: [AttemptsController, PracticeController, ExamController, EndlessController, AllQuestionsController, ShadowController],
+  providers: [AttemptsService, PracticeService, ExamService, EndlessService, AllQuestionsService, ShadowService],
   exports: [AttemptsService],
 })
 export class AttemptsModule {}

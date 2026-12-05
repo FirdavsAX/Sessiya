@@ -45,6 +45,8 @@ export interface StartAttempt {
   questionIds: string[];
   config: AttemptConfig;
   sourceAttemptId?: string;
+  /** Shadow: option order of each question, taken from the source attempt */
+  optionOrders?: Map<string, string[]>;
   isSample?: boolean;
 }
 
@@ -59,6 +61,8 @@ export interface AttemptQuestionView {
   correctCount: number;
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
+  /** Shadow only: what the student chose in the source Practice and when (seconds from its start) */
+  original?: { selectedOptionIds: string[]; answeredAtSeconds: number | null };
 }
 
 export interface AttemptView {
@@ -91,6 +95,8 @@ export interface AttemptResult {
   passPercent: number | null;
   /** Endless only: answered questions, fully correct ones and the best streak */
   endless: { answered: number; correct: number; bestStreak: number } | null;
+  /** Shadow only: the Practice result it repeats, to compare with */
+  source: { id: string; startedAt: Date; score: number; maxScore: number; scorePercent: number } | null;
   questions: {
     position: number;
     questionId: string;
@@ -146,7 +152,12 @@ export class AttemptsService {
   async start(input: StartAttempt): Promise<{ id: string }> {
     if (input.questionIds.length === 0) throw new BadRequestException('No questions');
     const questions = await this.prisma.question.findMany({
-      where: { id: { in: input.questionIds }, subjectId: input.subjectId, status: 'PUBLISHED' },
+      // A Shadow repeats its source as it was: questions archived since are still shown (D53)
+      where: {
+        id: { in: input.questionIds },
+        subjectId: input.subjectId,
+        status: input.mode === 'SHADOW' ? { in: ['PUBLISHED', 'ARCHIVED'] } : 'PUBLISHED',
+      },
       select: { id: true, options: { select: { id: true } } },
     });
     const byId = new Map(questions.map((q) => [q.id, q]));
@@ -169,7 +180,7 @@ export class AttemptsService {
           create: input.questionIds.map((questionId, i) => ({
             position: i + 1,
             questionId,
-            optionOrder: shuffle(byId.get(questionId)!.options.map((o) => o.id)),
+            optionOrder: input.optionOrders?.get(questionId) ?? shuffle(byId.get(questionId)!.options.map((o) => o.id)),
           })),
         },
       },
@@ -190,6 +201,7 @@ export class AttemptsService {
   /** What the student sees: questions in order, options shuffled, no correct answers. */
   async view(userId: string, attemptId: string): Promise<AttemptView> {
     const a = await this.load(userId, attemptId);
+    const source = await this.sourceAnswers(a);
     return {
       startIndex: await this.startIndex(a),
       id: a.id,
@@ -211,10 +223,29 @@ export class AttemptsService {
           text: aq.question.text,
           correctCount: aq.question.options.filter((o) => o.isCorrect).length,
           options: aq.optionOrder.map((id) => ({ id, text: options.get(id)!.text })),
-          selectedOptionIds: aq.selectedOptionIds,
+          // An unfinished Shadow starts from the original answers; the student may change them
+          selectedOptionIds: source && a.status === 'IN_PROGRESS' ? (source.get(aq.questionId)?.selectedOptionIds ?? []) : aq.selectedOptionIds,
+          ...(source
+            ? {
+                original: {
+                  selectedOptionIds: source.get(aq.questionId)?.selectedOptionIds ?? [],
+                  answeredAtSeconds: source.get(aq.questionId)?.answeredAtSeconds ?? null,
+                },
+              }
+            : {}),
         };
       }),
     };
+  }
+
+  /** Shadow: the source attempt's answers by question. The source is only read (D84). */
+  private async sourceAnswers(a: AttemptRow): Promise<Map<string, { selectedOptionIds: string[]; answeredAtSeconds: number | null }> | null> {
+    if (a.mode !== 'SHADOW' || !a.sourceAttemptId) return null;
+    const rows = await this.prisma.attemptQuestion.findMany({
+      where: { attemptId: a.sourceAttemptId },
+      select: { questionId: true, selectedOptionIds: true, answeredAtSeconds: true },
+    });
+    return new Map(rows.map((r) => [r.questionId, r]));
   }
 
   /** All Questions opens at the saved place: the first question numbered at or after it. */
@@ -311,6 +342,13 @@ export class AttemptsService {
         },
       });
       if (done.count === 0) return; // another request finished it first
+      // One Shadow per subject, always of the latest finished Practice (D84): a finished
+      // Practice or Shadow replaces the old Shadow(s); nothing of them is kept.
+      if (!late && (a.mode === 'PRACTICE' || a.mode === 'SHADOW')) {
+        await tx.testAttempt.deleteMany({
+          where: { userId: a.userId, subjectId: a.subjectId, mode: 'SHADOW', id: { not: a.id } },
+        });
+      }
       for (const [i, aq] of a.questions.entries()) {
         const ans = given.get(aq.questionId);
         await tx.attemptQuestion.update({
@@ -327,12 +365,22 @@ export class AttemptsService {
     return this.result(await this.load(userId, attemptId));
   }
 
-  private result(a: AttemptRow): AttemptResult {
+  private async result(a: AttemptRow): Promise<AttemptResult> {
     if (a.status !== 'COMPLETED' && a.status !== 'EXPIRED') throw new ConflictException('Attempt is not finished');
+    const src = a.mode === 'SHADOW' && a.sourceAttemptId ? await this.prisma.testAttempt.findUnique({ where: { id: a.sourceAttemptId } }) : null;
     return {
       id: a.id,
       mode: a.mode,
       status: a.status,
+      source: src
+        ? {
+            id: src.id,
+            startedAt: src.startedAt,
+            score: Number(src.score ?? 0),
+            maxScore: Number(src.maxScore),
+            scorePercent: Number(src.scorePercent ?? 0),
+          }
+        : null,
       score: a.score === null ? null : Number(a.score),
       maxScore: Number(a.maxScore),
       scorePercent: a.scorePercent === null ? null : Number(a.scorePercent),
