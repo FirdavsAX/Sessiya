@@ -94,6 +94,27 @@ describe.skipIf(!url)("SubjectsAdminService (database)", () => {
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 
+  it("derives total points and the 70% pass mark from the question count (D85)", async () => {
+    const [subject] = await subjects.listSubjects(termId);
+    const id = subject!.id;
+    const changed = await subjects.updateSubject(id, {
+      examQuestionCount: 26,
+      examTimeLimitMinutes: 30,
+    });
+    expect(changed).toMatchObject({
+      examTotalPoints: 31.2,
+      examPassPercent: 70,
+      examTimeLimitMinutes: 30,
+    });
+    await expect(
+      subjects.updateSubject(id, { examTotalPoints: 30 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(
+      subjects.updateSubject(id, { examPassPercent: 60 }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    await subjects.updateSubject(id, { examQuestionCount: 25 });
+  });
+
   it("keeps multiple-choice questions at most half of the exam (D26)", async () => {
     await expect(
       subjects.createSubject(termId, {

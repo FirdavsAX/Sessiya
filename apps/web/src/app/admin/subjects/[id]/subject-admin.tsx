@@ -250,8 +250,6 @@ type SettingKey = keyof SubjectSettings;
 const SETTINGS: { key: SettingKey; label: string; min: number; max: number }[] =
   [
     { key: "examQuestionCount", label: "Savollar soni", min: 5, max: 100 },
-    { key: "examTotalPoints", label: "Jami ball", min: 1, max: 200 },
-    { key: "examPassPercent", label: "O'tish foizi (%)", min: 1, max: 100 },
     { key: "examTimeLimitMinutes", label: "Vaqt (daqiqa)", min: 5, max: 180 },
     {
       key: "examMaxMultipleChoice",
@@ -285,6 +283,9 @@ function Settings({
       form[key] === "" || values[key] < min || values[key] > max,
   );
   const maxMultiple = Math.floor(values.examQuestionCount / 2);
+  const num = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+  const total = num(values.examQuestionCount * 1.2);
+  const pass = num(values.examQuestionCount * 1.2 * 0.7);
   const problem = outOfRange
     ? `${outOfRange.label}: ${outOfRange.min} dan ${outOfRange.max} gacha`
     : values.examMaxMultipleChoice > maxMultiple
@@ -322,6 +323,10 @@ function Settings({
           </Field>
         ))}
       </div>
+      <p className={styles.muted}>
+        Jami ball: {total} (har savol 1,2 ball) · O&apos;tish: 70%, ya&apos;ni{" "}
+        {pass} ball. Bu qiymatlar savollar soniga qarab avtomatik hisoblanadi.
+      </p>
       <div className={styles.form}>
         <button
           type="submit"
