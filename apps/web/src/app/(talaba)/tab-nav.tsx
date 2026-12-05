@@ -20,7 +20,7 @@ export default function TabNav({ variant }: { variant: 'top' | 'bottom' }) {
           key={t.href}
           href={t.href}
           className={styles.tab}
-          aria-current={path === t.href ? 'page' : undefined}
+          aria-current={path === t.href || (t.href !== '/' && path.startsWith(`${t.href}/`)) ? 'page' : undefined}
         >
           {t.label}
         </Link>

@@ -1,7 +1,7 @@
 # 10 — Duel
 
-> Holat: **Backend tayyor, frontend dizayn kutmoqda** (issue #63). ✅ tasdiqlangan, 💡 taklif, ❓ ochiq savol.
-> Qoidalar Firdavs tomonidan 2026-12-05 da tasdiqlangan (D92). Ekranlar Figma'da paydo bo'lgach qilinadi (D88 kabi).
+> Holat: **Backend va frontend tayyor** (issue #63). ✅ tasdiqlangan, 💡 taklif, ❓ ochiq savol.
+> Qoidalar Firdavs tomonidan 2026-12-05 da tasdiqlangan (D92). Savol ekrani Figma "03 · Duel Arena" bo'yicha; qolgan ekranlar Figma'da yo'q, ular mavjud karta va ro'yxatlar bilan minimal qilingan (Firdavs qarori, 2026-12-05) va dizayn kelganda almashtiriladi.
 
 ## 1. Qoidalar ✅ (D92)
 
@@ -80,9 +80,15 @@ Holat (`DuelView`)da: `current` (savol, variantlar, `startedAt`, `deadlineAt`, o
 | DQ-C | Tayyorlik bosqichida raqib chiqib ketsa? | Hozir 2 daqiqa kutib bekor bo'ladi; qo'shimcha qoida kerak emas |
 | DQ-D | Bir vaqtda nechta ochiq duel? | Har talabaga bitta ochiq duel (yaratgan yoki qatnashgan) |
 | DQ-E | Reytingdagi Wins/Losses ustunlari (D61) | Reyting ekrani dizayni bilan birga |
-| DQ-F | Ekranlar (Figma) | Arena: duel yaratish (fan tanlash), havola ulashish va kutish, taklif sahifasi (qo'shilish), tayyorlik, savol ekrani (30 s taymer, raqib holati), ko'rsatish, natija, chiqish tasdiqlash oynasi, duel tarixi |
+| DQ-F | Figma'da yo'q ekranlar | Arena (fan tanlash, tarix), kutish va havola, taklif sahifasi, tayyorlik, javob ko'rsatish bloki, natija, chiqish oynasi — hozir minimal, dizayn kerak. Figma'dagi «Savol 6 / 10» o'rniga 25 savol |
 
 ## 7. Sozlash (deploy)
 
 - API: `WEB_URL` — sayt manzili; Socket.IO faqat shu manbadan ulanishga ruxsat beradi (development'da `http://localhost:3000`).
-- Web: frontend qilinganda brauzer Socket.IO uchun API'ning to'g'ridan-to'g'ri manzilini bilishi kerak (masalan `NEXT_PUBLIC_API_WS_URL`, Render manzili).
+- Web: Socket.IO manzili `API_ORIGIN` (rewrite ishlatadigan Render manzili) dan olinadi; yangi o'zgaruvchi kerak emas.
+
+## 8. Web sahifalari
+
+- `/arena` — fan tanlab duel yaratish, duellar tarixi.
+- `/arena/taklif/[code]` — taklif havolasi: qo'shilish.
+- `/arena/duel/[id]` — kutish (havola), tayyorlik, savol (Figma), natija, bekor qilingan duel. Socket ulanmasa ham muddat o'tgach sahifa holatni REST orqali yangilaydi.

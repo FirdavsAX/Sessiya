@@ -141,3 +141,38 @@ export async function getExamActive(subjectId: string): Promise<boolean> {
     return false;
   }
 }
+
+import type { DuelHistoryItem, DuelInvitation, DuelView } from './duel';
+
+/** Null on 400/404: not found, or not one of its players. */
+async function apiGetOrNull<T>(path: string): Promise<T | null> {
+  try {
+    return await apiGet<T>(path);
+  } catch (e) {
+    if (e instanceof Error && /: (400|404)$/.test(e.message)) return null;
+    throw e;
+  }
+}
+
+/** A Duel the student plays (also the state after a reconnect). */
+export function getDuel(id: string): Promise<DuelView | null> {
+  return apiGetOrNull<DuelView>(`/duels/${encodeURIComponent(id)}`);
+}
+
+/** What an invitation link shows before joining. */
+export function getDuelInvitation(code: string): Promise<DuelInvitation | null> {
+  return apiGetOrNull<DuelInvitation>(`/duels/invite/${encodeURIComponent(code)}`);
+}
+
+/** Finished and cancelled Duels, newest first. */
+export async function getDuelHistory(): Promise<DuelHistoryItem[]> {
+  return (await apiGet<DuelHistoryItem[]>('/duels')) ?? [];
+}
+
+/**
+ * Where the browser opens the Duel socket: straight to the API, not through
+ * the /api rewrite (D52). The same address the rewrite proxies to.
+ */
+export function duelSocketOrigin(): string {
+  return API_ORIGIN;
+}

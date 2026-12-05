@@ -25,7 +25,7 @@ async function bootstrap(): Promise<void> {
   const env = app.get<Env>(ENV);
   // Duel's Socket.IO goes straight to the API (not through the rewrite), so
   // the web origin must be allowed there (D52, docs/10).
-  const origins = env.WEB_URL ? [new URL(env.WEB_URL).origin] : env.NODE_ENV === 'development' ? ['http://localhost:3000'] : [];
+  const origins = env.WEB_URL ? [new URL(env.WEB_URL).origin] : env.NODE_ENV === 'development' ? ['http://localhost:3000', 'http://localhost:3001'] : [];
   app.useWebSocketAdapter(new DuelIoAdapter(app, origins));
   await app.listen(env.PORT);
 }
