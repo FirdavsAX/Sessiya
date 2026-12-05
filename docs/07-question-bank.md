@@ -7,7 +7,7 @@
 - ✅ Savollarni admin yuklaydi; import formatini Claude belgilaydi (D24).
 - ✅ Nashr qilingan savol o'zgarmaydi; tuzatish "nusxa olib tuzatish" bilan, eski urinishlar eski savolni ko'rsatadi (D13, D53).
 - ✅ To'g'ri javob talabaga faqat backend ruxsat bergan paytda yuboriladi (D12).
-- 💡 Import hech qachon savolni to'g'ridan-to'g'ri talabalarga chiqarmaydi: avval **ko'rib chiqish** (review) bosqichidan o'tadi, admin "Nashr qilish" tugmasini bosadi.
+- ✅ Alohida ko'rib chiqish bosqichi yo'q: import oldindan ko'rsatiladi, admin "Nashr qilish" bosadi va savollar darhol `PUBLISHED` bo'ladi (D69).
 
 ## 2. Qabul qilinadigan formatlar 💡
 
@@ -42,6 +42,7 @@ Qoidalar:
 - `##` bilan boshlangan qator — **yangi savol** matni. Savol matni bir necha qatorli bo'lishi mumkin: keyingi `+`/`-` qatorigacha bo'lgan hamma qator savolga qo'shiladi.
 - `+` bilan boshlangan qator — **to'g'ri** javob varianti.
 - `-` bilan boshlangan qator — **noto'g'ri** javob varianti.
+- `>` bilan boshlangan qator — **izoh** (ixtiyoriy, variantlardan keyin): talabaga javobdan keyin ko'rsatiladi. Bir necha `>` qatori bitta izohga qo'shiladi (D69).
 - `#` (bitta) bilan boshlangan qator — **mavzu**. Undan keyingi barcha savollar shu mavzuga tegishli bo'ladi. Ixtiyoriy.
 - Bo'sh qatorlar e'tiborga olinmaydi.
 - Savol turi avtomatik aniqlanadi: bitta `+` bo'lsa — **bitta javobli**, bir nechta `+` bo'lsa — **ko'p javobli**. Talabaga ko'p javobli savol checkbox, bitta javobli radio ko'rinishida chiqadi (D60).
@@ -74,7 +75,7 @@ Qoidalar:
 ```
 
 - Majburiy maydonlar: `text`, `options` (har birida `text`, `correct`).
-- Ixtiyoriy: `topic`, `type` (berilmasa avtomatik aniqlanadi), `difficulty` (`EASY`/`MEDIUM`/`HARD`), `keywords`, `explanation`.
+- Ixtiyoriy: `topic`, `type` (berilmasa avtomatik aniqlanadi; berilsa to'g'ri javoblar soniga mos bo'lishi kerak), `explanation`. `difficulty` va `keywords` hozircha saqlanmaydi: import ogohlantiradi, savol baribir yuklanadi (D69).
 - `format` maydoni kelajakda formatni o'zgartirsak eski fayllarni ajratish uchun.
 
 ## 3. Savol turlari
@@ -89,39 +90,40 @@ Qoidalar:
 
 ✅ Ko'p javobli savol qisman ball bilan baholanadi va talaba to'g'ri javoblar sonidan ko'p tanlay olmaydi. Batafsil: [05-testing-modes.md](05-testing-modes.md), 2–3-bo'limlar.
 
-## 4. Import jarayoni
+## 4. Import jarayoni ✅ (D69)
 
-1. Admin fan sahifasida faylni yuklaydi (`.txt` yoki `.json`).
+1. Admin fan sahifasida faylni yuklaydi (`.txt` yoki `.json`). Format ko'rsatmasi va namuna shu sahifada.
 2. Server faylni tahlil qiladi va **natijani ko'rsatadi**, bazaga hali hech narsa yozmaydi:
    - nechta savol topildi;
-   - **xatolar** qator raqami bilan (masalan: "12-qator: savolda to'g'ri javob yo'q", "40-qator: variantlar 2 tadan kam");
+   - **xatolar** qator raqami (matn) yoki savol raqami (JSON) bilan (masalan: "12-qator: To'g'ri javob yo'q");
    - **dublikatlar** (bazada yoki shu faylning o'zida bor savollar).
-3. Xato bo'lsa admin faylni tuzatib qayta yuklaydi yoki xato savollarni o'tkazib yuborishni tanlaydi.
-4. Admin tasdiqlaydi → savollar `IN_REVIEW` holatida saqlanadi.
-5. Admin ko'rib chiqadi, kerak bo'lsa tahrirlaydi va **nashr qiladi** (`PUBLISHED`). Hammasini bir tugma bilan nashr qilish ham mumkin.
+3. Xato va dublikat savollar "O'tkazib yuborish" bilan tashlab ketiladi (dublikatni admin xohlasa qo'shadi).
+4. Admin "Nashr qilish" bosadi → qolgan savollar bitta tranzaksiyada **darhol `PUBLISHED`** bo'ladi.
 
 ### Tekshiruvlar
 
 - Har savolda kamida 2 ta variant va kamida 1 ta to'g'ri javob.
 - Bitta savolda bir xil variant ikki marta bo'lmasligi.
 - Bo'sh savol yoki variant matni yo'q.
-- 💡 Fayl hajmi chegarasi: 5 MB (Render Free xotirasi uchun).
+- ✅ Bitta fayl ko'pi bilan 10 MB va 5000 savol (D69).
 
 ### Dublikatlarni aniqlash
 
 Savol matni va variantlar **normallashtiriladi**: kichik harfga o'tkaziladi, ortiqcha bo'shliqlar olib tashlanadi, `o'`, `o‘`, `oʻ`, `g'` kabi belgilar bitta shaklga keltiriladi, variantlar tartibi hisobga olinmaydi. Natijaning xeshi bir xil bo'lsa — dublikat. `ARCHIVED` savollar hisobga olinmaydi (D53). Dublikat avtomatik o'chirilmaydi, admin qaror qiladi.
 
-## 5. Savol holatlari
+## 5. Savol holatlari ✅ (D53, D69)
 
 ```
-DRAFT → IN_REVIEW → PUBLISHED → ARCHIVED
+DRAFT → PUBLISHED → ARCHIVED
 ```
 
-- Talabalar faqat `PUBLISHED` savollarni ko'radi.
-- `DRAFT` va `IN_REVIEW` holatida savol va variantlar erkin tahrirlanadi.
+- Talabalar faqat `PUBLISHED` savollarni ko'radi. Import savollarni darhol `PUBLISHED` qiladi.
+- `DRAFT` holatida savol va variantlar erkin tahrirlanadi.
 - `PUBLISHED` savol va uning variantlari o'zgarmaydi va o'chirilmaydi (D53).
 - **Nusxa olib tuzatish:** admin nashr qilingan savoldagi xatoni tuzatadi; tizim bitta tranzaksiyada yangi savol yaratadi (o'sha mavzu, o'rin va `isSample`, `replacesId` eski savolga) va eskisini `ARCHIVED` qiladi. Tarixiy urinishlar va Shadow eski savolni ko'rsatishda davom etadi.
-- Keraksiz savol o'chirilmaydi, `ARCHIVED` qilinadi.
+- Keraksiz savol o'chirilmaydi, `ARCHIVED` qilinadi; adminlarga "Arxiv" belgisi bilan ko'rinib turadi.
+- Fan kamida `examQuestionCount` ta `PUBLISHED` savol bo'lgandagina nashr qilinadi: imtihon har urinishda barcha savollardan tasodifiy shuncha savol oladi.
+- **Bepul namuna:** tizim `freeSampleCount` ta `PUBLISHED` savolni bir marta tasodifiy tanlaydi, keyin ular o'zgarmaydi (D37, D69).
 
 ## 6. Hozircha yo'q
 
