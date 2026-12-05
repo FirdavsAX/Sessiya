@@ -4,7 +4,6 @@ export type AttemptQuestion = {
   position: number;
   questionId: string;
   number: number;
-  topic: string | null;
   type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
   text: string;
   /** How many options the student picks */

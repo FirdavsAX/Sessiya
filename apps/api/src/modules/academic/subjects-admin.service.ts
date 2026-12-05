@@ -49,13 +49,9 @@ export const createSubjectSchema = subjectFields.partial({
 });
 export const updateSubjectSchema = subjectFields.partial();
 
-export const topicSchema = z.object({ name });
-export const moveTopicSchema = z.object({ direction: z.enum(["up", "down"]) });
 
 export type CreateSubject = z.infer<typeof createSubjectSchema>;
 export type UpdateSubject = z.infer<typeof updateSubjectSchema>;
-export type TopicInput = z.infer<typeof topicSchema>;
-export type MoveTopic = z.infer<typeof moveTopicSchema>;
 
 const subjectSelect = {
   id: true,
@@ -72,39 +68,26 @@ const subjectSelect = {
   examMaxMultipleChoice: true,
   freeSampleCount: true,
 } satisfies Prisma.SubjectSelect;
-const topicSelect = {
-  id: true,
-  name: true,
-  position: true,
-} satisfies Prisma.TopicSelect;
-const topicOrder = [
-  { position: "asc" },
-  { createdAt: "asc" },
-] satisfies Prisma.TopicOrderByWithRelationInput[];
-
-export type AdminTopic = Prisma.TopicGetPayload<{ select: typeof topicSelect }>;
 export type AdminSubject = Omit<
   Prisma.SubjectGetPayload<{ select: typeof subjectSelect }>,
   "examTotalPoints"
 > & {
   examTotalPoints: number;
-  topicCount: number;
   /** Published questions (D69: needed for publishing) */
   questionCount: number;
 };
 const counts = {
   _count: {
-    select: { topics: true, questions: { where: { status: "PUBLISHED" } } },
+    select: { questions: { where: { status: "PUBLISHED" } } },
   },
 } satisfies Prisma.SubjectSelect;
-type Counts = { _count: { topics: number; questions: number } };
+type Counts = { _count: { questions: number } };
 const withCounts = <T extends Counts & { examTotalPoints: Prisma.Decimal }>({
   _count,
   ...subject
 }: T) => ({
   ...subject,
   examTotalPoints: Number(subject.examTotalPoints),
-  topicCount: _count.topics,
   questionCount: _count.questions,
 });
 export interface AdminSubjectDetail extends AdminSubject {
@@ -115,14 +98,12 @@ export interface AdminSubjectDetail extends AdminSubject {
     program: { id: string; name: string };
   };
   university: { id: string; name: string };
-  topics: AdminTopic[];
 }
 
 const DUPLICATE_SUBJECT = "This term already has a subject with this name";
-const DUPLICATE_TOPIC = "This subject already has a topic with this name";
 
 /**
- * Admin side of subjects and topics (M3, D64). Nothing is deleted: an unpublished
+ * Admin side of subjects (M3, D64). Nothing is deleted: an unpublished
  * subject is hidden from the catalog, but students who bought it keep access (D34).
  * Attempts copy the settings when they start, so a change affects new attempts only.
  */
@@ -185,7 +166,6 @@ export class SubjectsAdminService {
     return {
       ...subject,
       examTotalPoints: Number(subject.examTotalPoints),
-      topicCount: 0,
       questionCount: 0,
     };
   }
@@ -197,7 +177,6 @@ export class SubjectsAdminService {
         select: {
           ...subjectSelect,
           ...counts,
-          topics: { select: topicSelect, orderBy: topicOrder },
           programTerm: {
             select: {
               id: true,
@@ -215,12 +194,11 @@ export class SubjectsAdminService {
         },
       })
       .catch(notFound);
-    const { programTerm, topics, ...subject } = withCounts(row);
+    const { programTerm, ...subject } = withCounts(row);
     const { program, ...term } = programTerm;
     const { university, ...programInfo } = program;
     return {
       ...subject,
-      topics,
       term: { ...term, program: programInfo },
       university,
     };
@@ -279,72 +257,6 @@ export class SubjectsAdminService {
       }),
     );
     return withCounts(row);
-  }
-
-  /** Adds a topic at the end of the subject's list. */
-  createTopic(subjectId: string, input: TopicInput): Promise<AdminTopic> {
-    return unique(DUPLICATE_TOPIC, () =>
-      this.prisma.$transaction(async (tx) => {
-        const last = await tx.topic.aggregate({
-          where: { subjectId },
-          _max: { position: true },
-        });
-        return tx.topic.create({
-          data: {
-            subjectId,
-            name: input.name,
-            position: (last._max.position ?? 0) + 1,
-          },
-          select: topicSelect,
-        });
-      }),
-    );
-  }
-
-  renameTopic(id: string, input: TopicInput): Promise<AdminTopic> {
-    return unique(DUPLICATE_TOPIC, () =>
-      this.prisma.topic.update({
-        where: { id },
-        data: { name: input.name },
-        select: topicSelect,
-      }),
-    );
-  }
-
-  /** Swaps the topic with its neighbour and returns the subject's topics in order. */
-  async moveTopic(id: string, { direction }: MoveTopic): Promise<AdminTopic[]> {
-    return this.prisma.$transaction(async (tx) => {
-      const topic = await tx.topic
-        .findUniqueOrThrow({
-          where: { id },
-          select: { subjectId: true, position: true },
-        })
-        .catch(notFound);
-      const up = direction === "up";
-      const neighbour = await tx.topic.findFirst({
-        where: {
-          subjectId: topic.subjectId,
-          position: up ? { lt: topic.position } : { gt: topic.position },
-        },
-        orderBy: { position: up ? "desc" : "asc" },
-        select: { id: true, position: true },
-      });
-      if (neighbour) {
-        await tx.topic.update({
-          where: { id },
-          data: { position: neighbour.position },
-        });
-        await tx.topic.update({
-          where: { id: neighbour.id },
-          data: { position: topic.position },
-        });
-      }
-      return tx.topic.findMany({
-        where: { subjectId: topic.subjectId },
-        select: topicSelect,
-        orderBy: topicOrder,
-      });
-    });
   }
 }
 

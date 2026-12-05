@@ -11,7 +11,6 @@ export const startPracticeSchema = z
   .object({
     /** 10 / 20 / 30 questions; default 25 (D70) */
     count: z.union([z.literal(10), z.literal(20), z.literal(30)]).optional(),
-    topicIds: z.array(z.uuid()).max(100).optional(),
     /** Question numbers inside the subject (D70) */
     range: z.object({ from: z.int().min(1), to: z.int().min(1) }).optional(),
     /** With a range: shuffle it. Without one the pick is always random */
@@ -52,7 +51,6 @@ export class PracticeService {
         subjectId,
         status: 'PUBLISHED',
         ...(sample ? { isSample: true } : {}),
-        ...(input.topicIds?.length ? { topicId: { in: input.topicIds } } : {}),
         ...(input.range ? { position: { gte: input.range.from, lte: input.range.to } } : {}),
       },
       select: { id: true, position: true },

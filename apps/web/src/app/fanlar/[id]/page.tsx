@@ -81,23 +81,6 @@ function NotOpened({ subject }: { subject: SubjectView }) {
           </Link>
         </section>
       )}
-      <div className={styles.sectionHead}>
-        <h2>Mavzular</h2>
-        <span>Hammasi · {subject.topics.length} ta</span>
-      </div>
-      {subject.topics.length === 0 ? (
-        <p className={styles.empty}>Mavzular hali qo&apos;shilmagan.</p>
-      ) : (
-        <ul className={styles.list}>
-          {subject.topics.map((t) => (
-            <li key={t.id} className={styles.topicRow}>
-              <Image src="/icons/lock.svg" width={16} height={16} alt="" unoptimized />
-              <span className={styles.topicName}>{t.name}</span>
-              <span className={styles.rowMeta}>{t.questionCount} savol</span>
-            </li>
-          ))}
-        </ul>
-      )}
     </>
   );
 }
@@ -110,7 +93,7 @@ function Opened({ subject, examActive }: { subject: SubjectView; examActive: boo
   ];
   return (
     <>
-      <Title subject={subject} line={meta(`${subject.questionCount} savol`, `${subject.topicCount} mavzu`)} />
+      <Title subject={subject} line={meta(`${subject.questionCount} savol`)} />
       <p className={styles.owned}>
         <Image src="/icons/check.svg" width={16} height={16} alt="" unoptimized />
         Sizda bor

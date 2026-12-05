@@ -8,7 +8,6 @@ import {
   type QuestionPage,
   type QuestionStatus,
   type SubjectDetail,
-  type Topic,
 } from "@/lib/admin";
 import { Field } from "../../../universities/universities-admin";
 import styles from "../../../admin.module.css";
@@ -32,7 +31,6 @@ export default function QuestionsAdmin({
   const [subject, setSubject] = useState<SubjectDetail | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | QuestionStatus>("PUBLISHED");
-  const [topicId, setTopicId] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<QuestionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +49,6 @@ export default function QuestionsAdmin({
       const p = new URLSearchParams({ page: String(page) });
       if (q.trim()) p.set("q", q.trim());
       if (status) p.set("status", status);
-      if (topicId) p.set("topicId", topicId);
       void adminApi<QuestionPage>(
         `/subjects/${id}/questions?${p.toString()}`,
       ).then((r) => {
@@ -66,7 +63,7 @@ export default function QuestionsAdmin({
       active = false;
       clearTimeout(timer);
     };
-  }, [id, q, status, topicId, page, reload]);
+  }, [id, q, status, page, reload]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const filter =
@@ -112,22 +109,6 @@ export default function QuestionsAdmin({
             <option value="">Hammasi</option>
           </select>
         </Field>
-        {subject && subject.topics.length > 0 && (
-          <Field label="Mavzu" small>
-            <select
-              className={styles.input}
-              value={topicId}
-              onChange={(e) => filter(setTopicId)(e.target.value)}
-            >
-              <option value="">Hammasi</option>
-              {subject.topics.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-        )}
       </div>
 
       {error && <p className={styles.error}>{error}</p>}
@@ -150,7 +131,6 @@ export default function QuestionsAdmin({
             <QuestionItem
               key={item.id}
               question={item}
-              topics={subject?.topics ?? []}
               onChange={() => setReload((n) => n + 1)}
             />
           ))}
@@ -183,11 +163,9 @@ export default function QuestionsAdmin({
 
 function QuestionItem({
   question: x,
-  topics,
   onChange,
 }: {
   question: AdminQuestion;
-  topics: Topic[];
   onChange: () => void;
 }) {
   const [mode, setMode] = useState<"view" | "fix" | "archive">("view");
@@ -217,12 +195,10 @@ function QuestionItem({
         {x.status !== "PUBLISHED" && (
           <span className={styles.badge}>{STATUS_LABEL[x.status]}</span>
         )}
-        {x.topic && <span className={styles.muted}>{x.topic.name}</span>}
       </div>
       {mode === "fix" ? (
         <FixForm
           question={x}
-          topics={topics}
           onCancel={() => setMode("view")}
           onDone={() => {
             setMode("view");
@@ -291,18 +267,15 @@ function QuestionItem({
 
 function FixForm({
   question: x,
-  topics,
   onCancel,
   onDone,
 }: {
   question: AdminQuestion;
-  topics: Topic[];
   onCancel: () => void;
   onDone: () => void;
 }) {
   const [text, setText] = useState(x.text);
   const [explanation, setExplanation] = useState(x.explanation ?? "");
-  const [topicId, setTopicId] = useState(x.topic?.id ?? "");
   const [options, setOptions] = useState(
     x.options.map((o) => ({ text: o.text, correct: o.isCorrect })),
   );
@@ -323,7 +296,6 @@ function FixForm({
     const r = await adminApi<AdminQuestion>(`/questions/${x.id}/fix`, "POST", {
       text,
       explanation: explanation.trim() || null,
-      topicId: topicId || null,
       options,
     });
     setBusy(false);
@@ -393,22 +365,6 @@ function FixForm({
           onChange={(e) => setExplanation(e.target.value)}
         />
       </Field>
-      {topics.length > 0 && (
-        <Field label="Mavzu" small>
-          <select
-            className={styles.input}
-            value={topicId}
-            onChange={(e) => setTopicId(e.target.value)}
-          >
-            <option value="">Mavzusiz</option>
-            {topics.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-      )}
       <p className={styles.hint}>
         Saqlanganda yangi nusxa #{x.position} raqami bilan nashr qilinadi,
         eskisi arxivga o&apos;tadi. Tugatilgan urinishlar o&apos;zgarmaydi.

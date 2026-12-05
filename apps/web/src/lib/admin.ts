@@ -21,7 +21,6 @@ export type Program = {
   terms: Term[];
 };
 
-export type Topic = { id: string; name: string; position: number };
 /** Editable by the admin. Total points and pass percent are derived by the backend (D85). */
 export type SubjectSettings = {
   examQuestionCount: number;
@@ -40,7 +39,6 @@ export type Subject = SubjectSettings & {
   /** Whole so'm */
   priceAmount: number;
   isPublished: boolean;
-  topicCount: number;
   /** Published questions; publishing needs at least examQuestionCount (D69) */
   questionCount: number;
 };
@@ -52,7 +50,6 @@ export type SubjectDetail = Subject & {
     program: { id: string; name: string };
   };
   university: { id: string; name: string };
-  topics: Topic[];
 };
 
 export type Result<T> =
@@ -250,7 +247,6 @@ export type AdminQuestion = {
   explanation: string | null;
   isSample: boolean;
   replacesId: string | null;
-  topic: { id: string; name: string } | null;
   options: { id: string; position: number; text: string; isCorrect: boolean }[];
 };
 export type QuestionPage = {
@@ -267,10 +263,8 @@ export type ImportPreview = {
   errors: ImportIssue[];
   warnings: ImportIssue[];
   duplicates: { at: number; firstAt: number | null }[];
-  newTopics: string[];
   questions: {
     at: number;
-    topic: string | null;
     type: QuestionType;
     text: string;
     options: number;

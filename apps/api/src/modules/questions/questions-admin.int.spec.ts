@@ -92,7 +92,6 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
       format: "text",
       valid: 3,
       duplicates: [],
-      newTopics: ["Mavzu 1"],
     });
     expect(preview.errors).toEqual([{ at: 14, message: "To'g'ri javob yo'q" }]);
     expect(preview.questions[2]).toMatchObject({
@@ -121,13 +120,12 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     expect(page.total).toBe(30);
     expect(page.items.every((q) => q.status === "PUBLISHED")).toBe(true);
     expect(page.items.map((q) => q.position).slice(0, 3)).toEqual([1, 2, 3]);
-    expect(page.items[0]!.topic?.name).toBe("Mavzu 1");
     expect(page.items[0]!.options.map((o) => [o.text, o.isCorrect])).toEqual([
       ["to‘g‘ri", true],
       ["yo‘q", false],
       ["noto‘g‘ri", false],
     ]);
-    expect(await prisma.topic.count({ where: { subjectId } })).toBe(3);
+    expect(await prisma.topic.count({ where: { subjectId } })).toBe(0); // no topics in the MVP (D90)
 
     const samples = await prisma.question.findMany({
       where: { subjectId, isSample: true },
@@ -178,7 +176,6 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     const fixed = await questions.fix(old!.id, {
       text: "Savol 5 (tuzatilgan)?",
       explanation: "Izoh",
-      topicId: old!.topic!.id,
       options: [
         { text: "A", correct: true },
         { text: "B", correct: true },
@@ -205,7 +202,6 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     await expect(
       questions.fix(old!.id, {
         text: "x",
-        topicId: null,
         options: fixed.options.map((o) => ({
           text: o.text,
           correct: o.isCorrect,
@@ -215,7 +211,6 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     await expect(
       questions.fix(fixed.id, {
         text: "x",
-        topicId: null,
         options: [
           { text: "a", correct: false },
           { text: "b", correct: false },

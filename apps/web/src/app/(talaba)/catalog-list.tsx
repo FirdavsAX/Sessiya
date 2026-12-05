@@ -33,7 +33,7 @@ export default function CatalogList({ subjects }: { subjects: SubjectCard[] }) {
                 <span className={styles.rowText}>
                   <span className={styles.rowTitle}>{s.name}</span>
                   <span className={styles.rowMeta}>
-                    {meta(s.code, `${s.questionCount} savol`, `${s.topicCount} mavzu`)}
+                    {meta(s.code, `${s.questionCount} savol`)}
                   </span>
                 </span>
                 <span className={styles.tileFoot}>

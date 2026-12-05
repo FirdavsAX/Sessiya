@@ -9,12 +9,11 @@ import {
   type Subject,
   type SubjectDetail,
   type SubjectSettings,
-  type Topic,
 } from "@/lib/admin";
 import { Field } from "../../universities/universities-admin";
 import styles from "../../admin.module.css";
 
-/** One subject: details, exam settings (docs/05, D65), publishing and topics. */
+/** One subject: details, exam settings (docs/05, D65)and publishing. */
 export default function SubjectAdmin({
   params,
 }: {
@@ -89,13 +88,6 @@ export default function SubjectAdmin({
       </section>
       <Details subject={subject} onChange={merge} />
       <Settings subject={subject} onChange={merge} />
-      <Topics
-        subjectId={subject.id}
-        topics={subject.topics}
-        onChange={(topics) =>
-          setSubject((d) => d && { ...d, topics, topicCount: topics.length })
-        }
-      />
     </>
   );
 }
@@ -345,172 +337,3 @@ function Settings({
   );
 }
 
-function Topics({
-  subjectId,
-  topics,
-  onChange,
-}: {
-  subjectId: string;
-  topics: Topic[];
-  onChange: (topics: Topic[]) => void;
-}) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  async function add(e: FormEvent) {
-    e.preventDefault();
-    const r = await adminApi<Topic>(`/subjects/${subjectId}/topics`, "POST", {
-      name,
-    });
-    if (!r.ok)
-      return setError(
-        r.status === 409 ? "Bu fanda shu nomli mavzu bor" : r.error,
-      );
-    onChange([...topics, r.data]);
-    setName("");
-    setError(null);
-  }
-
-  async function move(id: string, direction: "up" | "down") {
-    const r = await adminApi<Topic[]>(`/topics/${id}/move`, "POST", {
-      direction,
-    });
-    if (!r.ok) return setError(r.error);
-    onChange(r.data);
-    setError(null);
-  }
-
-  return (
-    <section className={styles.card}>
-      <h2 className={styles.cardTitle}>Mavzular ({topics.length})</h2>
-      {topics.length === 0 ? (
-        <p className={styles.muted}>
-          Hali mavzu yo&apos;q. Savollar importida ham fayldagi mavzular
-          qo&apos;shiladi.
-        </p>
-      ) : (
-        <ol className={styles.list}>
-          {topics.map((t, i) => (
-            <TopicRow
-              key={t.id}
-              topic={t}
-              first={i === 0}
-              last={i === topics.length - 1}
-              onMove={(d) => move(t.id, d)}
-              onRenamed={(nt) =>
-                onChange(topics.map((x) => (x.id === nt.id ? nt : x)))
-              }
-            />
-          ))}
-        </ol>
-      )}
-      <form className={styles.form} onSubmit={add}>
-        <Field label="Yangi mavzu">
-          <input
-            className={styles.input}
-            value={name}
-            maxLength={200}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <button type="submit" className={styles.button} disabled={!name.trim()}>
-          Qo&apos;shish
-        </button>
-      </form>
-      {error && <p className={styles.error}>{error}</p>}
-    </section>
-  );
-}
-
-function TopicRow({
-  topic: t,
-  first,
-  last,
-  onMove,
-  onRenamed,
-}: {
-  topic: Topic;
-  first: boolean;
-  last: boolean;
-  onMove: (direction: "up" | "down") => void;
-  onRenamed: (t: Topic) => void;
-}) {
-  const [edit, setEdit] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function save(e: FormEvent) {
-    e.preventDefault();
-    if (edit === null) return;
-    const r = await adminApi<Topic>(`/topics/${t.id}`, "PATCH", { name: edit });
-    if (!r.ok)
-      return setError(
-        r.status === 409 ? "Bu fanda shu nomli mavzu bor" : r.error,
-      );
-    onRenamed(r.data);
-    setEdit(null);
-    setError(null);
-  }
-
-  return (
-    <li className={styles.listItem}>
-      {edit === null ? (
-        <span className={styles.grow}>{t.name}</span>
-      ) : (
-        <form className={`${styles.form} ${styles.grow}`} onSubmit={save}>
-          <input
-            className={styles.input}
-            aria-label="Mavzu nomi"
-            value={edit}
-            maxLength={200}
-            onChange={(e) => setEdit(e.target.value)}
-          />
-          <button
-            type="submit"
-            className={styles.ghost}
-            disabled={!edit.trim()}
-          >
-            Saqlash
-          </button>
-          <button
-            type="button"
-            className={styles.ghost}
-            onClick={() => setEdit(null)}
-          >
-            Bekor
-          </button>
-        </form>
-      )}
-      {edit === null && (
-        <div className={styles.actions}>
-          <button
-            type="button"
-            className={styles.ghost}
-            aria-label={`${t.name}ni tahrirlash`}
-            onClick={() => setEdit(t.name)}
-          >
-            ✎
-          </button>
-          <button
-            type="button"
-            className={styles.ghost}
-            aria-label={`${t.name}ni yuqoriga surish`}
-            disabled={first}
-            onClick={() => onMove("up")}
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            className={styles.ghost}
-            aria-label={`${t.name}ni pastga surish`}
-            disabled={last}
-            onClick={() => onMove("down")}
-          >
-            ↓
-          </button>
-        </div>
-      )}
-      {error && <span className={styles.error}>{error}</span>}
-    </li>
-  );
-}
