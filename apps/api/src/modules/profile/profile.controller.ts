@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Put, Query } from '@nestjs/common';
 import type { z } from 'zod';
 import { CurrentAuth } from '../auth/auth.guard.js';
 import type { AuthContext } from '../auth/sessions.service.js';
@@ -12,12 +12,14 @@ import {
   type UpdateProfile,
 } from './profile.service.js';
 import { PointsService, type PointsView } from './points.service.js';
+import { RankingService, rankingQuerySchema, type RankingQuery, type RankingView } from './ranking.service.js';
 
 @Controller()
 export class ProfileController {
   constructor(
     private readonly profiles: ProfileService,
     private readonly points: PointsService,
+    private readonly ranking: RankingService,
   ) {}
 
   @Get('universities')
@@ -38,6 +40,11 @@ export class ProfileController {
   @Get('me/points')
   myPoints(@CurrentAuth() { user }: AuthContext): Promise<PointsView> {
     return this.points.forUser(user.id);
+  }
+
+  @Get('ranking')
+  rank(@CurrentAuth() { user }: AuthContext, @Query({ schema: rankingQuerySchema }) query: RankingQuery): Promise<RankingView> {
+    return this.ranking.forUser(user.id, query);
   }
 
   @Put('me/profile')
