@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { questionValue, scoreQuestion, scoreSession, type ScoredQuestion } from './scoring.js';
+import { bestStreak, questionValue, scoreQuestion, scoreSession, type ScoredQuestion } from './scoring.js';
 
 const full = (n = 1): ScoredQuestion => ({ correctCount: n, foundCorrect: n });
 const exam = { totalPoints: 30, questionCount: 25, passPercent: 70 };
@@ -63,5 +63,13 @@ describe('scoreSession', () => {
     const r = scoreSession([{ correctCount: 1, foundCorrect: 0 }], { totalPoints: 1.2, questionCount: 1 });
     expect(r.score).toBe(0);
     expect(r.passed).toBeUndefined();
+  });
+});
+
+describe('bestStreak', () => {
+  it('is the longest run of fully correct answers; a wrong or missing answer breaks it', () => {
+    expect(bestStreak([])).toBe(0);
+    expect(bestStreak([false, null])).toBe(0);
+    expect(bestStreak([true, true, false, true, true, true, null, true])).toBe(3);
   });
 });
