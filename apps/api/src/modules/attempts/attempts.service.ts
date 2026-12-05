@@ -33,8 +33,6 @@ export interface AttemptConfig {
   timeLimitMinutes?: number;
   /** Practice: show right/wrong and the explanation after each answer (D79) */
   instantFeedback?: boolean;
-  /** All Questions: the topic being read */
-  topicId?: string;
 }
 
 export interface StartAttempt {
@@ -149,9 +147,37 @@ export class AttemptsService {
    * and sets the deadline. Callers (Practice, Exam, ...) check access and pick
    * the questions first.
    */
-  async start(input: StartAttempt): Promise<{ id: string }> {
+  start(input: StartAttempt): Promise<{ id: string }> {
+    return this.create(this.prisma, input);
+  }
+
+  /**
+   * "Continue or start" for the modes that keep one open attempt per subject:
+   * Exam (D86), Endless (D59) and Shadow (D84). Parallel requests of the same
+   * student, subject and mode (a double tap, a retry while the server wakes up)
+   * wait for each other on a lock, so the later one finds the attempt the first
+   * one made instead of opening a second.
+   */
+  async startOnce(
+    key: { userId: string; subjectId: string; mode: StartAttempt['mode'] },
+    open: () => Promise<{ id: string } | null>,
+    input: () => Promise<StartAttempt>,
+  ): Promise<{ id: string }> {
+    const lock = `attempt:${key.userId}:${key.subjectId}:${key.mode}`;
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
+        const found = await open();
+        if (found) return { id: found.id };
+        return this.create(tx, await input());
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    );
+  }
+
+  private async create(db: Prisma.TransactionClient, input: StartAttempt): Promise<{ id: string }> {
     if (input.questionIds.length === 0) throw new BadRequestException('No questions');
-    const questions = await this.prisma.question.findMany({
+    const questions = await db.question.findMany({
       // A Shadow repeats its source as it was: questions archived since are still shown (D53)
       where: {
         id: { in: input.questionIds },
@@ -164,7 +190,7 @@ export class AttemptsService {
     if (input.questionIds.some((id) => !byId.has(id))) throw new BadRequestException('Question is not available');
     const now = new Date();
     const { timeLimitMinutes } = input.config;
-    const attempt = await this.prisma.testAttempt.create({
+    return db.testAttempt.create({
       data: {
         userId: input.userId,
         subjectId: input.subjectId,
@@ -186,7 +212,6 @@ export class AttemptsService {
       },
       select: { id: true },
     });
-    return attempt;
   }
 
   private async load(userId: string, attemptId: string): Promise<AttemptRow> {
@@ -250,10 +275,9 @@ export class AttemptsService {
 
   /** All Questions opens at the saved place: the first question numbered at or after it. */
   private async startIndex(a: AttemptRow): Promise<number> {
-    const topicId = (a.configSnapshot as unknown as AttemptConfig).topicId;
-    if (a.mode !== 'ALL_QUESTIONS' || !topicId) return 0;
+    if (a.mode !== 'ALL_QUESTIONS') return 0;
     const saved = await this.prisma.allQuestionsProgress.findUnique({
-      where: { userId_subjectId_topicId: { userId: a.userId, subjectId: a.subjectId, topicId } },
+      where: { userId_subjectId: { userId: a.userId, subjectId: a.subjectId } },
     });
     if (!saved) return 0;
     const i = a.questions.findIndex((aq) => aq.question.position >= saved.lastPosition);

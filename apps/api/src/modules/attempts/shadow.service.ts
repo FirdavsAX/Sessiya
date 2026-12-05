@@ -61,25 +61,30 @@ export class ShadowService {
   async start(userId: string, subjectId: string): Promise<{ id: string }> {
     const source = await this.source(userId, subjectId);
     if (!source) throw new BadRequestException('No finished Practice to repeat');
-    const open = await this.prisma.testAttempt.findFirst({
-      where: { userId, subjectId, mode: 'SHADOW', sourceAttemptId: source.id, status: 'IN_PROGRESS' },
-      select: { id: true },
-    });
-    if (open) return open;
-    const rows = await this.prisma.attemptQuestion.findMany({
-      where: { attemptId: source.id },
-      orderBy: { position: 'asc' },
-      select: { questionId: true, optionOrder: true },
-    });
-    return this.attempts.start({
-      userId,
-      subjectId,
-      mode: 'SHADOW',
-      questionIds: rows.map((r) => r.questionId),
-      optionOrders: new Map(rows.map((r) => [r.questionId, r.optionOrder])),
-      sourceAttemptId: source.id,
-      isSample: source.isSample,
-      config: { totalPoints: Number(source.maxScore) },
-    });
+    return this.attempts.startOnce(
+      { userId, subjectId, mode: 'SHADOW' },
+      () =>
+        this.prisma.testAttempt.findFirst({
+          where: { userId, subjectId, mode: 'SHADOW', sourceAttemptId: source.id, status: 'IN_PROGRESS' },
+          select: { id: true },
+        }),
+      async () => {
+        const rows = await this.prisma.attemptQuestion.findMany({
+          where: { attemptId: source.id },
+          orderBy: { position: 'asc' },
+          select: { questionId: true, optionOrder: true },
+        });
+        return {
+          userId,
+          subjectId,
+          mode: 'SHADOW',
+          questionIds: rows.map((r) => r.questionId),
+          optionOrders: new Map(rows.map((r) => [r.questionId, r.optionOrder])),
+          sourceAttemptId: source.id,
+          isSample: source.isSample,
+          config: { totalPoints: Number(source.maxScore) },
+        };
+      },
+    );
   }
 }
