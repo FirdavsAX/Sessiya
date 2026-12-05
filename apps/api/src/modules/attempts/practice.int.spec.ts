@@ -1,5 +1,5 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { DbFixture } from '../../test/db-fixtures.js';
 import { AccessService } from '../access/access.service.js';
 import { AttemptsService } from './attempts.service.js';
@@ -20,7 +20,7 @@ describe.skipIf(!url)('PracticeService (database)', () => {
   afterAll(() => db.cleanup());
 
   async function setup(withAccess: boolean) {
-    const [user, subject] = await Promise.all([db.user(), db.subject()]);
+    const [user, subject] = await Promise.all([db.user(), db.subject('Anatomiya', 50_000, true)]);
     if (withAccess) await db.prisma.subjectAccess.create({ data: { userId: user.id, subjectId: subject.id, source: 'ADMIN_GRANT' } });
     for (let n = 1; n <= 40; n++) await db.question(subject.id, n, [true, false], null, { isSample: n % 4 === 0 });
     return { user, subject };
@@ -54,6 +54,25 @@ describe.skipIf(!url)('PracticeService (database)', () => {
     expect((await numbers(user.id, a.id)).every((n) => n % 4 === 0)).toBe(true);
     const row = await db.prisma.testAttempt.findUniqueOrThrow({ where: { id: a.id } });
     expect(row.isSample).toBe(true);
+  });
+
+  it('a subject hidden from the catalog gives no samples to a student without access', async () => {
+    const { user, subject } = await setup(false);
+    await db.prisma.subject.update({ where: { id: subject.id }, data: { isPublished: false } });
+    await expect(practice.start(user.id, subject.id, { random: false, instantFeedback: true })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('an unfinished attempt stops when access closes; a sample one goes on', async () => {
+    const { user, subject } = await setup(true);
+    const a = await practice.start(user.id, subject.id, { count: 10, random: false, instantFeedback: true });
+    await db.prisma.subjectAccess.updateMany({ where: { userId: user.id, subjectId: subject.id }, data: { revokedAt: new Date() } });
+    const q = (await db.prisma.attemptQuestion.findFirstOrThrow({ where: { attemptId: a.id } })).questionId;
+    await expect(attempts.view(user.id, a.id)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(attempts.check(user.id, a.id, { questionId: q, selectedOptionIds: [] })).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(attempts.finish(user.id, a.id, { answers: [] })).rejects.toBeInstanceOf(ForbiddenException);
+    const s = await practice.start(user.id, subject.id, { random: false, instantFeedback: true });
+    expect((await attempts.view(user.id, s.id)).questions).toHaveLength(10);
+    expect((await attempts.finish(user.id, s.id, { answers: [] })).status).toBe('COMPLETED');
   });
 
   it('turning feedback off closes /check; an empty range is rejected', async () => {

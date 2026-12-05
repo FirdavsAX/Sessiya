@@ -36,9 +36,15 @@ export class DbFixture {
     return this.termPromise;
   }
 
-  async subject(name = 'Anatomiya', priceAmount = 50_000) {
+  /** A subject; hidden from the catalog unless `isPublished`. */
+  async subject(name = 'Anatomiya', priceAmount = 50_000, isPublished = false) {
     const programTermId = await this.term();
-    return this.prisma.subject.create({ data: { programTermId, name: `${name} ${seq++}`, priceAmount } });
+    return this.prisma.subject.create({ data: { programTermId, name: `${name} ${seq++}`, priceAmount, isPublished } });
+  }
+
+  /** Opens the subject to the user, as an admin grant would. */
+  grant(userId: string, subjectId: string) {
+    return this.prisma.subjectAccess.create({ data: { userId, subjectId, source: 'ADMIN_GRANT' } });
   }
 
   /** A student profile at the fixture's university and term. */

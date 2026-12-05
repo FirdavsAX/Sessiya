@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
 
 /** Value of one question outside the exam (docs/05 §3): 10 questions → 12 points. */
@@ -223,9 +224,25 @@ export class AttemptsService {
     return attempt;
   }
 
+  /**
+   * An unfinished attempt goes on only while the subject is open to the student
+   * (docs/06): after a refund or a closed access its questions, the answers
+   * (/check) and the points of finishing are not given. Free samples need no
+   * access (D37). Finished results stay readable.
+   */
+  private async assertCanContinue(a: AttemptRow): Promise<void> {
+    if (a.status !== 'IN_PROGRESS' || a.isSample) return;
+    const row = await this.prisma.subjectAccess.findUnique({
+      where: { userId_subjectId: { userId: a.userId, subjectId: a.subjectId } },
+      select: { revokedAt: true, expiresAt: true },
+    });
+    if (!isActive(row)) throw new ForbiddenException('Access to the subject is closed');
+  }
+
   /** What the student sees: questions in order, options shuffled, no correct answers. */
   async view(userId: string, attemptId: string): Promise<AttemptView> {
     const a = await this.load(userId, attemptId);
+    await this.assertCanContinue(a);
     const source = await this.sourceAnswers(a);
     return {
       startIndex: await this.startIndex(a),
@@ -289,6 +306,7 @@ export class AttemptsService {
     const a = await this.load(userId, attemptId);
     if (a.status !== 'IN_PROGRESS') throw new ConflictException('Attempt is finished');
     if (!feedbackAllowed(a)) throw new ForbiddenException('No feedback in this attempt');
+    await this.assertCanContinue(a);
     const aq = a.questions.find((q) => q.questionId === input.questionId);
     if (!aq) throw new NotFoundException('Question is not in this attempt');
     const found = this.validate(aq, input.selectedOptionIds);
@@ -317,6 +335,7 @@ export class AttemptsService {
   async finish(userId: string, attemptId: string, input: Finish): Promise<AttemptResult> {
     const a = await this.load(userId, attemptId);
     if (a.status !== 'IN_PROGRESS') return this.result(a);
+    await this.assertCanContinue(a);
     const now = new Date();
     const late = a.deadlineAt !== null && now.getTime() > a.deadlineAt.getTime() + GRACE_SECONDS * 1000;
     const config = a.configSnapshot as unknown as AttemptConfig;

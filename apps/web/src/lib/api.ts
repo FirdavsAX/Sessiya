@@ -98,7 +98,8 @@ export async function getAttempt(id: string): Promise<AttemptView | null> {
   try {
     return await apiGet<AttemptView>(`/attempts/${encodeURIComponent(id)}`);
   } catch (e) {
-    if (e instanceof Error && /: (400|404)$/.test(e.message)) return null;
+    // 403: access to the subject closed while the attempt was unfinished
+    if (e instanceof Error && /: (400|403|404)$/.test(e.message)) return null;
     throw e;
   }
 }
