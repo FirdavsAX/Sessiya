@@ -3,8 +3,9 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getAttempt, getAttemptResult, getMe } from '@/lib/api';
+import { getAttempt, getAttemptResult, getMe, getShadowOverview } from '@/lib/api';
 import { Badge } from '../../../student-ui';
+import ShadowButton from '../../../fanlar/[id]/practice/shadow-button';
 import ResultReview from './result-review';
 import styles from '../../../fanlar/[id]/practice/practice.module.css';
 import shell from '../../../student.module.css';
@@ -22,6 +23,11 @@ export default function ResultPage({ params }: PageProps<'/attempts/[id]/natija'
 
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
+function compare(now: number, before: number): string {
+  const d = Math.round((now - before) * 100) / 100;
+  return d === 0 ? "asl natija bilan bir xil" : d > 0 ? `asl natijadan +${num(d)} ball yuqori` : `asl natijadan ${num(-d)} ball past`;
+}
+
 async function Result({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, me] = await Promise.all([params, getMe()]);
   if (!me) redirect('/login');
@@ -30,10 +36,13 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   if (!result) redirect(`/attempts/${id}`);
   const exam = result.mode === 'EXAM_SIMULATION';
   const endless = result.mode === 'ENDLESS' ? result.endless : null;
-  if (result.mode !== 'PRACTICE' && !exam && !endless) redirect(`/fanlar/${attempt.subjectId}`);
+  const shadow = result.mode === 'SHADOW';
+  if (result.mode !== 'PRACTICE' && !shadow && !exam && !endless) redirect(`/fanlar/${attempt.subjectId}`);
   const back = exam || endless ? `/fanlar/${attempt.subjectId}` : `/fanlar/${attempt.subjectId}/practice`;
   if (endless) return <EndlessResult attempt={attempt} result={result} stats={endless} back={back} />;
   const expired = result.score === null;
+  // Only the latest finished Practice can be repeated (D84)
+  const canShadow = result.mode === 'PRACTICE' && (await getShadowOverview(attempt.subjectId)).source?.id === result.id;
 
   const full = result.questions.filter((q) => q.isFullyCorrect).length;
   const partial = result.questions.filter((q) => !q.isFullyCorrect && (q.score ?? 0) > 0).length;
@@ -46,7 +55,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
         <Link href={back} className={shell.back}>
           <Image src="/icons/back.svg" width={20} height={20} alt="Orqaga" unoptimized />
           <span className={shell.backText}>
-            <span className={shell.backTitle}>{exam ? 'Imtihon natijasi' : 'Practice natijasi'}</span>
+            <span className={shell.backTitle}>{exam ? 'Imtihon natijasi' : shadow ? 'Qayta ishlash natijasi' : 'Practice natijasi'}</span>
             <span className={shell.backCode}>
               {attempt.subjectName} · {attempt.totalQuestions} savol · {day}
             </span>
@@ -74,7 +83,18 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
                 {result.passed ? 'Imtihon natijasi to\'liq reytingga qo\'shildi.' : "O'tmagan imtihon ball bermaydi. Natija tarixda saqlanadi."}
               </div>
             ) : (
-              <div className={styles.notice}>Practice ball bermaydi va reytingga ta&apos;sir qilmaydi.</div>
+              <div className={styles.notice}>
+                {result.source && (
+                  <>
+                    <b>
+                      Asl urinish: {num(result.source.score)} / {num(result.source.maxScore)} · {Math.round(result.source.scorePercent)}%
+                    </b>
+                    {' · '}
+                    {compare(result.score ?? 0, result.source.score)}.{' '}
+                  </>
+                )}
+                {shadow ? 'Qayta ishlash' : 'Practice'} ball bermaydi va reytingga ta&apos;sir qilmaydi.
+              </div>
             )}
           </>
         )}
@@ -101,9 +121,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
           </>
         ) : (
           <>
-            <Link href={back} className={styles.secondary}>
-              Qayta ishlash
-            </Link>
+            {canShadow && <ShadowButton subjectId={attempt.subjectId} />}
             <Link href={back} className={styles.primary}>
               Yangi mashq
             </Link>

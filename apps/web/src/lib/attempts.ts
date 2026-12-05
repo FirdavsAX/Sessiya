@@ -10,6 +10,8 @@ export type AttemptQuestion = {
   correctCount: number;
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
+  /** Shadow only: what was chosen in the source Practice and when (seconds from its start) */
+  original?: { selectedOptionIds: string[]; answeredAtSeconds: number | null };
 };
 
 /** GET /api/attempts/:id: never contains correct answers. */
@@ -45,6 +47,8 @@ export type AttemptResult = {
   passPercent: number | null;
   /** Endless only: answered questions, fully correct ones and the best streak */
   endless: { answered: number; correct: number; bestStreak: number } | null;
+  /** Shadow only: the Practice result it repeats, to compare with */
+  source: { id: string; startedAt: string; score: number; maxScore: number; scorePercent: number } | null;
   questions: {
     position: number;
     questionId: string;
@@ -66,6 +70,14 @@ export type PracticeHistoryItem = {
   maxScore: number;
   scorePercent: number;
   isSample: boolean;
+};
+
+/** GET /api/subjects/:id/shadow: the one Shadow of a subject (D84) */
+export type ShadowOverview = {
+  /** Latest finished Practice: the only attempt that can be repeated */
+  source: { id: string; startedAt: string; totalQuestions: number; score: number; maxScore: number; scorePercent: number; isSample: boolean } | null;
+  inProgressId: string | null;
+  result: { id: string; finishedAt: string | null; score: number; maxScore: number; scorePercent: number } | null;
 };
 
 export const MODE_LABEL: Record<AttemptMode, string> = {

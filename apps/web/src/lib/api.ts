@@ -83,7 +83,7 @@ export async function getSubject(id: string): Promise<SubjectView | null> {
   }
 }
 
-import type { AttemptResult, AttemptView, PracticeHistoryItem } from './attempts';
+import type { AttemptResult, AttemptView, PracticeHistoryItem, ShadowOverview } from './attempts';
 
 /** An attempt of the signed-in student, or null when missing. */
 export async function getAttempt(id: string): Promise<AttemptView | null> {
@@ -111,6 +111,15 @@ export async function getPracticeHistory(subjectId: string): Promise<PracticeHis
     return (await apiGet<PracticeHistoryItem[]>(`/subjects/${encodeURIComponent(subjectId)}/practice`)) ?? [];
   } catch {
     return [];
+  }
+}
+
+/** GET /api/subjects/:id/shadow: source Practice and saved Shadow result (D84). */
+export async function getShadowOverview(subjectId: string): Promise<ShadowOverview> {
+  try {
+    return (await apiGet<ShadowOverview>(`/subjects/${encodeURIComponent(subjectId)}/shadow`)) ?? { source: null, inProgressId: null, result: null };
+  } catch {
+    return { source: null, inProgressId: null, result: null };
   }
 }
 

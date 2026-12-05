@@ -22,5 +22,10 @@ async function Attempt({ params }: { params: Promise<{ id: string }> }) {
   if (!attempt) notFound();
   // A finished attempt has no questions to answer; its result screen comes with M8/M9.
   if (attempt.status !== 'IN_PROGRESS') redirect(`/fanlar/${attempt.subjectId}`);
-  return <QuestionScreen attempt={attempt} />;
+  // Shadow: the answers of the source Practice, shown beside each question (D84)
+  const original =
+    attempt.mode === 'SHADOW'
+      ? Object.fromEntries(attempt.questions.map((q) => [q.questionId, { selected: q.original?.selectedOptionIds ?? [], at: q.original?.answeredAtSeconds ?? 0 }]))
+      : undefined;
+  return <QuestionScreen attempt={attempt} original={original} />;
 }
