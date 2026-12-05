@@ -33,6 +33,7 @@ describe.skipIf(!url)('UsersAdminService (database)', () => {
     users = new UsersAdminService(prisma);
   });
   afterAll(async () => {
+    await prisma.adminAction.deleteMany({ where: { adminId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
     await prisma.$disconnect();
   });
@@ -53,6 +54,11 @@ describe.skipIf(!url)('UsersAdminService (database)', () => {
     expect(await users.setRole(admin, student.id, { role: 'ADMIN' })).toMatchObject({ role: 'ADMIN' });
     await expect(users.setRole(admin, student.id, { role: 'STUDENT' })).rejects.toBeInstanceOf(ForbiddenException);
     expect(await users.setRole(superAdmin, student.id, { role: 'STUDENT' })).toMatchObject({ role: 'STUDENT' });
+    const journal = await prisma.adminAction.findMany({ where: { targetUserId: student.id }, orderBy: { createdAt: 'asc' } });
+    expect(journal.map((j) => [j.adminId, j.action, j.details])).toEqual([
+      [admin.id, 'CHANGE_ROLE', { from: 'STUDENT', to: 'ADMIN' }],
+      [superAdmin.id, 'CHANGE_ROLE', { from: 'ADMIN', to: 'STUDENT' }],
+    ]);
   });
 
   it('never changes a super admin or the actor themselves', async () => {

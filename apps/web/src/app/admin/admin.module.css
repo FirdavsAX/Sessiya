@@ -506,3 +506,129 @@ a.menuItem:hover {
   gap: 6px;
   font-size: 13px;
 }
+
+/* Sheet (Figma A·04, A·13, A·14): bottom sheet on a phone, dialog on desktop */
+.sheet {
+  width: min(440px, calc(100vw - 32px));
+  padding: 20px;
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16);
+}
+
+.sheet::backdrop {
+  background: rgba(32, 32, 32, 0.4);
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+@media (max-width: 720px) {
+  .sheet {
+    width: 100vw;
+    max-width: 100vw;
+    margin: auto 0 0;
+    border-radius: 16px 16px 0 0;
+  }
+}
+
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheetForm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sheetForm .button {
+  height: 44px;
+}
+
+.iconButton {
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--color-surface-disabled);
+  color: var(--color-text);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Term rows inside a programme card (Figma A·03 list rows) */
+.rows {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--color-border);
+}
+
+.row[data-inactive="true"] .rowTitle {
+  color: var(--color-text-subtle);
+}
+
+.rowTitle {
+  min-width: 140px;
+  font-weight: 500;
+}
+
+.rowActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.addLink {
+  align-self: flex-start;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.addLink:hover {
+  text-decoration: underline;
+}
+
+.addSmall {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #f6c597;
+  border-radius: 8px;
+  background: var(--color-primary-soft);
+  color: var(--color-accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sheetForm .field {
+  flex: none;
+  width: 100%;
+}

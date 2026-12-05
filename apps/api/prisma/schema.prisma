@@ -25,12 +25,15 @@ enum UserRole {
 enum UserStatus {
   ACTIVE
   BLOCKED
+  /// Anonymised by an admin (D36): personal data and the Telegram id are cleared
+  DELETED
 }
 
-/// Login is Telegram only (D8), so the Telegram id lives on the user.
+/// Login is Telegram only (D8), so the Telegram id lives on the user. It is
+/// empty only for a DELETED user, so the same Telegram can sign up again.
 model User {
   id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  telegramId       BigInt     @unique @map("telegram_id")
+  telegramId       BigInt?    @unique @map("telegram_id")
   telegramUsername String?    @map("telegram_username")
   role             UserRole   @default(STUDENT)
   status           UserStatus @default(ACTIVE)
@@ -43,6 +46,14 @@ model User {
   sessions       Session[]
   profile        StudentProfile?
   telegramLogins TelegramLoginRequest[]
+  purchases      Purchase[]             @relation("PurchaseUser")
+  subjectAccess  SubjectAccess[]
+  adminActions   AdminAction[]          @relation("AdminActionAdmin")
+  actionsAbout   AdminAction[]          @relation("AdminActionTargetUser")
+  codesCreated   ActivationCode[]       @relation("CodeCreatedBy")
+  codesRedeemed  ActivationCode[]       @relation("CodeRedeemedBy")
+  purchasesMade  Purchase[]             @relation("PurchaseCreatedBy")
+  refunds        Purchase[]             @relation("PurchaseRefundedBy")
 
   @@map("users")
 }
@@ -51,6 +62,7 @@ enum SessionRevokeReason {
   LOGOUT
   SESSION_LIMIT
   USER_BLOCKED
+  USER_DELETED
 }
 
 /// One login on one device, identified by an HttpOnly cookie holding a random
@@ -179,6 +191,9 @@ model Subject {
   programTerm ProgramTerm @relation(fields: [programTermId], references: [id], onDelete: Restrict)
   topics      Topic[]
   questions   Question[]
+  purchases   Purchase[]
+  access      SubjectAccess[]
+  codes       ActivationCode[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -277,4 +292,133 @@ model StudentProfile {
 
   @@index([universityId])
   @@map("student_profiles")
+}
+
+// ─────────────────────────────── Purchases & access (M5) ───────────────────
+
+enum PurchaseSource {
+  MANUAL
+  ACTIVATION_CODE
+}
+
+enum PurchaseStatus {
+  PAID
+  REFUNDED
+}
+
+/// Every way of getting a subject leaves a purchase row (docs/06). The amount
+/// is the price at that moment, whole so'm (0 = given free). A refund is
+/// recorded on the same row and is never partial (D38).
+model Purchase {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId       String         @map("user_id") @db.Uuid
+  subjectId    String         @map("subject_id") @db.Uuid
+  amount       Int
+  source       PurchaseSource
+  status       PurchaseStatus @default(PAID)
+  paidAt       DateTime       @default(now()) @map("paid_at")
+  /// The admin who recorded a MANUAL purchase
+  createdById  String?        @map("created_by_id") @db.Uuid
+  note         String?
+  refundedAt   DateTime?      @map("refunded_at")
+  refundedById String?        @map("refunded_by_id") @db.Uuid
+  refundReason String?        @map("refund_reason")
+
+  user       User            @relation("PurchaseUser", fields: [userId], references: [id], onDelete: Restrict)
+  subject    Subject         @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  createdBy  User?           @relation("PurchaseCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  refundedBy User?           @relation("PurchaseRefundedBy", fields: [refundedById], references: [id], onDelete: Restrict)
+  access     SubjectAccess[]
+  code       ActivationCode?
+
+  @@index([userId, paidAt])
+  @@index([subjectId])
+  @@map("purchases")
+}
+
+enum AccessSource {
+  PURCHASE
+  ADMIN_GRANT
+  ACTIVATION_CODE
+}
+
+/// The only answer to "can this student use this subject?" (docs/06). One row
+/// per user and subject (D16); revoking sets revoked_at, opening again clears
+/// it and points at the new purchase. No end date yet (empty = forever).
+model SubjectAccess {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId     String       @map("user_id") @db.Uuid
+  subjectId  String       @map("subject_id") @db.Uuid
+  source     AccessSource
+  /// The purchase that opened it last time
+  purchaseId String?      @map("purchase_id") @db.Uuid
+  grantedAt  DateTime     @default(now()) @map("granted_at")
+  expiresAt  DateTime?    @map("expires_at")
+  revokedAt  DateTime?    @map("revoked_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subject  Subject   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  purchase Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, subjectId])
+  @@index([subjectId])
+  @@map("subject_access")
+}
+
+/// One-time code an admin makes for a subject, e.g. SES-7K2M-9QXA (docs/06).
+/// Redeeming fills redeemed_* and purchase_id in the same transaction as the
+/// purchase, guarded by `WHERE redeemed_at IS NULL`.
+model ActivationCode {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectId    String    @map("subject_id") @db.Uuid
+  code         String    @unique
+  createdById  String    @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at")
+  expiresAt    DateTime? @map("expires_at")
+  redeemedById String?   @map("redeemed_by_id") @db.Uuid
+  redeemedAt   DateTime? @map("redeemed_at")
+  purchaseId   String?   @unique @map("purchase_id") @db.Uuid
+
+  subject    Subject   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  createdBy  User      @relation("CodeCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  redeemedBy User?     @relation("CodeRedeemedBy", fields: [redeemedById], references: [id], onDelete: Restrict)
+  purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+
+  @@index([subjectId, createdAt])
+  @@map("activation_codes")
+}
+
+enum AdminActionType {
+  GRANT_ACCESS
+  REVOKE_ACCESS
+  REFUND
+  CREATE_CODES
+  CHANGE_ROLE
+  BLOCK_USER
+  UNBLOCK_USER
+  DELETE_USER
+}
+
+/// Journal of admin actions (D38): who, when, what, on which row, comment.
+/// Rows are only inserted, never changed or deleted. target_user_id lets the
+/// user card show what was done to that user.
+model AdminAction {
+  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  adminId      String          @map("admin_id") @db.Uuid
+  action       AdminActionType
+  /// Table of the row acted on, e.g. "purchases", "subject_access", "users"
+  targetType   String          @map("target_type")
+  targetId     String          @map("target_id") @db.Uuid
+  targetUserId String?         @map("target_user_id") @db.Uuid
+  note         String?
+  /// Small facts that the row itself will not keep, e.g. the old role
+  details      Json?
+  createdAt    DateTime        @default(now()) @map("created_at")
+
+  admin      User  @relation("AdminActionAdmin", fields: [adminId], references: [id], onDelete: Restrict)
+  targetUser User? @relation("AdminActionTargetUser", fields: [targetUserId], references: [id], onDelete: Restrict)
+
+  @@index([targetUserId, createdAt])
+  @@index([adminId, createdAt])
+  @@map("admin_actions")
 }
