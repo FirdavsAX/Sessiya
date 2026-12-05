@@ -10,8 +10,9 @@ import { UsersModule } from './modules/users/users.module.js';
 import { AccessModule } from './modules/access/access.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AttemptsModule } from './modules/attempts/attempts.module.js';
+import { DuelModule } from './modules/duel/duel.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule],
+  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule],
 })
 export class AppModule {}

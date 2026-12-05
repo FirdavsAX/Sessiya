@@ -1,40 +1,88 @@
 # 10 — Duel
 
-> Holat: **Qoralama** (issue #63). ✅ tasdiqlangan, 💡 taklif, ❓ ochiq savol.
-> O'yin mantiqi va ekranlar shu hujjatdagi savollar tasdiqlangach va Figma'da Duel ekranlari paydo bo'lgach qilinadi (D88 kabi: dizaynsiz yangi ekran yo'q).
+> Holat: **Backend tayyor, frontend dizayn kutmoqda** (issue #63). ✅ tasdiqlangan, 💡 taklif, ❓ ochiq savol.
+> Qoidalar Firdavs tomonidan 2026-12-05 da tasdiqlangan (D92). Ekranlar Figma'da paydo bo'lgach qilinadi (D88 kabi).
 
-## 1. Allaqachon kelishilgan ✅
+## 1. Qoidalar ✅ (D92)
 
-- Real-time aloqa: **Socket.IO** (D4).
-- Points: faqat **g'olib** har to'liq to'g'ri javobi uchun **2.4** oladi, yutqazgan 0 (08-hujjat, 2-bo'lim). Qiymat kodda bitta konstanta.
-- Exam Score va points alohida hisoblanadi; points urinish yakunlanganda bir marta `test_attempts.points_awarded` ga yoziladi va keyin o'zgarmaydi (D54, D82).
-- Arena tabi hozircha "Tez kunda" sahifasi; reytingdagi Wins/Losses ustunlari Duel bilan birga qo'shiladi (D61).
-- Duel'da Shadow yo'q (D44).
-- Socket.IO ulanishi Vercel rewrite orqali o'tmaydi, to'g'ridan-to'g'ri Render manziliga boradi; cookie u yerga bormaydi, shuning uchun **ws-ticket** ishlatiladi (D52). 3-bo'lim.
+- **Taklif:** talaba fan bo'yicha duel yaratadi va havola (taklif kodi) oladi. Kod 10 daqiqa amal qiladi, faqat bitta raqib qo'shila oladi. Raqib istalgan universitetdan bo'lishi mumkin. Tasodifiy raqib topish yo'q.
+- **Kirish huquqi:** ikkala talabada ham shu fan ochiq bo'lishi shart (`subject_access`; faqat bepul namuna yetmaydi). Fan katalogda ko'rinadigan bo'lishi kerak. Fanda kamida 25 ta nashr qilingan savol bo'lmasa, duel yaratilmaydi.
+- **Tayyorlik:** raqib qo'shilgach holat `READY` bo'ladi. Ikkalasi "Tayyor"ni bosishi kerak, muddat 2 daqiqa. Muddat o'tsa duel bekor qilinadi (natija va ball yo'q).
+- **Savollar:** start paytida server 25 ta tasodifiy nashr qilingan savolni tanlaydi va saqlaydi. Ikkalasiga bir xil savollar, bir xil tartibda, variantlar ham bir xil tartibda. Keyingi duellarda savollar takrorlanishi mumkin.
+- **Vaqt:** har savolga alohida 30 soniya. Umumiy vaqt chegarasi yo'q. Muddat serverda absolyut vaqt sifatida saqlanadi.
+- **Javob:** tanlash va yuborish alohida amal. Server qabul qilgan javob yakuniy, o'zgartirib yoki qayta yuborib bo'lmaydi. Har savolga bitta javob.
+- **Ko'rsatish:** birinchi javob raqibga ko'rsatilmaydi (to'g'ri-noto'g'riligi ham). Ikkalasi javob berishi bilan darhol ikkala javob va to'g'ri javob ko'rsatiladi va keyingi savol boshlanadi. Bittasi javob bermasa, 30 soniyadan keyin javobsiz o'yinchi noto'g'ri hisoblanadi.
+- **Aloqa uzilishi:** duelni to'xtatmaydi, vaqt davom etadi. Qaytgan o'yinchi joriy savol, qolgan vaqt va o'z javobini oladi, raqibning yashirin javobini emas. Yakunlangan duel natijasini keyin ham ko'rish mumkin.
+- **Erta yakun yo'q:** duel doim 25 savoldan o'tadi.
+- **G'olib:** ko'proq to'g'ri javob. Teng bo'lsa — faqat to'g'ri javob berilgan savollardagi jami javob vaqti kamroq bo'lgan. U ham teng bo'lsa — durang. Vaqt server vaqti bilan o'lchanadi.
+- **Chiqish:** duel davomida "Chiqish" tasdiqlash oynasi bilan. Tasdiqlansa — texnik mag'lubiyat, raqib g'olib. Tarmoq uzilishi chiqish hisoblanmaydi.
+- Ko'p javobli savol faqat barcha to'g'ri variantlar aniq tanlanganda to'g'ri hisoblanadi.
 
-## 2. Ochiq savollar ❓ (har biriga taklifim 💡)
+## 2. Holatlar
+
+```
+WAITING_FOR_OPPONENT → READY        (raqib qo'shildi)
+WAITING_FOR_OPPONENT → CANCELLED    (taklif muddati, INVITE_EXPIRED)
+READY → IN_PROGRESS                 (ikkalasi tayyor)
+READY → CANCELLED                   (2 daqiqa, READY_TIMEOUT; yoki savollar 25 tadan kam, NOT_ENOUGH_QUESTIONS)
+IN_PROGRESS → COMPLETED             (25-savoldan keyin yoki texnik mag'lubiyat)
+```
+
+`result`: `PLAYER_ONE_WON` (yaratgan), `PLAYER_TWO_WON` (raqib), `DRAW`, `TECHNICAL_DEFEAT` (+ `winnerId`, `exitedById`). Boshqa o'tishlar rad etiladi (409).
+
+## 3. Ma'lumotlar
+
+| Jadval | Mazmuni |
+|--------|---------|
+| `duels` | yaratgan va raqib (shuning uchun ko'pi bilan 2 o'yinchi), fan, taklif kodi (128 bit tasodifiy) va muddati, holat, tayyorlik vaqtlari, `current_position`, natija, to'g'ri javoblar soni va vaqti, tugash vaqti |
+| `duel_questions` | (duel, tartib raqami) → savol, variantlar tartibi, savol boshlangan va tugaydigan vaqt, ko'rsatilgan vaqt. Start'da yoziladi, keyin o'zgarmaydi |
+| `duel_answers` | (duel, tartib raqami, o'yinchi) bo'yicha noyob: tanlangan variantlar, to'g'riligi, javob vaqti (ms), yuborilgan vaqt. Qator yo'q = javob berilmagan |
+
+Savol matni ko'chirilmaydi: nashr qilingan savol o'zgartirilmaydi (tuzatish yangi nusxa orqali), shuning uchun havola yetarli.
+
+Har o'zgarish duel qatorini `SELECT ... FOR UPDATE` bilan qulflaydi: taklifni egallash, start, javob, keyingi savolga o'tish va yakunlash ketma-ket bajariladi, ikki marta bo'lmaydi.
+
+## 4. Vaqt va xarajat
+
+- Har soniyada bazaga yozilmaydi. Yoziladi faqat: yaratish, qo'shilish, tayyorlik, start (25 qator), har javob, har savol almashinuvi, yakun.
+- Har ochiq duel uchun bitta xotiradagi `setTimeout` — keyingi muddatga. Server qayta ishga tushsa, ochiq duellar bazadagi muddatlar bo'yicha qayta rejalashtiriladi. Bundan tashqari har o'qish va har amal o'tib ketgan muddatni o'zi qo'llaydi, shuning uchun duel qotib qolmaydi. Ikki instance ham xavfsiz (qulf).
+- Uzoq uzilishdan keyin keyingi savol o'tish paytidan yangi 30 soniya oladi.
+
+## 5. API
+
+REST (`/api`, sessiya cookie bilan):
+
+| Metod | Yo'l | Izoh |
+|-------|------|------|
+| POST | `/duels` `{ subjectId }` | → `{ id, inviteCode, inviteExpiresAt }` |
+| GET | `/duels` | foydalanuvchining yakunlangan va bekor qilingan duellari |
+| GET | `/duels/invite/:code` | taklif: fan, yaratgan, muddat, `open` |
+| POST | `/duels/invite/:code/join` | qo'shilish → holat |
+| GET | `/duels/:id` | joriy holat (qayta ulanishda ham) |
+| POST | `/duels/:id/ready` | tayyor |
+| POST | `/duels/:id/answer` `{ position, optionIds }` | yakuniy javob |
+| POST | `/duels/:id/exit` `{ confirm: true }` | faqat tasdiqlash oynasidan keyin; texnik mag'lubiyat |
+
+Socket.IO (namespace `/duel`, API manziliga to'g'ridan-to'g'ri):
+- Ulanish: `auth: { ticket }` — `POST /api/auth/ws-ticket` dan (30 soniya, bir martalik, D52). Har qayta ulanishda yangi ticket olinadi (`auth` funksiya sifatida).
+- Mijoz → server: `duel:join-room { duelId }`, `duel:sync { duelId }` → ack `{ state }` yoki `{ error }`. Faqat duel o'yinchilari xonaga kiradi.
+- Server → mijoz: `duel:state { changes, state }` — har tasdiqlangan o'zgarishdan keyin, har o'yinchiga o'z holati. `changes`: `opponent-joined`, `ready-updated`, `started`, `revealed`, `completed`, `cancelled`. Holat har doim to'liq, shuning uchun takroriy yoki o'tkazib yuborilgan hodisa muammo emas.
+- Amallar (tayyor, javob, chiqish) REST orqali: bitta yo'l, cookie autentifikatsiyasi va odatiy validatsiya. Socket faqat holatni yetkazadi.
+
+Holat (`DuelView`)da: `current` (savol, variantlar, `startedAt`, `deadlineAt`, o'z javobi), `revealed` (yakunlangan savollar: ikkala javob, to'g'ri variantlar, izoh), `serverTime` (mijoz soat farqini to'g'rilash uchun). To'g'ri javob va raqibning javobi faqat ko'rsatish bosqichidan keyin keladi. Ichki foydalanuvchi id'lari yuborilmaydi (rollar: `PLAYER_ONE`/`PLAYER_TWO`).
+
+## 6. Ochiq savollar ❓
 
 | # | Savol | 💡 Taklif |
 |---|-------|-----------|
-| DQ1 | Raqib qanday topiladi? | Tasodifiy: shu fanda navbatda turgan boshqa talaba. Do'stni taklif qilish keyin |
-| DQ2 | Qaysi fanlar? | Faqat talabada ochilgan (sotib olingan) fan; ikkala talabada ham shu fan ochiq bo'lishi kerak |
-| DQ3 | Savollar soni va vaqt | 10 savol, har biriga 20 soniya; ikkalasiga bir xil savollar bir xil tartibda |
-| DQ4 | G'olib qanday aniqlanadi? | Ko'proq to'liq to'g'ri javob; teng bo'lsa umumiy javob vaqti kamrog'i |
-| DQ5 | Durang (to'g'ri javoblar ham, vaqt ham teng) | Ikkalasiga ham 0 ball, durang sifatida yoziladi |
-| DQ6 | Talaba chiqib ketsa yoki aloqa uzilsa | 30 soniya qaytish imkoni; qaytmasa yutqazgan hisoblanadi, raqib g'olib (o'z to'g'ri javoblari uchun 2.4 dan) |
-| DQ7 | Raqib topilmasa | 60 soniya kutish, keyin "Raqib topilmadi" va navbatdan chiqish |
-| DQ8 | Duel natijasi reytingga qanday ta'sir qiladi | Faqat g'olib points'i (yuqoridagi qoida) + profil/reytingda Wins/Losses (D61) |
-| DQ9 | Kunlik cheklov kerakmi (ball "dehqonchiligi"ga qarshi) | Bir xil raqib bilan kuniga ko'pi bilan 3 ta ball beradigan duel |
-| DQ10 | Ekranlar | Figma'da: navbat/kutish, duel savol ekrani (raqib holati bilan), natija. Dizayn kerak |
+| DQ-A | Duel reytingga qanday ta'sir qiladi? 08-hujjatda "g'olib har to'g'ri javobi uchun 2.4" yozilgan, lekin 2026-12-05 dagi topshiriqda formula tasdiqlanmagan deyilgan | Hozircha ball berilmaydi. `DuelService.applyCompetitiveResult` (yakunlash tranzaksiyasida, har duel uchun bir marta) tayyor nuqta. Ball `test_attempts` dan tashqarida bo'lgani uchun reyting so'rovi (`SUM(points_awarded)`) ham kengaytirilishi kerak bo'ladi |
+| DQ-B | Yaratgan talaba taklifni bekor qila oladimi? | `WAITING_FOR_OPPONENT` va `READY` holatlarida yaratgan "Bekor qilish" — `CANCELLED` (`CREATOR_CANCELLED`), natijasiz |
+| DQ-C | Tayyorlik bosqichida raqib chiqib ketsa? | Hozir 2 daqiqa kutib bekor bo'ladi; qo'shimcha qoida kerak emas |
+| DQ-D | Bir vaqtda nechta ochiq duel? | Har talabaga bitta ochiq duel (yaratgan yoki qatnashgan) |
+| DQ-E | Reytingdagi Wins/Losses (D61) | Duel ballari kelishilgach birga |
+| DQ-F | Ekranlar (Figma) | Arena: duel yaratish (fan tanlash), havola ulashish va kutish, taklif sahifasi (qo'shilish), tayyorlik, savol ekrani (30 s taymer, raqib holati), ko'rsatish, natija, chiqish tasdiqlash oynasi, duel tarixi |
 
-## 3. ws-ticket ✅ (D52, kodda bor)
+## 7. Sozlash (deploy)
 
-- `POST /api/auth/ws-ticket` (sessiya cookie bilan, rewrite orqali) → `{ ticket, expiresAt }`.
-- Ticket tasodifiy, **30 soniya** amal qiladi va **bir marta** ishlaydi. Bazada faqat SHA-256 xeshi (`ws_tickets` jadvali), sessiyaga bog'langan: sessiya yopilsa yoki foydalanuvchi bloklansa ticket ishlamaydi.
-- Sahifa Socket.IO ulanishida ticket'ni handshake'da beradi; server `WsTicketsService.consume()` bilan tekshiradi. Bir ticket bilan ikki parallel ulanishdan faqat bittasi o'tadi.
-- Yangi ticket berilganda shu sessiyaning ishlatilgan va muddati o'tgan ticket'lari o'chiriladi.
-- Socket.IO gateway (`@nestjs/websockets`, `socket.io`) va CORS (faqat web manzili uchun) o'yin mantiqi bilan birga qo'shiladi.
-
-## 4. Ma'lumotlar (💡, o'yin vazifasida)
-
-Taklif: Duel jadvali (`subjectId`, holat, savollar tartibi, boshlanish/tugash vaqti, `winnerId?`) va har ishtirokchi uchun mavjud `test_attempts` qatori (mode `DUEL`), shunda points yana faqat `points_awarded` da qoladi. Jadvallar o'yin mantiqi vazifasida, o'z migratsiyasi bilan qo'shiladi.
+- API: `WEB_URL` — sayt manzili; Socket.IO faqat shu manbadan ulanishga ruxsat beradi (development'da `http://localhost:3000`).
+- Web: frontend qilinganda brauzer Socket.IO uchun API'ning to'g'ridan-to'g'ri manzilini bilishi kerak (masalan `NEXT_PUBLIC_API_WS_URL`, Render manzili).

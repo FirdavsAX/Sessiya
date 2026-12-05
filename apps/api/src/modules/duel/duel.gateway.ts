@@ -1,0 +1,102 @@
+import { Logger } from '@nestjs/common';
+import { ConnectedSocket, MessageBody, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import type { Namespace, Socket } from 'socket.io';
+import { z } from 'zod';
+import { WsTicketsService } from '../auth/ws-tickets.service.js';
+import { DuelService, type DuelChange, type DuelView } from './duel.service.js';
+
+const roomSchema = z.object({ duelId: z.uuid() });
+
+/** Server → client: `duel:state` with the receiver's own state. */
+export interface DuelStateEvent {
+  changes: DuelChange[];
+  state: DuelView;
+}
+
+/** Ack of `duel:join-room` / `duel:sync`. */
+export type DuelRoomAck = { state: DuelView } | { error: string };
+
+const room = (duelId: string) => `duel:${duelId}`;
+
+/**
+ * Real-time side of the Duel (#63, docs/10). The browser connects straight to
+ * the API, not through the /api rewrite, so it authenticates with a one-time
+ * ws-ticket (D52) in `auth.ticket`; on every reconnect the client asks for a
+ * new ticket. A socket joins only rooms of Duels its user plays.
+ *
+ * Client → server: `duel:join-room` and `duel:sync` ({ duelId }), answered by
+ * ack with the full state. Actions (ready, answer, exit) are REST calls, so
+ * they have one path, the session cookie and the usual validation.
+ * Server → client: `duel:state` after each committed change. The state is
+ * rendered for each receiver, so a hidden answer never leaves the server, and
+ * it is complete, so a repeated or missed event needs no special handling.
+ */
+@WebSocketGateway({ namespace: '/duel' })
+export class DuelGateway implements OnGatewayInit {
+  private readonly logger = new Logger(DuelGateway.name);
+  @WebSocketServer() private server!: Namespace;
+
+  constructor(
+    private readonly tickets: WsTicketsService,
+    private readonly duels: DuelService,
+  ) {
+    duels.onChange((duelId, changes) => void this.broadcast(duelId, changes));
+  }
+
+  afterInit(server: Namespace): void {
+    server.use((socket, next) => {
+      const ticket: unknown = socket.handshake.auth?.ticket;
+      if (typeof ticket !== 'string' || ticket.length > 100) return next(new Error('Unauthorized'));
+      this.tickets.consume(ticket).then(
+        (auth) => {
+          if (!auth) return next(new Error('Unauthorized'));
+          socket.data.userId = auth.user.id;
+          next();
+        },
+        () => next(new Error('Unauthorized')),
+      );
+    });
+  }
+
+  @SubscribeMessage('duel:join-room')
+  joinRoom(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<DuelRoomAck> {
+    return this.enter(socket, body);
+  }
+
+  /** Same as join-room: used after a reconnect to get the current state. */
+  @SubscribeMessage('duel:sync')
+  sync(@ConnectedSocket() socket: Socket, @MessageBody() body: unknown): Promise<DuelRoomAck> {
+    return this.enter(socket, body);
+  }
+
+  private async enter(socket: Socket, body: unknown): Promise<DuelRoomAck> {
+    const parsed = roomSchema.safeParse(body);
+    if (!parsed.success) return { error: 'Invalid duelId' };
+    const userId = socket.data.userId as string;
+    try {
+      // view() throws "not found" for anyone who is not a player of this Duel.
+      const state = await this.duels.view(userId, parsed.data.duelId);
+      await socket.join(room(parsed.data.duelId));
+      return { state };
+    } catch {
+      return { error: 'Duel topilmadi' };
+    }
+  }
+
+  private async broadcast(duelId: string, changes: DuelChange[]): Promise<void> {
+    // A lone accepted answer changes nothing the opponent may see; the player
+    // who answered already has it in the REST response.
+    if (changes.every((c) => c === 'created' || c === 'answer-accepted')) return;
+    try {
+      const sockets = await this.server.in(room(duelId)).fetchSockets();
+      if (!sockets.length) return;
+      const views = await this.duels.viewsForPlayers(duelId);
+      for (const s of sockets) {
+        const state = views.get(s.data.userId as string);
+        if (state) s.emit('duel:state', { changes, state } satisfies DuelStateEvent);
+      }
+    } catch (e) {
+      this.logger.error(`Broadcast for duel ${duelId} failed`, e as Error);
+    }
+  }
+}

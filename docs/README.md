@@ -21,7 +21,7 @@ Holat belgilari:
 | 7 | [07-question-bank.md](07-question-bank.md) | Savollar bazasi, import, nusxa olib tuzatish, dublikatlar, review | Qoralama |
 | 8 | [08-points-and-rankings.md](08-points-and-rankings.md) | Points (to'planadigan ballar), fan/kurs/universitet reytinglari | Qoralama |
 | 9 | [09-roadmap.md](09-roadmap.md) | 1 haftalik MVP rejasi, bog'liqliklar, xavflar | Qoralama |
-| 10 | [10-duel.md](10-duel.md) | Duel: kelishilgan qoidalar, ochiq savollar, ws-ticket | Qoralama |
+| 10 | [10-duel.md](10-duel.md) | Duel: qoidalar, holatlar, API va Socket.IO, ochiq savollar | Backend tayyor |
 
 ## Manbalar
 

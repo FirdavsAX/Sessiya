@@ -56,6 +56,9 @@ model User {
   refunds              Purchase[]             @relation("PurchaseRefundedBy")
   attempts             TestAttempt[]
   allQuestionsProgress AllQuestionsProgress[]
+  duelsCreated         Duel[]                 @relation("DuelCreator")
+  duelsJoined          Duel[]                 @relation("DuelOpponent")
+  duelAnswers          DuelAnswer[]
 
   @@map("users")
 }
@@ -217,6 +220,7 @@ model Subject {
   codes                ActivationCode[]
   attempts             TestAttempt[]
   allQuestionsProgress AllQuestionsProgress[]
+  duels                Duel[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -281,6 +285,7 @@ model Question {
   replacedBy       Question?         @relation("QuestionFix")
   options          QuestionOption[]
   attemptQuestions AttemptQuestion[]
+  duelQuestions    DuelQuestion[]
 
   @@index([subjectId, status])
   @@index([subjectId, contentHash])
@@ -539,4 +544,110 @@ model AllQuestionsProgress {
 
   @@id([userId, subjectId])
   @@map("all_questions_progress")
+}
+
+// ─────────────────────────────── Duel (#63, docs/10) ───────────────────────
+
+enum DuelStatus {
+  WAITING_FOR_OPPONENT
+  READY
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum DuelResult {
+  PLAYER_ONE_WON
+  PLAYER_TWO_WON
+  DRAW
+  TECHNICAL_DEFEAT
+}
+
+enum DuelCancelReason {
+  INVITE_EXPIRED
+  READY_TIMEOUT
+  NOT_ENOUGH_QUESTIONS
+}
+
+/// One invitation-based match of two students on one subject. Player one is
+/// the creator, player two the opponent, so a Duel never has more than two
+/// participants. Every transition locks this row (SELECT ... FOR UPDATE).
+model Duel {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectId         String            @map("subject_id") @db.Uuid
+  creatorId         String            @map("creator_id") @db.Uuid
+  opponentId        String?           @map("opponent_id") @db.Uuid
+  /// Random, unguessable; shown to the creator to share as a link.
+  inviteCode        String            @unique @map("invite_code")
+  inviteExpiresAt   DateTime          @map("invite_expires_at")
+  status            DuelStatus        @default(WAITING_FOR_OPPONENT)
+  joinedAt          DateTime?         @map("joined_at")
+  readyDeadlineAt   DateTime?         @map("ready_deadline_at")
+  creatorReadyAt    DateTime?         @map("creator_ready_at")
+  opponentReadyAt   DateTime?         @map("opponent_ready_at")
+  startedAt         DateTime?         @map("started_at")
+  /// 1..25 while IN_PROGRESS; the question's times are in duel_questions.
+  currentPosition   Int?              @map("current_position")
+  result            DuelResult?
+  /// Null on a draw.
+  winnerId          String?           @map("winner_id") @db.Uuid
+  /// The player who left with a confirmed exit (technical defeat).
+  exitedById        String?           @map("exited_by_id") @db.Uuid
+  cancelReason      DuelCancelReason? @map("cancel_reason")
+  creatorCorrect    Int?              @map("creator_correct")
+  opponentCorrect   Int?              @map("opponent_correct")
+  /// Sum of server-measured response times of correctly answered questions.
+  creatorCorrectMs  Int?              @map("creator_correct_ms")
+  opponentCorrectMs Int?              @map("opponent_correct_ms")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  finishedAt        DateTime?         @map("finished_at")
+
+  subject   Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  creator   User           @relation("DuelCreator", fields: [creatorId], references: [id], onDelete: Restrict)
+  opponent  User?          @relation("DuelOpponent", fields: [opponentId], references: [id], onDelete: Restrict)
+  questions DuelQuestion[]
+  answers   DuelAnswer[]
+
+  @@index([creatorId, createdAt])
+  @@index([opponentId, createdAt])
+  @@index([status])
+  @@map("duels")
+}
+
+/// The fixed question sequence, chosen by the server when the Duel starts.
+/// Both players get the same questions and the same option order.
+model DuelQuestion {
+  duelId      String    @map("duel_id") @db.Uuid
+  position    Int
+  questionId  String    @map("question_id") @db.Uuid
+  optionOrder String[]  @map("option_order") @db.Uuid
+  startedAt   DateTime? @map("started_at")
+  deadlineAt  DateTime? @map("deadline_at")
+  revealedAt  DateTime? @map("revealed_at")
+
+  duel     Duel     @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([duelId, position])
+  @@index([questionId])
+  @@map("duel_questions")
+}
+
+/// A submitted, final answer. No row means the player did not answer in time.
+model DuelAnswer {
+  duelId            String   @map("duel_id") @db.Uuid
+  position          Int
+  userId            String   @map("user_id") @db.Uuid
+  selectedOptionIds String[] @map("selected_option_ids") @db.Uuid
+  isCorrect         Boolean  @map("is_correct")
+  /// Server time from the question's start to the accepted submission.
+  responseMs        Int      @map("response_ms")
+  submittedAt       DateTime @map("submitted_at")
+
+  duel Duel @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([duelId, position, userId])
+  @@index([userId])
+  @@map("duel_answers")
 }
