@@ -6,6 +6,8 @@ import { INVITE_TTL_MS, QUESTION_TIME_MS, READY_TTL_MS } from './duel-rules.js';
 import { DuelService, type DuelView } from './duel.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
+/** A full 25-question match is ~100 queries; CI's database is slower than a laptop's. */
+const PLAY_TIMEOUT = 30_000;
 
 describe.skipIf(!url)('DuelService (database)', () => {
   let db: DbFixture;
@@ -367,19 +369,21 @@ describe.skipIf(!url)('DuelService (database)', () => {
       expect(view.revealed).toHaveLength(25);
       expect(view.current).toBeNull();
       expect((await svc.view(m.b.id, m.duelId)).outcome).toBe('LOST');
-    });
+    }, PLAY_TIMEOUT);
 
-    it('equal counts: lower correct-answer time wins; equal time is a draw', async () => {
+    it('equal counts: lower correct-answer time wins', async () => {
       const m = await startedMatch();
       const r = await play(m, (p) => ({ a: [p <= 15, 7200], b: [p <= 15, 8400] }));
       expect(r.view).toMatchObject({ result: 'PLAYER_ONE_WON', score: { you: { correct: 15, correctMs: 108_000 }, opponent: { correct: 15, correctMs: 126_000 } } });
+    }, PLAY_TIMEOUT);
 
+    it('equal counts and equal time: a draw', async () => {
       const n = await startedMatch();
       // Unanswered questions add no time; wrong answers add none either.
       const d = await play(n, (p) => (p <= 10 ? { a: [true, 3000], b: [true, 3000] } : p % 2 ? { a: [false, 100], b: null } : { a: null, b: null }));
       expect(d.view).toMatchObject({ result: 'DRAW', outcome: 'DRAW', pointsAwarded: 0, score: { you: { correct: 10, correctMs: 30_000 } } });
       expect((await svc.history(n.b.id))[0]).toMatchObject({ id: n.duelId, outcome: 'DRAW', yourCorrect: 10, opponentCorrect: 10 });
-    });
+    }, PLAY_TIMEOUT);
 
     it('the result is written once and the finished Duel takes no answers', async () => {
       const m = await startedMatch();
@@ -390,7 +394,7 @@ describe.skipIf(!url)('DuelService (database)', () => {
       await expect(svc.exit(m.b.id, m.duelId, at(t, 1))).rejects.toBeInstanceOf(ConflictException);
       const after = await db.prisma.duel.findUniqueOrThrow({ where: { id: m.duelId } });
       expect(after).toEqual(before);
-    });
+    }, PLAY_TIMEOUT);
 
     it('a confirmed exit is a technical defeat; the opponent wins', async () => {
       const m = await startedMatch();
@@ -427,6 +431,6 @@ describe.skipIf(!url)('DuelService (database)', () => {
       await play(m, () => ({ a: [true, 1000], b: null }));
       const after = await db.prisma.duelQuestion.findMany({ where: { duelId: m.duelId }, orderBy: { position: 'asc' }, select: { questionId: true, optionOrder: true } });
       expect(after).toEqual(before);
-    });
+    }, PLAY_TIMEOUT);
   });
 });
