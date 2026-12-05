@@ -49,6 +49,7 @@ export interface AttemptQuestionView {
   questionId: string;
   /** The question's permanent number in the subject (D70) */
   number: number;
+  topic: string | null;
   type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
   text: string;
   /** How many options to pick */
@@ -59,6 +60,8 @@ export interface AttemptQuestionView {
 
 export interface AttemptView {
   id: string;
+  subjectId: string;
+  subjectName: string;
   mode: StartAttempt['mode'];
   status: 'IN_PROGRESS' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED';
   startedAt: Date;
@@ -106,8 +109,9 @@ const shuffle = <T>(items: T[]): T[] => {
 const attemptInclude = {
   questions: {
     orderBy: { position: 'asc' },
-    include: { question: { include: { options: true } } },
+    include: { question: { include: { options: true, topic: { select: { name: true } } } } },
   },
+  subject: { select: { name: true } },
 } satisfies Prisma.TestAttemptInclude;
 type AttemptRow = Prisma.TestAttemptGetPayload<{ include: typeof attemptInclude }>;
 
@@ -169,6 +173,8 @@ export class AttemptsService {
     const a = await this.load(userId, attemptId);
     return {
       id: a.id,
+      subjectId: a.subjectId,
+      subjectName: a.subject.name,
       mode: a.mode,
       status: a.status,
       startedAt: a.startedAt,
@@ -180,6 +186,7 @@ export class AttemptsService {
           position: aq.position,
           questionId: aq.questionId,
           number: aq.question.position,
+          topic: aq.question.topic?.name ?? null,
           type: aq.question.type,
           text: aq.question.text,
           correctCount: aq.question.options.filter((o) => o.isCorrect).length,

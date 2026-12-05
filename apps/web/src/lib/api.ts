@@ -61,3 +61,15 @@ export async function getSubject(id: string): Promise<SubjectView | null> {
     throw e;
   }
 }
+
+import type { AttemptView } from './attempts';
+
+/** An attempt of the signed-in student, or null when missing. */
+export async function getAttempt(id: string): Promise<AttemptView | null> {
+  try {
+    return await apiGet<AttemptView>(`/attempts/${encodeURIComponent(id)}`);
+  } catch (e) {
+    if (e instanceof Error && /: (400|404)$/.test(e.message)) return null;
+    throw e;
+  }
+}
