@@ -1,0 +1,153 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import type { Prisma } from '../../generated/prisma/client.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { AccessService } from '../access/access.service.js';
+
+/** One row of the catalog or of "my subjects" (Figma S·01, S·02). */
+export interface SubjectCard {
+  id: string;
+  name: string;
+  code: string | null;
+  priceAmount: number;
+  course: number;
+  semester: number;
+  questionCount: number;
+  topicCount: number;
+  hasAccess: boolean;
+}
+
+export interface TopicView {
+  id: string;
+  name: string;
+  questionCount: number;
+}
+
+/** The subject page (Figma S·03, S·04). Never carries questions or answers. */
+export interface SubjectView extends SubjectCard {
+  description: string | null;
+  sampleCount: number;
+  exam: { questionCount: number; timeLimitMinutes: number; passPercent: number };
+  topics: TopicView[];
+}
+
+const cardSelect = {
+  id: true,
+  name: true,
+  code: true,
+  priceAmount: true,
+  programTerm: { select: { course: true, semester: true } },
+  _count: { select: { topics: true } },
+} satisfies Prisma.SubjectSelect;
+
+type CardRow = Prisma.SubjectGetPayload<{ select: typeof cardSelect }>;
+
+@Injectable()
+export class CatalogService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly access: AccessService,
+  ) {}
+
+  /**
+   * Published subjects of the student's university, by name. Course and
+   * semester do not filter or order it: any subject may be bought (D34).
+   */
+  async catalog(userId: string): Promise<SubjectCard[]> {
+    const profile = await this.prisma.studentProfile.findUnique({
+      where: { userId },
+      select: { universityId: true },
+    });
+    if (!profile) return [];
+    const rows = await this.prisma.subject.findMany({
+      // Listed while the subject, its programme and its term are all visible.
+      where: {
+        isPublished: true,
+        programTerm: { isActive: true, program: { isActive: true, universityId: profile.universityId } },
+      },
+      select: cardSelect,
+      orderBy: { name: 'asc' },
+    });
+    return this.cards(userId, rows);
+  }
+
+  /** Subjects the student can use now, published or not (unpublishing keeps access, D34). */
+  async mine(userId: string): Promise<SubjectCard[]> {
+    const ids = await this.access.subjectIds(userId);
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.subject.findMany({
+      where: { id: { in: ids } },
+      select: cardSelect,
+      orderBy: { name: 'asc' },
+    });
+    return this.cards(userId, rows, new Set(ids));
+  }
+
+  /** Visible when listed, or when the student has access to it. */
+  async subject(userId: string, subjectId: string): Promise<SubjectView> {
+    const row = await this.prisma.subject.findUnique({
+      where: { id: subjectId },
+      select: {
+        ...cardSelect,
+        description: true,
+        isPublished: true,
+        examQuestionCount: true,
+        examTimeLimitMinutes: true,
+        examPassPercent: true,
+        programTerm: { select: { course: true, semester: true, isActive: true, program: { select: { isActive: true } } } },
+        topics: { select: { id: true, name: true }, orderBy: { position: 'asc' } },
+      },
+    });
+    const hasAccess = !!row && (await this.access.hasAccess(userId, subjectId));
+    const isListed = !!row && row.isPublished && row.programTerm.isActive && row.programTerm.program.isActive;
+    if (!row || (!isListed && !hasAccess)) throw new NotFoundException('Subject not found');
+
+    const published = { subjectId, status: 'PUBLISHED' } as const;
+    const [byTopic, sampleCount] = await Promise.all([
+      this.prisma.question.groupBy({ by: ['topicId'], where: published, _count: { _all: true } }),
+      this.prisma.question.count({ where: { ...published, isSample: true } }),
+    ]);
+    const perTopic = new Map(byTopic.map((g) => [g.topicId, g._count._all]));
+    const questionCount = byTopic.reduce((sum, g) => sum + g._count._all, 0);
+
+    return {
+      ...toCard(row, questionCount, hasAccess),
+      description: row.description,
+      sampleCount,
+      exam: {
+        questionCount: row.examQuestionCount,
+        timeLimitMinutes: row.examTimeLimitMinutes,
+        passPercent: row.examPassPercent,
+      },
+      topics: row.topics.map((t) => ({ id: t.id, name: t.name, questionCount: perTopic.get(t.id) ?? 0 })),
+    };
+  }
+
+  private async cards(userId: string, rows: CardRow[], accessIds?: Set<string>): Promise<SubjectCard[]> {
+    if (rows.length === 0) return [];
+    const ids = rows.map((r) => r.id);
+    const [counts, open] = await Promise.all([
+      this.prisma.question.groupBy({
+        by: ['subjectId'],
+        where: { subjectId: { in: ids }, status: 'PUBLISHED' },
+        _count: { _all: true },
+      }),
+      accessIds ?? this.access.subjectIds(userId).then((list) => new Set(list)),
+    ]);
+    const perSubject = new Map(counts.map((c) => [c.subjectId, c._count._all]));
+    return rows.map((r) => toCard(r, perSubject.get(r.id) ?? 0, open.has(r.id)));
+  }
+}
+
+function toCard(row: CardRow, questionCount: number, hasAccess: boolean): SubjectCard {
+  return {
+    id: row.id,
+    name: row.name,
+    code: row.code,
+    priceAmount: row.priceAmount,
+    course: row.programTerm.course,
+    semester: row.programTerm.semester,
+    questionCount,
+    topicCount: row._count.topics,
+    hasAccess,
+  };
+}
