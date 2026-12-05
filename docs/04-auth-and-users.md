@@ -39,7 +39,7 @@ Telegram webhook `localhost` ga yetib kelmaydi. Faqat `NODE_ENV=development` va 
 
 ## 4. Rollar ✅ (D20)
 
-`STUDENT`, `ADMIN`, `SUPER_ADMIN`. Endpoint'lar rol bilan himoyalanadi; `SUPER_ADMIN` hamma narsaga kira oladi. Birinchi `SUPER_ADMIN` (Firdavs) server buyrug'i orqali tayinlanadi, keyingi adminlarni u panel orqali tayinlaydi.
+`STUDENT`, `ADMIN`, `SUPER_ADMIN`. Endpoint'lar rol bilan himoyalanadi; `SUPER_ADMIN` hamma narsaga kira oladi. Birinchi `SUPER_ADMIN` (Firdavs) server buyrug'i orqali tayinlanadi, keyingi adminlarni panelning "Foydalanuvchilar" sahifasida tayinlash mumkin: har qanday admin talabani admin qiladi, adminlikdan olishni faqat `SUPER_ADMIN` qiladi (D67).
 
 ## 5. Talaba profili ✅ (D33, D34)
 

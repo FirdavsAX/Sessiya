@@ -57,6 +57,7 @@ Alohida ballar jadvali yo'q. Har urinishda bitta ustun:
 - Teng ball bo'lsa, oldinroq shu ballga yetgan talaba yuqorida.
 - Reytingda: o'rin, ko'rinadigan ism, rasm, points. Telegram username ko'rsatilmaydi.
 - Talaba o'z o'rnini ko'radi, hatto ro'yxatning yuqorisida bo'lmasa ham.
+- Reytingdagi talabani bosib uning profilini ko'rish mumkin: ism, rasm, universitet, umumiy points va fanlar bo'yicha points. Natijalar va xaridlar ko'rinmaydi (D68).
 - **Profil:** umumiy points + fanlar bo'yicha taqsimot (`SUM` fan bo'yicha). Bu reyting points'ining o'zi — bitta raqam, faqat o'tgan imtihonlardan (D47).
 - MVP hajmida reyting so'rov paytida `SUM(points_awarded)` va profil universiteti bo'yicha hisoblanadi.
 

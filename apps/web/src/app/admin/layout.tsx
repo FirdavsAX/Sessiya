@@ -12,7 +12,7 @@ const MENU = [
   { href: '/admin/universities', label: 'Universitetlar' },
   { href: '/admin/subjects', label: 'Fanlar' },
   { label: 'Savollar' },
-  { label: 'Foydalanuvchilar' },
+  { href: '/admin/users', label: 'Foydalanuvchilar' },
   { label: 'Kodlar' },
 ];
 
