@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: 'Admin · Sessiya' };
 // Admin screens are not in Figma yet (#4): plain tables and forms in the app's tokens (#14).
 const MENU = [
   { href: '/admin/universities', label: 'Universitetlar' },
-  { label: 'Fanlar' },
+  { href: '/admin/subjects', label: 'Fanlar' },
   { label: 'Savollar' },
   { label: 'Foydalanuvchilar' },
   { label: 'Kodlar' },
