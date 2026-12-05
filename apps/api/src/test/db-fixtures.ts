@@ -1,0 +1,71 @@
+// Helpers for database tests (*.int.spec.ts). Not part of the build.
+import type { UserRole } from '../generated/prisma/client.js';
+import { loadEnv } from '../config/env.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+let seq = 0;
+
+/**
+ * Creates its own university, subjects and users under a unique tag, and
+ * removes everything it made (with purchases, access, codes and journal rows).
+ */
+export class DbFixture {
+  readonly prisma: PrismaService;
+  readonly tag = `t${Date.now()}${seq++}`;
+  private universityId?: string;
+  private readonly userIds: string[] = [];
+
+  constructor(url: string) {
+    this.prisma = new PrismaService(loadEnv({ NODE_ENV: 'test', DATABASE_URL: url }));
+  }
+
+  private termPromise?: Promise<string>;
+
+  private term(): Promise<string> {
+    this.termPromise ??= (async () => {
+      this.universityId = (
+        await this.prisma.university.create({ data: { slug: this.tag, name: this.tag, city: 'Termiz' } })
+      ).id;
+      const program = await this.prisma.program.create({ data: { universityId: this.universityId, name: 'P' } });
+      return (await this.prisma.programTerm.create({ data: { programId: program.id, course: 1, semester: 1 } })).id;
+    })();
+    return this.termPromise;
+  }
+
+  async subject(name = 'Anatomiya', priceAmount = 50_000) {
+    const programTermId = await this.term();
+    return this.prisma.subject.create({ data: { programTermId, name: `${name} ${seq++}`, priceAmount } });
+  }
+
+  async user(role: UserRole = 'STUDENT', name = 'Ali') {
+    const u = await this.prisma.user.create({
+      data: {
+        telegramId: BigInt(Date.now()) * 1000n + BigInt(seq++ % 1000),
+        role,
+        displayName: `${this.tag} ${name}`,
+        telegramUsername: `${this.tag}_${name.toLowerCase()}`,
+      },
+    });
+    this.userIds.push(u.id);
+    return u;
+  }
+
+  async cleanup() {
+    const p = this.prisma;
+    const users = { in: this.userIds };
+    await p.adminAction.deleteMany({ where: { OR: [{ adminId: users }, { targetUserId: users }] } });
+    await p.subjectAccess.deleteMany({ where: { userId: users } });
+    await p.activationCode.deleteMany({ where: { OR: [{ createdById: users }, { redeemedById: users }] } });
+    await p.purchase.deleteMany({ where: { userId: users } });
+    await p.session.deleteMany({ where: { userId: users } });
+    await p.user.deleteMany({ where: { id: users } });
+    if (this.universityId) {
+      const universityId = this.universityId;
+      await p.subject.deleteMany({ where: { programTerm: { program: { universityId } } } });
+      await p.programTerm.deleteMany({ where: { program: { universityId } } });
+      await p.program.deleteMany({ where: { universityId } });
+      await p.university.delete({ where: { id: universityId } });
+    }
+    await p.$disconnect();
+  }
+}
