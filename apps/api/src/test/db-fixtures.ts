@@ -1,9 +1,13 @@
 // Helpers for database tests (*.int.spec.ts). Not part of the build.
+import { randomInt } from 'node:crypto';
 import type { UserRole } from '../generated/prisma/client.js';
 import { loadEnv } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 let seq = 0;
+
+/** A positive id below 2^53 that parallel test workers do not repeat in practice. */
+const randomTelegramId = (): bigint => BigInt(randomInt(1, 2 ** 48 - 1)) * 32n + BigInt(seq++ % 32);
 
 /**
  * Creates its own university, subjects and users under a unique tag, and
@@ -11,7 +15,7 @@ let seq = 0;
  */
 export class DbFixture {
   readonly prisma: PrismaService;
-  readonly tag = `t${Date.now()}${seq++}`;
+  readonly tag = `t${Date.now()}${seq++}r${randomInt(2 ** 40).toString(36)}`;
   private universityId?: string;
   private readonly userIds: string[] = [];
 
@@ -64,7 +68,9 @@ export class DbFixture {
   async user(role: UserRole = 'STUDENT', name = 'Ali') {
     const u = await this.prisma.user.create({
       data: {
-        telegramId: BigInt(Date.now()) * 1000n + BigInt(seq++ % 1000),
+        // Random, not time-based: test files run in parallel workers, each with
+        // its own `seq`, and a clock-based id collided now and then.
+        telegramId: randomTelegramId(),
         role,
         displayName: `${this.tag} ${name}`,
         telegramUsername: `${this.tag}_${name.toLowerCase()}`,
