@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 
-export default function LogoutButton() {
+export default function LogoutButton({ className }: { className?: string }) {
   const router = useRouter();
 
   async function logout() {
@@ -12,7 +12,7 @@ export default function LogoutButton() {
   }
 
   return (
-    <button type="button" onClick={logout}>
+    <button type="button" className={className} onClick={logout}>
       Chiqish
     </button>
   );

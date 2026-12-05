@@ -1,0 +1,76 @@
+import { Suspense } from 'react';
+import Link from 'next/link';
+import type { Metadata } from 'next';
+import { getCatalog, getMySubjects } from '@/lib/api';
+import { meta } from '../student-ui';
+import CatalogList from './catalog-list';
+import styles from '../student.module.css';
+
+export const metadata: Metadata = { title: 'Fanlar · Sessiya' };
+
+// Until the home dashboard exists, "Bosh sahifa" is the Fanlar page (Figma S·01, S·02).
+export default function SubjectsPage({ searchParams }: PageProps<'/'>) {
+  return (
+    <>
+      <h1 className={styles.pageTitle}>Fanlar</h1>
+      <Suspense fallback={null}>
+        <Subjects searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+async function Subjects({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [{ tab }, mine] = await Promise.all([searchParams, getMySubjects()]);
+  // A student without subjects starts on the catalog.
+  const catalog = tab === 'katalog' || (tab !== 'mening' && mine.length === 0);
+
+  return (
+    <>
+      <nav className={styles.segmented}>
+        <Link href="/?tab=mening" className={styles.segment} aria-current={!catalog ? 'page' : undefined}>
+          Mening fanlarim
+        </Link>
+        <Link href="/?tab=katalog" className={styles.segment} aria-current={catalog ? 'page' : undefined}>
+          Katalog
+        </Link>
+      </nav>
+      {catalog ? <Catalog /> : <MySubjects subjects={mine} />}
+    </>
+  );
+}
+
+async function Catalog() {
+  const subjects = await getCatalog();
+  return (
+    <>
+      <CatalogList subjects={subjects} />
+      <p className={styles.note}>Har fan alohida sotiladi. Kirish muddatsiz.</p>
+    </>
+  );
+}
+
+function MySubjects({ subjects }: { subjects: Awaited<ReturnType<typeof getMySubjects>> }) {
+  return (
+    <>
+      {subjects.length === 0 ? (
+        <p className={styles.empty}>Sizda hali fan yo&apos;q.</p>
+      ) : (
+        <ul className={styles.list}>
+          {subjects.map((s) => (
+            <li key={s.id}>
+              <Link href={`/fanlar/${s.id}`} className={styles.row}>
+                <span className={styles.rowText}>
+                  <span className={styles.rowTitle}>{s.name}</span>
+                  <span className={styles.rowMeta}>{meta(s.code, `${s.questionCount} savol`)}</span>
+                </span>
+                <span className={styles.openButton}>Ochish →</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className={styles.note}>Yangi fan katalogdan olinadi: faollashtirish kodi bilan yoki admin orqali.</p>
+    </>
+  );
+}
