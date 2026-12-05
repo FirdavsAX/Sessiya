@@ -111,3 +111,18 @@ export const subjectsHref = (q: {
   program: string;
   term: string;
 }) => `/admin/subjects?${new URLSearchParams(q).toString()}`;
+
+export type Role = "STUDENT" | "ADMIN" | "SUPER_ADMIN";
+export type AdminUser = {
+  id: string;
+  displayName: string;
+  telegramUsername: string | null;
+  role: Role;
+  createdAt: string;
+  lastLoginAt: string | null;
+};
+export const ROLE_LABEL: Record<Role, string> = {
+  STUDENT: "Talaba",
+  ADMIN: "Admin",
+  SUPER_ADMIN: "Super admin",
+};
