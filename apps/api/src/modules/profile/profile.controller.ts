@@ -11,10 +11,14 @@ import {
   type ProfileView,
   type UpdateProfile,
 } from './profile.service.js';
+import { PointsService, type PointsView } from './points.service.js';
 
 @Controller()
 export class ProfileController {
-  constructor(private readonly profiles: ProfileService) {}
+  constructor(
+    private readonly profiles: ProfileService,
+    private readonly points: PointsService,
+  ) {}
 
   @Get('universities')
   universities(): Promise<Option[]> {
@@ -29,6 +33,11 @@ export class ProfileController {
   @Get('me/profile')
   profile(@CurrentAuth() { user }: AuthContext): Promise<ProfileView | null> {
     return this.profiles.get(user.id);
+  }
+
+  @Get('me/points')
+  myPoints(@CurrentAuth() { user }: AuthContext): Promise<PointsView> {
+    return this.points.forUser(user.id);
   }
 
   @Put('me/profile')
