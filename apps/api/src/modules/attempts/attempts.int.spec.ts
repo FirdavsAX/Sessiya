@@ -62,11 +62,11 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('closes as EXPIRED with no answers after the deadline', async () => {
+  it('closes as EXPIRED without a result after the deadline (D80)', async () => {
     const { user, id, single, ids } = await setup('EXAM_SIMULATION', 25);
     await db.prisma.testAttempt.update({ where: { id }, data: { deadlineAt: new Date(Date.now() - 60_000) } });
     const r = await svc.finish(user.id, id, { answers: [{ questionId: single.id, selectedOptionIds: ids(single) }] });
-    expect(r).toMatchObject({ status: 'EXPIRED', score: 0, passed: false });
+    expect(r).toMatchObject({ status: 'EXPIRED', score: null, scorePercent: null, passed: null, pointsAwarded: 0 });
   });
 
   it('gives feedback in practice but never in an exam', async () => {

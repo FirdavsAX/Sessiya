@@ -31,6 +31,8 @@ export interface AttemptConfig {
   totalPoints: number;
   passPercent?: number;
   timeLimitMinutes?: number;
+  /** Practice: show right/wrong and the explanation after each answer (D79) */
+  instantFeedback?: boolean;
 }
 
 export interface StartAttempt {
@@ -67,6 +69,8 @@ export interface AttemptView {
   startedAt: Date;
   deadlineAt: Date | null;
   totalQuestions: number;
+  /** Whether /check may be used for this attempt */
+  instantFeedback: boolean;
   questions: AttemptQuestionView[];
 }
 
@@ -74,9 +78,10 @@ export interface AttemptResult {
   id: string;
   mode: StartAttempt['mode'];
   status: 'COMPLETED' | 'EXPIRED';
-  score: number;
+  /** null when the time ran out and the student never came back (D80) */
+  score: number | null;
   maxScore: number;
-  scorePercent: number;
+  scorePercent: number | null;
   passed: boolean | null;
   pointsAwarded: number;
   questions: {
@@ -85,8 +90,8 @@ export interface AttemptResult {
     number: number;
     selectedOptionIds: string[];
     correctOptionIds: string[];
-    score: number;
-    isFullyCorrect: boolean;
+    score: number | null;
+    isFullyCorrect: boolean | null;
     explanation: string | null;
   }[];
 }
@@ -97,7 +102,7 @@ export interface Checked {
   explanation: string | null;
 }
 
-const shuffle = <T>(items: T[]): T[] => {
+export const shuffle = <T>(items: T[]): T[] => {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {
     const j = randomInt(i + 1);
@@ -114,6 +119,13 @@ const attemptInclude = {
   subject: { select: { name: true } },
 } satisfies Prisma.TestAttemptInclude;
 type AttemptRow = Prisma.TestAttemptGetPayload<{ include: typeof attemptInclude }>;
+
+/** Feedback after each answer: Practice unless the student turned it off (D79), Endless always. Other modes decide later. */
+function feedbackAllowed(a: { mode: StartAttempt['mode']; configSnapshot: unknown }): boolean {
+  if (a.mode === 'ENDLESS') return true;
+  if (a.mode === 'PRACTICE') return (a.configSnapshot as AttemptConfig).instantFeedback !== false;
+  return false;
+}
 
 @Injectable()
 export class AttemptsService {
@@ -180,6 +192,7 @@ export class AttemptsService {
       startedAt: a.startedAt,
       deadlineAt: a.deadlineAt,
       totalQuestions: a.totalQuestions,
+      instantFeedback: feedbackAllowed(a),
       questions: a.questions.map((aq) => {
         const options = new Map(aq.question.options.map((o) => [o.id, o]));
         return {
@@ -201,7 +214,7 @@ export class AttemptsService {
   async check(userId: string, attemptId: string, input: Check): Promise<Checked> {
     const a = await this.load(userId, attemptId);
     if (a.status !== 'IN_PROGRESS') throw new ConflictException('Attempt is finished');
-    if (a.mode === 'EXAM_SIMULATION') throw new ForbiddenException('No feedback during an exam');
+    if (!feedbackAllowed(a)) throw new ForbiddenException('No feedback in this attempt');
     const aq = a.questions.find((q) => q.questionId === input.questionId);
     if (!aq) throw new NotFoundException('Question is not in this attempt');
     const found = this.validate(aq, input.selectedOptionIds);
@@ -243,7 +256,10 @@ export class AttemptsService {
     const byQuestion = new Map(a.questions.map((q) => [q.questionId, q]));
     for (const id of given.keys()) if (!byQuestion.has(id)) throw new BadRequestException('Question is not in this attempt');
 
-    const scored = scoreSession(
+    // Left and came back after the time: not an exam result (D80)
+    const scored = late
+      ? null
+      : scoreSession(
       a.questions.map((aq) => {
         const ans = given.get(aq.questionId);
         return {
@@ -264,9 +280,9 @@ export class AttemptsService {
         data: {
           status: late ? 'EXPIRED' : 'COMPLETED',
           finishedAt: now,
-          score: scored.score,
-          scorePercent: scored.scorePercent,
-          passed: scored.passed ?? null,
+          score: scored?.score ?? null,
+          scorePercent: scored?.scorePercent ?? null,
+          passed: scored ? (scored.passed ?? null) : null,
         },
       });
       if (done.count === 0) return; // another request finished it first
@@ -277,8 +293,8 @@ export class AttemptsService {
           data: {
             selectedOptionIds: ans?.selectedOptionIds ?? [],
             answeredAtSeconds: ans && ans.selectedOptionIds.length > 0 ? Math.min(ans.answeredAtSeconds ?? elapsed, elapsed) : null,
-            score: scored.questions[i]!.score,
-            isFullyCorrect: scored.questions[i]!.isFullyCorrect,
+            score: scored?.questions[i]!.score ?? null,
+            isFullyCorrect: scored?.questions[i]!.isFullyCorrect ?? null,
           },
         });
       }
@@ -292,9 +308,9 @@ export class AttemptsService {
       id: a.id,
       mode: a.mode,
       status: a.status,
-      score: Number(a.score ?? 0),
+      score: a.score === null ? null : Number(a.score),
       maxScore: Number(a.maxScore),
-      scorePercent: Number(a.scorePercent ?? 0),
+      scorePercent: a.scorePercent === null ? null : Number(a.scorePercent),
       passed: a.passed,
       pointsAwarded: Number(a.pointsAwarded),
       questions: a.questions.map((aq) => ({
@@ -303,8 +319,8 @@ export class AttemptsService {
         number: aq.question.position,
         selectedOptionIds: aq.selectedOptionIds,
         correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
-        score: Number(aq.score ?? 0),
-        isFullyCorrect: aq.isFullyCorrect ?? false,
+        score: aq.score === null ? null : Number(aq.score),
+        isFullyCorrect: aq.isFullyCorrect,
         explanation: aq.question.explanation,
       })),
     };

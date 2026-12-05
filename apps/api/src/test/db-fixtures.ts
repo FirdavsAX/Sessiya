@@ -44,7 +44,7 @@ export class DbFixture {
   }
 
   /** A published question; `correct` marks which of the options are right. */
-  async question(subjectId: string, position: number, correct: boolean[], explanation: string | null = null) {
+  async question(subjectId: string, position: number, correct: boolean[], explanation: string | null = null, extra: { isSample?: boolean; topicId?: string } = {}) {
     return this.prisma.question.create({
       data: {
         subjectId,
@@ -53,6 +53,7 @@ export class DbFixture {
         status: 'PUBLISHED',
         text: `Q${position} ${this.tag}`,
         explanation,
+        ...extra,
         contentHash: `${this.tag}-${position}`,
         options: { create: correct.map((isCorrect, i) => ({ position: i + 1, text: `O${i + 1}`, isCorrect })) },
       },
