@@ -33,8 +33,6 @@ export interface AttemptConfig {
   timeLimitMinutes?: number;
   /** Practice: show right/wrong and the explanation after each answer (D79) */
   instantFeedback?: boolean;
-  /** All Questions: the topic being read */
-  topicId?: string;
 }
 
 export interface StartAttempt {
@@ -219,10 +217,9 @@ export class AttemptsService {
 
   /** All Questions opens at the saved place: the first question numbered at or after it. */
   private async startIndex(a: AttemptRow): Promise<number> {
-    const topicId = (a.configSnapshot as unknown as AttemptConfig).topicId;
-    if (a.mode !== 'ALL_QUESTIONS' || !topicId) return 0;
+    if (a.mode !== 'ALL_QUESTIONS') return 0;
     const saved = await this.prisma.allQuestionsProgress.findUnique({
-      where: { userId_subjectId_topicId: { userId: a.userId, subjectId: a.subjectId, topicId } },
+      where: { userId_subjectId: { userId: a.userId, subjectId: a.subjectId } },
     });
     if (!saved) return 0;
     const i = a.questions.findIndex((aq) => aq.question.position >= saved.lastPosition);

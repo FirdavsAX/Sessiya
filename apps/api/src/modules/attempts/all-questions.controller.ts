@@ -4,10 +4,8 @@ import type { AuthContext } from '../auth/sessions.service.js';
 import {
   AllQuestionsService,
   saveProgressSchema,
-  startAllQuestionsSchema,
-  type AllQuestionsTopic,
+  type AllQuestionsInfo,
   type SaveProgress,
-  type StartAllQuestions,
 } from './all-questions.service.js';
 
 /** All Questions (D39) */
@@ -16,17 +14,13 @@ export class AllQuestionsController {
   constructor(private readonly service: AllQuestionsService) {}
 
   @Get()
-  topics(@CurrentAuth() { user }: AuthContext, @Param('subjectId', ParseUUIDPipe) subjectId: string): Promise<AllQuestionsTopic[]> {
-    return this.service.topics(user.id, subjectId);
+  info(@CurrentAuth() { user }: AuthContext, @Param('subjectId', ParseUUIDPipe) subjectId: string): Promise<AllQuestionsInfo> {
+    return this.service.info(user.id, subjectId);
   }
 
   @Post()
-  start(
-    @CurrentAuth() { user }: AuthContext,
-    @Param('subjectId', ParseUUIDPipe) subjectId: string,
-    @Body({ schema: startAllQuestionsSchema }) body: StartAllQuestions,
-  ): Promise<{ id: string }> {
-    return this.service.start(user.id, subjectId, body);
+  start(@CurrentAuth() { user }: AuthContext, @Param('subjectId', ParseUUIDPipe) subjectId: string): Promise<{ id: string }> {
+    return this.service.start(user.id, subjectId);
   }
 
   @Put('progress')
