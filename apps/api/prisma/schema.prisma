@@ -43,18 +43,18 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime   @updatedAt @map("updated_at")
 
-  sessions       Session[]
-  profile        StudentProfile?
-  telegramLogins TelegramLoginRequest[]
-  purchases      Purchase[]             @relation("PurchaseUser")
-  subjectAccess  SubjectAccess[]
-  adminActions   AdminAction[]          @relation("AdminActionAdmin")
-  actionsAbout   AdminAction[]          @relation("AdminActionTargetUser")
-  codesCreated   ActivationCode[]       @relation("CodeCreatedBy")
-  codesRedeemed  ActivationCode[]       @relation("CodeRedeemedBy")
-  purchasesMade  Purchase[]             @relation("PurchaseCreatedBy")
-  refunds        Purchase[]             @relation("PurchaseRefundedBy")
-  attempts       TestAttempt[]
+  sessions             Session[]
+  profile              StudentProfile?
+  telegramLogins       TelegramLoginRequest[]
+  purchases            Purchase[]             @relation("PurchaseUser")
+  subjectAccess        SubjectAccess[]
+  adminActions         AdminAction[]          @relation("AdminActionAdmin")
+  actionsAbout         AdminAction[]          @relation("AdminActionTargetUser")
+  codesCreated         ActivationCode[]       @relation("CodeCreatedBy")
+  codesRedeemed        ActivationCode[]       @relation("CodeRedeemedBy")
+  purchasesMade        Purchase[]             @relation("PurchaseCreatedBy")
+  refunds              Purchase[]             @relation("PurchaseRefundedBy")
+  attempts             TestAttempt[]
   allQuestionsProgress AllQuestionsProgress[]
 
   @@map("users")
@@ -191,13 +191,14 @@ model Subject {
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
 
-  programTerm ProgramTerm      @relation(fields: [programTermId], references: [id], onDelete: Restrict)
-  topics      Topic[]
-  questions   Question[]
-  purchases   Purchase[]
-  access      SubjectAccess[]
-  codes       ActivationCode[]
-  attempts    TestAttempt[]
+  programTerm          ProgramTerm            @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  topics               Topic[]
+  questions            Question[]
+  purchases            Purchase[]
+  access               SubjectAccess[]
+  codes                ActivationCode[]
+  attempts             TestAttempt[]
+  allQuestionsProgress AllQuestionsProgress[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -215,7 +216,6 @@ model Topic {
 
   subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   questions Question[]
-  progress  AllQuestionsProgress[]
 
   @@unique([subjectId, name])
   @@index([subjectId, position])
@@ -507,18 +507,18 @@ model AttemptQuestion {
 
 // ─────────────────────────────── All Questions (M11) ───────────────────────
 
-/// Where the student stopped in a topic (D39): the permanent number of the
-/// last viewed question. Overwritten, one row per student and topic.
+/// Where the student stopped in a subject (D39, D90: no topics in the MVP): the
+/// permanent number of the last viewed question. Overwritten, one row per
+/// student and subject.
 model AllQuestionsProgress {
   userId       String   @map("user_id") @db.Uuid
   subjectId    String   @map("subject_id") @db.Uuid
-  topicId      String   @map("topic_id") @db.Uuid
   lastPosition Int      @map("last_position")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
 
-  @@id([userId, subjectId, topicId])
+  @@id([userId, subjectId])
   @@map("all_questions_progress")
 }

@@ -1,32 +1,21 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { CurrentAuth } from '../auth/auth.guard.js';
 import type { AuthContext } from '../auth/sessions.service.js';
-import {
-  AllQuestionsService,
-  saveProgressSchema,
-  startAllQuestionsSchema,
-  type AllQuestionsTopic,
-  type SaveProgress,
-  type StartAllQuestions,
-} from './all-questions.service.js';
+import { AllQuestionsService, saveProgressSchema, type AllQuestionsOverview, type SaveProgress } from './all-questions.service.js';
 
-/** All Questions (D39) */
+/** All Questions (D39, D90): the whole subject, no topics */
 @Controller('subjects/:subjectId/all-questions')
 export class AllQuestionsController {
   constructor(private readonly service: AllQuestionsService) {}
 
   @Get()
-  topics(@CurrentAuth() { user }: AuthContext, @Param('subjectId', ParseUUIDPipe) subjectId: string): Promise<AllQuestionsTopic[]> {
-    return this.service.topics(user.id, subjectId);
+  overview(@CurrentAuth() { user }: AuthContext, @Param('subjectId', ParseUUIDPipe) subjectId: string): Promise<AllQuestionsOverview> {
+    return this.service.overview(user.id, subjectId);
   }
 
   @Post()
-  start(
-    @CurrentAuth() { user }: AuthContext,
-    @Param('subjectId', ParseUUIDPipe) subjectId: string,
-    @Body({ schema: startAllQuestionsSchema }) body: StartAllQuestions,
-  ): Promise<{ id: string }> {
-    return this.service.start(user.id, subjectId, body);
+  start(@CurrentAuth() { user }: AuthContext, @Param('subjectId', ParseUUIDPipe) subjectId: string): Promise<{ id: string }> {
+    return this.service.start(user.id, subjectId);
   }
 
   @Put('progress')
