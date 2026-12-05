@@ -55,6 +55,7 @@ model User {
   purchasesMade  Purchase[]             @relation("PurchaseCreatedBy")
   refunds        Purchase[]             @relation("PurchaseRefundedBy")
   attempts       TestAttempt[]
+  allQuestionsProgress AllQuestionsProgress[]
 
   @@map("users")
 }
@@ -214,6 +215,7 @@ model Topic {
 
   subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   questions Question[]
+  progress  AllQuestionsProgress[]
 
   @@unique([subjectId, name])
   @@index([subjectId, position])
@@ -501,4 +503,22 @@ model AttemptQuestion {
   @@unique([attemptId, position])
   @@index([questionId])
   @@map("attempt_questions")
+}
+
+// ─────────────────────────────── All Questions (M11) ───────────────────────
+
+/// Where the student stopped in a topic (D39): the permanent number of the
+/// last viewed question. Overwritten, one row per student and topic.
+model AllQuestionsProgress {
+  userId       String   @map("user_id") @db.Uuid
+  subjectId    String   @map("subject_id") @db.Uuid
+  topicId      String   @map("topic_id") @db.Uuid
+  lastPosition Int      @map("last_position")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([userId, subjectId, topicId])
+  @@map("all_questions_progress")
 }

@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AccessModule } from '../access/access.module.js';
+import { AllQuestionsController } from './all-questions.controller.js';
+import { AllQuestionsService } from './all-questions.service.js';
 import { AttemptsController } from './attempts.controller.js';
 import { AttemptsService } from './attempts.service.js';
 import { ExamController } from './exam.controller.js';
@@ -9,8 +11,8 @@ import { PracticeService } from './practice.service.js';
 
 @Module({
   imports: [AccessModule],
-  controllers: [AttemptsController, PracticeController, ExamController],
-  providers: [AttemptsService, PracticeService, ExamService],
+  controllers: [AttemptsController, PracticeController, ExamController, AllQuestionsController],
+  providers: [AttemptsService, PracticeService, ExamService, AllQuestionsService],
   exports: [AttemptsService],
 })
 export class AttemptsModule {}

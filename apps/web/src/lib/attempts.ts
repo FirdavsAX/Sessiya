@@ -25,6 +25,7 @@ export type AttemptView = {
   totalQuestions: number;
   /** Practice: right/wrong and the explanation after each answer (D79) */
   instantFeedback: boolean;
+  startIndex: number;
   questions: AttemptQuestion[];
 };
 
