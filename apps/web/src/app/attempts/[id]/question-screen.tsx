@@ -82,8 +82,8 @@ function Screen({ attempt, original }: Props) {
       try {
         localStorage.removeItem(storageKey(attempt.id));
       } catch {}
-      // Practice has its result screen (M8); the other modes get theirs later.
-      router.replace(attempt.mode === 'PRACTICE' ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
+      // Practice (M8) and Exam (M9) have their result screens; the other modes get theirs later.
+      router.replace(attempt.mode === 'PRACTICE' || attempt.mode === 'EXAM_SIMULATION' ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
     } catch {
       setError("Yuborib bo'lmadi. Internetni tekshirib, qayta urining.");
       setBusy(false);

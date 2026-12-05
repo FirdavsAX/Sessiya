@@ -3,7 +3,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getMe, getSubject } from '@/lib/api';
+import { getExamActive, getMe, getSubject } from '@/lib/api';
+import ExamCard from './exam-card';
 import { formatPrice, type SubjectView } from '@/lib/subjects';
 import { Badge, meta } from '../../student-ui';
 import CodeForm from './code-form';
@@ -39,7 +40,7 @@ async function Subject({ params }: { params: Promise<{ id: string }> }) {
         </Link>
       </header>
       <main className={`${styles.content} ${subject.hasAccess ? styles.contentTight : ''}`}>
-        {subject.hasAccess ? <Opened subject={subject} /> : <NotOpened subject={subject} />}
+        {subject.hasAccess ? <Opened subject={subject} examActive={await getExamActive(subject.id)} /> : <NotOpened subject={subject} />}
       </main>
     </div>
   );
@@ -100,14 +101,9 @@ function NotOpened({ subject }: { subject: SubjectView }) {
   );
 }
 
-function Opened({ subject }: { subject: SubjectView }) {
+function Opened({ subject, examActive }: { subject: SubjectView; examActive: boolean }) {
   const { exam } = subject;
-  const modes: { title: string; text: string; main?: boolean; href?: string }[] = [
-    {
-      title: 'Imtihon simulyatsiyasi',
-      text: `${exam.questionCount} savol · ${exam.timeLimitMinutes} daqiqa · o'tish ${exam.passPercent}%`,
-      main: true,
-    },
+  const modes: { title: string; text: string; href?: string }[] = [
     { title: 'Practice', text: 'Yangi mashq yoki oldingi urinishni qayta ishlash', href: `/fanlar/${subject.id}/practice` },
     { title: 'Barcha savollar', text: "Mavzu bo'yicha, to'xtagan joydan" },
     { title: 'Endless', text: "Vaqt chegarasisiz, to'xtagan joydan davom ettirish" },
@@ -123,28 +119,34 @@ function Opened({ subject }: { subject: SubjectView }) {
         <h2>Rejimni tanlang</h2>
       </div>
       <ul className={styles.modes}>
+        <li>
+          <ExamCard
+            subjectId={subject.id}
+            text={`${exam.questionCount} savol · ${exam.timeLimitMinutes} daqiqa · o'tish ${exam.passPercent}%`}
+            active={examActive}
+          />
+        </li>
         {modes.map((m) => {
           const body = (
             <>
               <span className={styles.modeText}>
                 <span className={styles.modeTitle}>
                   {m.title}
-                  {m.main && <Badge>Ball beradi</Badge>}
-                  {!m.href && <Badge tone="muted">Tez kunda</Badge>}
+                                    {!m.href && <Badge tone="muted">Tez kunda</Badge>}
                 </span>
                 <span className={styles.rowMeta}>{m.text}</span>
               </span>
-              <Image src={m.main ? '/icons/chev-right-accent.svg' : '/icons/chev-right.svg'} width={16} height={16} alt="" unoptimized />
+              <Image src="/icons/chev-right.svg" width={16} height={16} alt="" unoptimized />
             </>
           );
           return (
             <li key={m.title}>
               {m.href ? (
-                <Link href={m.href} className={`${styles.mode} ${m.main ? styles.modeMain : ''}`}>
+                <Link href={m.href} className={`${styles.mode} `}>
                   {body}
                 </Link>
               ) : (
-                <div className={`${styles.mode} ${m.main ? styles.modeMain : ''}`}>{body}</div>
+                <div className={`${styles.mode} `}>{body}</div>
               )}
             </li>
           );

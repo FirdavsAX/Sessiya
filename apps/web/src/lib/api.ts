@@ -92,3 +92,13 @@ export async function getPracticeHistory(subjectId: string): Promise<PracticeHis
     return [];
   }
 }
+
+/** GET /api/subjects/:id/exam: is there an unfinished exam to continue (D86). */
+export async function getExamActive(subjectId: string): Promise<boolean> {
+  try {
+    const r = await apiGet<{ active: { id: string } | null }>(`/subjects/${encodeURIComponent(subjectId)}/exam`);
+    return !!r?.active;
+  } catch {
+    return false;
+  }
+}
