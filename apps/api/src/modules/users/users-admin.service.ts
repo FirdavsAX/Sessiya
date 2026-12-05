@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Prisma, User, UserRole } from '../../generated/prisma/client.js';
 import { notFound } from '../../prisma/prisma-errors.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { logAdminAction } from '../access/admin-journal.js';
 
 export const listUsersSchema = z.object({
   q: z.string().trim().max(100).optional(),
@@ -61,7 +62,18 @@ export class UsersAdminService {
     if (role === 'STUDENT' && !isSuperAdmin(actor.role)) {
       throw new ForbiddenException('Only the super admin can remove an admin');
     }
-    return this.prisma.user.update({ where: { id }, data: { role }, select: userSelect });
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
+      await logAdminAction(tx, {
+        adminId: actor.id,
+        action: 'CHANGE_ROLE',
+        targetType: 'users',
+        targetId: id,
+        targetUserId: id,
+        details: { from: target.role, to: role },
+      });
+      return user;
+    });
   }
 }
 
