@@ -3,7 +3,7 @@ import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { scoreSession } from './scoring.js';
+import { bestStreak, scoreSession } from './scoring.js';
 
 /** Value of one question outside the exam (docs/05 §3): 10 questions → 12 points. */
 export const QUESTION_VALUE = 1.2;
@@ -89,6 +89,8 @@ export interface AttemptResult {
   pointsAwarded: number;
   /** Exam only: the pass mark the attempt started with */
   passPercent: number | null;
+  /** Endless only: answered questions, fully correct ones and the best streak */
+  endless: { answered: number; correct: number; bestStreak: number } | null;
   questions: {
     position: number;
     questionId: string;
@@ -302,6 +304,10 @@ export class AttemptsService {
           passed: scored ? (scored.passed ?? null) : null,
           // Competitive points (D83): only a passed exam adds its whole score, fractions kept
           pointsAwarded: scored?.passed ? scored.score : 0,
+          // Endless: longest run of fully correct answers in the order shown (unanswered breaks it)
+          ...(a.mode === 'ENDLESS' && scored
+            ? { bestStreak: bestStreak(scored.questions.map((q) => q.isFullyCorrect)) }
+            : {}),
         },
       });
       if (done.count === 0) return; // another request finished it first
@@ -333,6 +339,14 @@ export class AttemptsService {
       passed: a.passed,
       pointsAwarded: Number(a.pointsAwarded),
       passPercent: (a.configSnapshot as unknown as AttemptConfig).passPercent ?? null,
+      endless:
+        a.mode === 'ENDLESS'
+          ? {
+              answered: a.questions.filter((aq) => aq.selectedOptionIds.length > 0).length,
+              correct: a.questions.filter((aq) => aq.selectedOptionIds.length > 0 && aq.isFullyCorrect).length,
+              bestStreak: a.bestStreak ?? 0,
+            }
+          : null,
       questions: a.questions.map((aq) => ({
         position: aq.position,
         questionId: aq.questionId,

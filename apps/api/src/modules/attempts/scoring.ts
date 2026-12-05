@@ -64,3 +64,17 @@ export function scoreSession(questions: ScoredQuestion[], config: ScoreConfig): 
   if (config.passPercent !== undefined) result.passed = scorePercent >= config.passPercent;
   return result;
 }
+
+/**
+ * Longest run of fully correct answers, in the order the questions were shown.
+ * An unanswered question breaks the run.
+ */
+export function bestStreak(fullyCorrect: (boolean | null)[]): number {
+  let best = 0;
+  let run = 0;
+  for (const ok of fullyCorrect) {
+    run = ok ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
