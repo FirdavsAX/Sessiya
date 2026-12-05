@@ -21,6 +21,7 @@ import {
   type MoveTopic,
   type TopicInput,
   type UpdateSubject,
+  type SubjectOption,
 } from "./subjects-admin.service.js";
 
 /** Admin API for subjects and their topics (M3, D64). SUPER_ADMIN passes too. */
@@ -28,6 +29,11 @@ import {
 @Roles("ADMIN")
 export class SubjectsAdminController {
   constructor(private readonly subjects: SubjectsAdminService) {}
+
+  @Get("subjects")
+  options(): Promise<SubjectOption[]> {
+    return this.subjects.options();
+  }
 
   @Get("terms/:id/subjects")
   list(@Param("id", ParseUUIDPipe) termId: string): Promise<AdminSubject[]> {

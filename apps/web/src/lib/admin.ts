@@ -143,9 +143,94 @@ export type AdminUser = {
   displayName: string;
   telegramUsername: string | null;
   role: Role;
+  status: UserStatus;
   createdAt: string;
   lastLoginAt: string | null;
 };
+export type UserStatus = "ACTIVE" | "BLOCKED" | "DELETED";
+export type AdminUserRow = AdminUser & {
+  profile: { university: { name: string } } | null;
+  _count: { subjectAccess: number };
+};
+
+type Person = { id: string; displayName: string } | null;
+type SubjectRef = { id: string; name: string };
+export type PurchaseSource = "MANUAL" | "ACTIVATION_CODE";
+export type CardPurchase = {
+  id: string;
+  subject: SubjectRef;
+  amount: number;
+  source: PurchaseSource;
+  status: "PAID" | "REFUNDED";
+  paidAt: string;
+  note: string | null;
+  createdBy: Person;
+  refundedAt: string | null;
+  refundReason: string | null;
+  refundedBy: Person;
+};
+export type CardAccess = {
+  id: string;
+  subject: SubjectRef;
+  source: "PURCHASE" | "ADMIN_GRANT" | "ACTIVATION_CODE";
+  purchaseId: string | null;
+  grantedAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+};
+export type AdminActionType =
+  | "GRANT_ACCESS"
+  | "REVOKE_ACCESS"
+  | "REFUND"
+  | "CREATE_CODES"
+  | "CHANGE_ROLE"
+  | "BLOCK_USER"
+  | "UNBLOCK_USER"
+  | "DELETE_USER";
+export type JournalRow = {
+  id: string;
+  action: AdminActionType;
+  admin: Person;
+  note: string | null;
+  details: { subjectId?: string; from?: Role; to?: Role } | null;
+  createdAt: string;
+};
+export type UserCard = AdminUser & {
+  telegramId: string | null;
+  avatarUrl: string | null;
+  profile: {
+    university: { id: string; name: string };
+    programTerm: { course: number; semester: number; program: { id: string; name: string } };
+  } | null;
+  purchases: CardPurchase[];
+  subjectAccess: CardAccess[];
+  journal: JournalRow[];
+};
+export type SubjectOption = {
+  id: string;
+  name: string;
+  code: string | null;
+  priceAmount: number;
+  place: string;
+};
+export type AdminCode = {
+  id: string;
+  code: string;
+  createdAt: string;
+  expiresAt: string | null;
+  redeemedAt: string | null;
+  redeemedBy: { id: string; displayName: string; telegramUsername: string | null } | null;
+};
+
+const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];
+/** "2026-12-02T14:20" → "2-dekabr" (Tashkent time), with the time when asked: "2-dekabr, 14:20". */
+export function formatDate(iso: string, withTime = false): string {
+  const d = new Date(new Date(iso).getTime() + 5 * 3600_000);
+  const day = `${d.getUTCDate()}-${MONTHS[d.getUTCMonth()]}`;
+  if (!withTime) return day;
+  const hm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
+  return `${day}, ${hm}`;
+}
 export const ROLE_LABEL: Record<Role, string> = {
   STUDENT: "Talaba",
   ADMIN: "Admin",

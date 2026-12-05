@@ -10,7 +10,7 @@ const MENU = [
   { href: '/admin/universities', label: 'Universitetlar', hint: "Yo'nalishlar, kurs va semestrlar" },
   { href: '/admin/subjects', label: 'Fanlar', hint: 'Sozlamalar, mavzular va savollar' },
   { href: '/admin/users', label: 'Foydalanuvchilar', hint: 'Kirish, bloklash va rollar' },
-  { href: '/admin/codes', label: 'Faollashtirish kodlari', hint: 'Fan uchun bir martalik kodlar', soon: true },
+  { href: '/admin/codes', label: 'Faollashtirish kodlari', hint: 'Fan uchun bir martalik kodlar' },
 ];
 
 /**
@@ -49,15 +49,7 @@ export default function AdminNav({ name }: { name: string }) {
         </span>
       </div>
       <nav className={styles.menu}>
-        {MENU.map((item) =>
-          'soon' in item ? (
-            <span key={item.href} className={styles.menuItem} aria-disabled="true">
-              <span>
-                <span className={styles.menuLabel}>{item.label}</span>
-                <span className={styles.menuHint}>Tez kunda</span>
-              </span>
-            </span>
-          ) : (
+        {MENU.map((item) => (
           <Link
             key={item.href}
             href={item.href}
@@ -73,8 +65,7 @@ export default function AdminNav({ name }: { name: string }) {
               ›
             </span>
           </Link>
-          ),
-        )}
+        ))}
       </nav>
       <div className={styles.menuFooter}>
         <Link href="/" className={styles.ghostLink}>

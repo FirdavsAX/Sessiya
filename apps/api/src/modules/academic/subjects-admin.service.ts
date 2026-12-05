@@ -118,9 +118,31 @@ const DUPLICATE_TOPIC = "This subject already has a topic with this name";
  * subject is hidden from the catalog, but students who bought it keep access (D34).
  * Attempts copy the settings when they start, so a change affects new attempts only.
  */
+export type SubjectOption = { id: string; name: string; code: string | null; priceAmount: number; place: string };
+
 @Injectable()
 export class SubjectsAdminService {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Every subject for pickers (grant access, codes): name, price and where it belongs. */
+  async options(): Promise<SubjectOption[]> {
+    const rows = await this.prisma.subject.findMany({
+      select: {
+        id: true,
+        name: true,
+        code: true,
+        priceAmount: true,
+        programTerm: {
+          select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true } } } } },
+        },
+      },
+      orderBy: [{ name: "asc" }],
+    });
+    return rows.map(({ programTerm: t, ...s }) => ({
+      ...s,
+      place: `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`,
+    }));
+  }
 
   async listSubjects(programTermId: string): Promise<AdminSubject[]> {
     await this.prisma.programTerm

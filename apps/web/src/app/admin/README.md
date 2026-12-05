@@ -31,3 +31,20 @@ A·12 Foydalanuvchi sahifasi · A·13 Kirish berish (sheet) · A·14 Qaytarish (
 A·15 Faollashtirish kodlari.
 
 Tokens: `globals.css` (`--color-primary` #f28c28, `--color-accent` #97480c, borders #eaeaea).
+
+## M5 screens (read once from Figma)
+
+- **A·12 Foydalanuvchi**: header ← name, @username, red "Bloklash" text button top right.
+  Grey card: avatar, name, "O'zMU · Yo'nalish · 2-kurs"; rows Holat (pill), Rol, Ro'yxatdan o'tgan, Oxirgi kirish.
+  "Fanlarga kirish" + outlined "+ Kirish berish". One card per subject: name + pill (Faol / red Qaytarilgan),
+  grey line "Qo'lda xarid · 150 000 so'm · "izoh" · 2-dekabr" or "Faollashtirish kodi SES-… · 28-noyabr";
+  outlined buttons "Kirishni yopish" and (manual purchase) "Qaytarish".
+  "Amallar tarixi": rows "Kirish berildi · Biologiya" / "Firdavs J. · 2-dekabr, 14:20".
+- **A·13 Kirish berish (sheet)**: Fan (select), Summa so'm (placeholder = price, hint "Fan narxi avtomatik
+  qo'yiladi."), Izoh; grey note "Xarid yozuvi va kirish bitta amalda ochiladi. Amal jurnalga yoziladi.";
+  orange "Kirish berish".
+- **A·14 Xaridni qaytarish (sheet)**: grey facts Fan / Manba / Summa; Sabab input; red note "Kirish darhol
+  yopiladi. Xarid to'liq qaytariladi, qisman qaytarish yo'q."; buttons "Bekor qilish" + orange "Qaytarish".
+- **A·15 Faollashtirish kodlari**: card "Yangi kodlar": Fan select, Soni (20), Muddat (ixtiyoriy) select
+  "Muddatsiz"; orange "Kodlarni yaratish". Chips "Ishlatilmagan · 40" / "Ishlatilgan · 12". Rows: monospace
+  code, "Biologiya · 4-dekabr", pill "Bo'sh" or "@user", copy icon. Bottom outlined "CSV yuklab olish".
