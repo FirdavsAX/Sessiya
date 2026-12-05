@@ -71,6 +71,18 @@ export class DbFixture {
     });
   }
 
+  /** A finished Duel row with the given result, as DuelService writes it (no questions). */
+  duelResult(subjectId: string, creatorId: string, opponentId: string, winnerId: string | null, winnerPoints: number, finishedAt = new Date(), status: 'COMPLETED' | 'CANCELLED' = 'COMPLETED') {
+    return this.prisma.duel.create({
+      data: {
+        subjectId, creatorId, opponentId, status, winnerId, winnerPoints, finishedAt,
+        result: status === 'COMPLETED' ? (winnerId === null ? 'DRAW' : winnerId === creatorId ? 'PLAYER_ONE_WON' : 'PLAYER_TWO_WON') : null,
+        inviteCode: `${this.tag}-${seq++}`,
+        inviteExpiresAt: finishedAt,
+      },
+    });
+  }
+
   async user(role: UserRole = 'STUDENT', name = 'Ali') {
     const u = await this.prisma.user.create({
       data: {

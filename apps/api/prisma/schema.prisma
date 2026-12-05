@@ -599,6 +599,9 @@ model Duel {
   /// Sum of server-measured response times of correctly answered questions.
   creatorCorrectMs  Int?              @map("creator_correct_ms")
   opponentCorrectMs Int?              @map("opponent_correct_ms")
+  /// Competitive points of the winner (2.4 per correct answer, docs/08, D93);
+  /// 0 on a draw. Written once when the Duel completes, never changed.
+  winnerPoints      Decimal           @default(0) @map("winner_points") @db.Decimal(6, 2)
   createdAt         DateTime          @default(now()) @map("created_at")
   finishedAt        DateTime?         @map("finished_at")
 
@@ -611,6 +614,7 @@ model Duel {
   @@index([creatorId, createdAt])
   @@index([opponentId, createdAt])
   @@index([status])
+  @@index([winnerId])
   @@map("duels")
 }
 

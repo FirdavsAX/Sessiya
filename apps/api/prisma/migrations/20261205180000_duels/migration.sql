@@ -32,6 +32,7 @@ CREATE TABLE "duels" (
     "opponent_correct" INTEGER,
     "creator_correct_ms" INTEGER,
     "opponent_correct_ms" INTEGER,
+    "winner_points" DECIMAL(6,2) NOT NULL DEFAULT 0,
     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "finished_at" TIMESTAMP(3),
 
@@ -75,6 +76,9 @@ CREATE INDEX "duels_opponent_id_created_at_idx" ON "duels"("opponent_id", "creat
 
 -- CreateIndex
 CREATE INDEX "duels_status_idx" ON "duels"("status");
+
+-- CreateIndex
+CREATE INDEX "duels_winner_id_idx" ON "duels"("winner_id");
 
 -- CreateIndex
 CREATE INDEX "duel_questions_question_id_idx" ON "duel_questions"("question_id");

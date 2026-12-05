@@ -21,6 +21,7 @@ import {
   isExactlyCorrect,
   selectionError,
   tally,
+  winnerPoints,
 } from './duel-rules.js';
 
 type Tx = Prisma.TransactionClient;
@@ -111,6 +112,8 @@ export interface DuelView {
   exitedBy: PlayerRole | null;
   cancelReason: DuelCancelReason | null;
   score: { you: { correct: number; correctMs: number }; opponent: { correct: number; correctMs: number } } | null;
+  /** Competitive points the viewer got from this Duel (winner only), once COMPLETED. */
+  pointsAwarded: number | null;
   startedAt: Date | null;
   finishedAt: Date | null;
   /** Lets the client correct its clock before counting down to `deadlineAt`. */
@@ -126,6 +129,7 @@ export interface DuelHistoryItem {
   opponent: { displayName: string; avatarUrl: string | null } | null;
   yourCorrect: number | null;
   opponentCorrect: number | null;
+  pointsAwarded: number;
   finishedAt: Date | null;
 }
 
@@ -402,6 +406,7 @@ export class DuelService {
         opponent: one ? d.opponent : d.creator,
         yourCorrect: one ? d.creatorCorrect : d.opponentCorrect,
         opponentCorrect: one ? d.opponentCorrect : d.creatorCorrect,
+        pointsAwarded: d.winnerId === userId ? Number(d.winnerPoints) : 0,
         finishedAt: d.finishedAt,
       };
     });
@@ -543,6 +548,9 @@ export class DuelService {
     const winnerRole =
       technicalWinner ?? (result === 'PLAYER_ONE_WON' ? 'PLAYER_ONE' : result === 'PLAYER_TWO_WON' ? 'PLAYER_TWO' : null);
     const winnerId = winnerRole === 'PLAYER_ONE' ? duel.creatorId : winnerRole === 'PLAYER_TWO' ? duel.opponentId : null;
+    // docs/08, D93: only the winner gets points, 2.4 per own correct answer
+    // (also after a technical defeat); a draw gives none.
+    const points = winnerRole ? winnerPoints(winnerRole === 'PLAYER_ONE' ? one.correct : two.correct) : 0;
     const done = await tx.duel.updateMany({
       where: { id: duel.id, status: 'IN_PROGRESS' },
       data: {
@@ -554,19 +562,14 @@ export class DuelService {
         opponentCorrect: two.correct,
         creatorCorrectMs: one.correctMs,
         opponentCorrectMs: two.correctMs,
+        // Written once here and never changed; the ranking and the profile sum it
+        // with exam points. A cancelled Duel never gets here.
+        winnerPoints: points,
         finishedAt: now,
       },
     });
-    if (done.count === 1) await this.applyCompetitiveResult(tx, duel.id);
+    if (done.count !== 1) throw new ConflictException('Duel allaqachon yakunlangan');
   }
-
-  /**
-   * Integration point for competitive points of a Duel. Runs exactly once per
-   * completed Duel, inside the finishing transaction. Intentionally empty: how
-   * a Duel changes the rating is not approved yet (docs/10, issue #63).
-   * Cancelled Duels never get here.
-   */
-  private async applyCompetitiveResult(_tx: Tx, _duelId: string): Promise<void> {}
 
   private load(duelId: string): Promise<LoadedDuel> {
     return this.prisma.duel.findUniqueOrThrow({ where: { id: duelId }, include: viewInclude });
@@ -646,6 +649,7 @@ export class DuelService {
       exitedBy: d.exitedById ? (d.exitedById === d.creatorId ? 'PLAYER_ONE' : 'PLAYER_TWO') : null,
       cancelReason: d.cancelReason,
       score,
+      pointsAwarded: d.status === 'COMPLETED' ? (d.winnerId === userId ? Number(d.winnerPoints) : 0) : null,
       startedAt: d.startedAt,
       finishedAt: d.finishedAt,
       serverTime: now,

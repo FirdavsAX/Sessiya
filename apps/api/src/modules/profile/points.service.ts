@@ -15,9 +15,8 @@ export interface PointsView {
 }
 
 /**
- * Competitive points (D54, D83): the sum of `test_attempts.points_awarded`.
- * Only a passed exam writes a non-zero value, so a plain SUM is enough.
- * Subjects the student has no passed exam in are left out.
+ * Competitive points (D54, D83, D93): passed exams (`test_attempts.points_awarded`)
+ * plus Duels won (`duels.winner_points`). Subjects with no points are left out.
  */
 @Injectable()
 export class PointsService {
@@ -30,21 +29,33 @@ export class PointsService {
       _sum: { pointsAwarded: true },
       _count: { _all: true },
     });
-    if (groups.length === 0) return { total: 0, subjects: [] };
+    const duels = await this.prisma.duel.groupBy({
+      by: ['subjectId'],
+      where: { winnerId: userId, status: 'COMPLETED', winnerPoints: { gt: 0 } },
+      _sum: { winnerPoints: true },
+    });
+    const duelPoints = new Map(duels.map((d) => [d.subjectId, Math.round(Number(d._sum.winnerPoints ?? 0) * 100)]));
+    const subjectIds = [...new Set([...groups.map((g) => g.subjectId), ...duelPoints.keys()])];
+    if (subjectIds.length === 0) return { total: 0, subjects: [] };
 
     const subjects = await this.prisma.subject.findMany({
-      where: { id: { in: groups.map((g) => g.subjectId) } },
+      where: { id: { in: subjectIds } },
       select: { id: true, name: true, code: true },
     });
     const byId = new Map(subjects.map((s) => [s.id, s]));
-    const rows = groups
-      .map((g): SubjectPoints => ({
-        subjectId: g.subjectId,
-        name: byId.get(g.subjectId)?.name ?? '',
-        code: byId.get(g.subjectId)?.code ?? null,
-        points: Number(g._sum.pointsAwarded ?? 0),
-        passedExams: g._count._all,
-      }))
+    const exams = new Map(groups.map((g) => [g.subjectId, g]));
+    const rows = subjectIds
+      .map((id): SubjectPoints => {
+        const g = exams.get(id);
+        const hundredths = Math.round(Number(g?._sum.pointsAwarded ?? 0) * 100) + (duelPoints.get(id) ?? 0);
+        return {
+          subjectId: id,
+          name: byId.get(id)?.name ?? '',
+          code: byId.get(id)?.code ?? null,
+          points: hundredths / 100,
+          passedExams: g?._count._all ?? 0,
+        };
+      })
       .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
     // Sum in hundredths: points keep two decimals, so this avoids float drift
     const total = rows.reduce((sum, r) => sum + Math.round(r.points * 100), 0) / 100;

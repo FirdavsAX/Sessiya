@@ -1,4 +1,4 @@
-import { decideDuel, isExactlyCorrect, selectionError, tally } from './duel-rules.js';
+import { decideDuel, isExactlyCorrect, selectionError, tally, winnerPoints } from './duel-rules.js';
 
 describe('duel rules', () => {
   it('more correct answers wins', () => {
@@ -35,5 +35,11 @@ describe('duel rules', () => {
     expect(isExactlyCorrect(['a', 'b'], ['b', 'a'])).toBe(true);
     expect(isExactlyCorrect(['a'], ['a', 'b'])).toBe(false);
     expect(isExactlyCorrect(['a', 'b', 'c'], ['a', 'b'])).toBe(false);
+  });
+
+  it('gives the winner 2.4 per correct answer', () => {
+    expect(winnerPoints(17)).toBe(40.8);
+    expect(winnerPoints(25)).toBe(60);
+    expect(winnerPoints(0)).toBe(0);
   });
 });

@@ -16,6 +16,7 @@
 - **Erta yakun yo'q:** duel doim 25 savoldan o'tadi.
 - **G'olib:** ko'proq to'g'ri javob. Teng bo'lsa — faqat to'g'ri javob berilgan savollardagi jami javob vaqti kamroq bo'lgan. U ham teng bo'lsa — durang. Vaqt server vaqti bilan o'lchanadi.
 - **Chiqish:** duel davomida "Chiqish" tasdiqlash oynasi bilan. Tasdiqlansa — texnik mag'lubiyat, raqib g'olib. Tarmoq uzilishi chiqish hisoblanmaydi.
+- **Ball (D93):** faqat g'olib har o'z to'g'ri javobi uchun 2.4 oladi (texnik g'alabada ham); yutqazgan, durang va bekor qilingan duel 0. `duels.winner_points` yakunlanganda bir marta yoziladi; reyting va profil uni imtihon ballari bilan qo'shadi.
 - Ko'p javobli savol faqat barcha to'g'ri variantlar aniq tanlanganda to'g'ri hisoblanadi.
 
 ## 2. Holatlar
@@ -34,7 +35,7 @@ IN_PROGRESS → COMPLETED             (25-savoldan keyin yoki texnik mag'lubiyat
 
 | Jadval | Mazmuni |
 |--------|---------|
-| `duels` | yaratgan va raqib (shuning uchun ko'pi bilan 2 o'yinchi), fan, taklif kodi (128 bit tasodifiy) va muddati, holat, tayyorlik vaqtlari, `current_position`, natija, to'g'ri javoblar soni va vaqti, tugash vaqti |
+| `duels` | yaratgan va raqib (shuning uchun ko'pi bilan 2 o'yinchi), fan, taklif kodi (128 bit tasodifiy) va muddati, holat, tayyorlik vaqtlari, `current_position`, natija, to'g'ri javoblar soni va vaqti, `winner_points`, tugash vaqti |
 | `duel_questions` | (duel, tartib raqami) → savol, variantlar tartibi, savol boshlangan va tugaydigan vaqt, ko'rsatilgan vaqt. Start'da yoziladi, keyin o'zgarmaydi |
 | `duel_answers` | (duel, tartib raqami, o'yinchi) bo'yicha noyob: tanlangan variantlar, to'g'riligi, javob vaqti (ms), yuborilgan vaqt. Qator yo'q = javob berilmagan |
 
@@ -75,11 +76,10 @@ Holat (`DuelView`)da: `current` (savol, variantlar, `startedAt`, `deadlineAt`, o
 
 | # | Savol | 💡 Taklif |
 |---|-------|-----------|
-| DQ-A | Duel reytingga qanday ta'sir qiladi? 08-hujjatda "g'olib har to'g'ri javobi uchun 2.4" yozilgan, lekin 2026-12-05 dagi topshiriqda formula tasdiqlanmagan deyilgan | Hozircha ball berilmaydi. `DuelService.applyCompetitiveResult` (yakunlash tranzaksiyasida, har duel uchun bir marta) tayyor nuqta. Ball `test_attempts` dan tashqarida bo'lgani uchun reyting so'rovi (`SUM(points_awarded)`) ham kengaytirilishi kerak bo'ladi |
 | DQ-B | Yaratgan talaba taklifni bekor qila oladimi? | `WAITING_FOR_OPPONENT` va `READY` holatlarida yaratgan "Bekor qilish" — `CANCELLED` (`CREATOR_CANCELLED`), natijasiz |
 | DQ-C | Tayyorlik bosqichida raqib chiqib ketsa? | Hozir 2 daqiqa kutib bekor bo'ladi; qo'shimcha qoida kerak emas |
 | DQ-D | Bir vaqtda nechta ochiq duel? | Har talabaga bitta ochiq duel (yaratgan yoki qatnashgan) |
-| DQ-E | Reytingdagi Wins/Losses (D61) | Duel ballari kelishilgach birga |
+| DQ-E | Reytingdagi Wins/Losses ustunlari (D61) | Reyting ekrani dizayni bilan birga |
 | DQ-F | Ekranlar (Figma) | Arena: duel yaratish (fan tanlash), havola ulashish va kutish, taklif sahifasi (qo'shilish), tayyorlik, savol ekrani (30 s taymer, raqib holati), ko'rsatish, natija, chiqish tasdiqlash oynasi, duel tarixi |
 
 ## 7. Sozlash (deploy)

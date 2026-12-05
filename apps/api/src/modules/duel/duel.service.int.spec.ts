@@ -361,6 +361,9 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const { view } = await play(m, (p) => ({ a: [p <= 17, 5000], b: [p <= 14, 1000] }));
       expect(view).toMatchObject({ status: 'COMPLETED', result: 'PLAYER_ONE_WON', outcome: 'WON' });
       expect(view.score).toEqual({ you: { correct: 17, correctMs: 17 * 5000 }, opponent: { correct: 14, correctMs: 14 * 1000 } });
+      // Only the winner gets points: 2.4 per own correct answer (D93).
+      expect(view.pointsAwarded).toBe(40.8);
+      expect((await svc.view(m.b.id, m.duelId)).pointsAwarded).toBe(0);
       expect(view.revealed).toHaveLength(25);
       expect(view.current).toBeNull();
       expect((await svc.view(m.b.id, m.duelId)).outcome).toBe('LOST');
@@ -374,7 +377,7 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const n = await startedMatch();
       // Unanswered questions add no time; wrong answers add none either.
       const d = await play(n, (p) => (p <= 10 ? { a: [true, 3000], b: [true, 3000] } : p % 2 ? { a: [false, 100], b: null } : { a: null, b: null }));
-      expect(d.view).toMatchObject({ result: 'DRAW', outcome: 'DRAW', score: { you: { correct: 10, correctMs: 30_000 } } });
+      expect(d.view).toMatchObject({ result: 'DRAW', outcome: 'DRAW', pointsAwarded: 0, score: { you: { correct: 10, correctMs: 30_000 } } });
       expect((await svc.history(n.b.id))[0]).toMatchObject({ id: n.duelId, outcome: 'DRAW', yourCorrect: 10, opponentCorrect: 10 });
     });
 
@@ -396,8 +399,21 @@ describe.skipIf(!url)('DuelService (database)', () => {
       expect(res).toMatchObject({ status: 'COMPLETED', result: 'TECHNICAL_DEFEAT', outcome: 'LOST', exitedBy: 'PLAYER_ONE' });
       expect(res.revealed).toHaveLength(1);
       const b = await svc.view(m.b.id, m.duelId);
-      expect(b).toMatchObject({ outcome: 'WON', exitedBy: 'PLAYER_ONE' });
+      // B answered nothing correctly, so the win gives 0 points (2.4 per own correct answer).
+      expect(b).toMatchObject({ outcome: 'WON', exitedBy: 'PLAYER_ONE', pointsAwarded: 0 });
+      expect(res.pointsAwarded).toBe(0);
       expect((await svc.history(m.b.id))[0]).toMatchObject({ outcome: 'WON', technicalDefeat: true });
+    });
+
+    it('a technical win gives points for the winner’s own correct answers', async () => {
+      const m = await startedMatch();
+      const c1 = await correctOf(m.view);
+      await svc.answer(m.a.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 1000));
+      const v2 = await svc.answer(m.b.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 2000));
+      await svc.answer(m.b.id, m.duelId, { position: 2, optionIds: await correctOf(v2) }, at(m.start, 3000));
+      await svc.exit(m.a.id, m.duelId, at(m.start, 4000));
+      expect(await svc.view(m.b.id, m.duelId)).toMatchObject({ outcome: 'WON', pointsAwarded: 4.8 });
+      expect((await svc.history(m.b.id))[0]).toMatchObject({ pointsAwarded: 4.8 });
     });
 
     it('exit is only possible during the match', async () => {
