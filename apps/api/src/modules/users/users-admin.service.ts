@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { Prisma, User, UserRole } from '../../generated/prisma/client.js';
 import { notFound } from '../../prisma/prisma-errors.js';
@@ -10,19 +10,69 @@ export const listUsersSchema = z.object({
   role: z.enum(['STUDENT', 'ADMIN', 'SUPER_ADMIN']).optional(),
 });
 export const setRoleSchema = z.object({ role: z.enum(['STUDENT', 'ADMIN']) });
+export const blockSchema = z.object({ note: z.string().trim().max(500).optional() });
 
 export type ListUsers = z.infer<typeof listUsersSchema>;
 export type SetRole = z.infer<typeof setRoleSchema>;
+export type Block = z.infer<typeof blockSchema>;
 
 const userSelect = {
   id: true,
   displayName: true,
   telegramUsername: true,
   role: true,
+  status: true,
   createdAt: true,
   lastLoginAt: true,
 } satisfies Prisma.UserSelect;
 export type AdminUser = Prisma.UserGetPayload<{ select: typeof userSelect }>;
+
+const person = { select: { id: true, displayName: true } } as const;
+const subjectName = { select: { id: true, name: true } } as const;
+
+/** Everything the admin user card shows (#35). */
+const cardSelect = {
+  ...userSelect,
+  telegramId: true,
+  avatarUrl: true,
+  profile: {
+    select: {
+      university: { select: { id: true, name: true } },
+      programTerm: { select: { course: true, semester: true, program: { select: { id: true, name: true } } } },
+    },
+  },
+  purchases: {
+    select: {
+      id: true,
+      subject: subjectName,
+      amount: true,
+      source: true,
+      status: true,
+      paidAt: true,
+      note: true,
+      createdBy: person,
+      refundedAt: true,
+      refundReason: true,
+      refundedBy: person,
+    },
+    orderBy: { paidAt: 'desc' },
+  },
+  subjectAccess: {
+    select: { id: true, subject: subjectName, source: true, purchaseId: true, grantedAt: true, expiresAt: true, revokedAt: true },
+    orderBy: { grantedAt: 'desc' },
+  },
+  actionsAbout: {
+    select: { id: true, action: true, admin: person, note: true, details: true, createdAt: true },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+  },
+} satisfies Prisma.UserSelect;
+type CardRow = Prisma.UserGetPayload<{ select: typeof cardSelect }>;
+/** BigInt does not go into JSON, so the Telegram id is sent as text. */
+export type UserCard = Omit<CardRow, 'telegramId' | 'actionsAbout'> & {
+  telegramId: string;
+  journal: CardRow['actionsAbout'];
+};
 
 const LIMIT = 50;
 
@@ -35,7 +85,7 @@ const LIMIT = 50;
 export class UsersAdminService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Up to 50 users, admins first, matching the name or Telegram username. */
+  /** Up to 50 users, admins first, matching the name, Telegram username or Telegram id. */
   list({ q, role }: ListUsers): Promise<AdminUser[]> {
     const where: Prisma.UserWhereInput = {
       ...(role && { role }),
@@ -43,6 +93,7 @@ export class UsersAdminService {
         OR: [
           { displayName: { contains: q, mode: 'insensitive' } },
           { telegramUsername: { contains: q.replace(/^@/, ''), mode: 'insensitive' } },
+          ...(/^\d{1,19}$/.test(q) ? [{ telegramId: BigInt(q) }] : []),
         ],
       }),
     };
@@ -74,6 +125,55 @@ export class UsersAdminService {
       });
       return user;
     });
+  }
+
+  async card(id: string): Promise<UserCard> {
+    const { telegramId, actionsAbout, ...rest } = await this.prisma.user
+      .findUniqueOrThrow({ where: { id }, select: cardSelect })
+      .catch(notFound);
+    return { ...rest, telegramId: telegramId.toString(), journal: actionsAbout };
+  }
+
+  /**
+   * Blocks the user and closes all their sessions with USER_BLOCKED in one
+   * transaction. Same limits as roles (D67): nobody blocks themselves or the
+   * super admin, and only the super admin blocks an admin.
+   */
+  async block(actor: Pick<User, 'id' | 'role'>, id: string, { note }: Block): Promise<AdminUser> {
+    const target = await this.guard(actor, id);
+    if (target.status === 'BLOCKED') throw new ConflictException('The user is already blocked');
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const user = await tx.user.update({ where: { id }, data: { status: 'BLOCKED' }, select: userSelect });
+      await tx.session.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now, revokeReason: 'USER_BLOCKED' },
+      });
+      await logAdminAction(tx, { adminId: actor.id, action: 'BLOCK_USER', targetType: 'users', targetId: id, targetUserId: id, note });
+      return user;
+    });
+  }
+
+  async unblock(actor: Pick<User, 'id' | 'role'>, id: string, { note }: Block): Promise<AdminUser> {
+    const target = await this.guard(actor, id);
+    if (target.status !== 'BLOCKED') throw new ConflictException('The user is not blocked');
+    return this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({ where: { id }, data: { status: 'ACTIVE' }, select: userSelect });
+      await logAdminAction(tx, { adminId: actor.id, action: 'UNBLOCK_USER', targetType: 'users', targetId: id, targetUserId: id, note });
+      return user;
+    });
+  }
+
+  private async guard(actor: Pick<User, 'id' | 'role'>, id: string) {
+    if (actor.id === id) throw new BadRequestException('You cannot do this to yourself');
+    const target = await this.prisma.user
+      .findUniqueOrThrow({ where: { id }, select: { role: true, status: true } })
+      .catch(notFound);
+    if (target.role === 'SUPER_ADMIN') throw new ForbiddenException('The super admin cannot be changed here');
+    if (target.role === 'ADMIN' && !isSuperAdmin(actor.role)) {
+      throw new ForbiddenException('Only the super admin can do this to an admin');
+    }
+    return target;
   }
 }
 

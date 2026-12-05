@@ -1,17 +1,20 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentAuth } from '../auth/auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import type { AuthContext } from '../auth/sessions.service.js';
 import {
+  blockSchema,
   listUsersSchema,
   setRoleSchema,
   UsersAdminService,
   type AdminUser,
+  type Block,
+  type UserCard,
   type ListUsers,
   type SetRole,
 } from './users-admin.service.js';
 
-/** Admin list of users and role changes (D67). SUPER_ADMIN passes too. */
+/** Admin list of users, user card, blocking and role changes (D67). SUPER_ADMIN passes too. */
 @Controller('admin/users')
 @Roles('ADMIN')
 export class UsersAdminController {
@@ -20,6 +23,29 @@ export class UsersAdminController {
   @Get()
   list(@Query({ schema: listUsersSchema }) query: ListUsers): Promise<AdminUser[]> {
     return this.users.list(query);
+  }
+
+  @Get(':id')
+  card(@Param('id', ParseUUIDPipe) id: string): Promise<UserCard> {
+    return this.users.card(id);
+  }
+
+  @Post(':id/block')
+  block(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: blockSchema }) body: Block,
+  ): Promise<AdminUser> {
+    return this.users.block(auth.user, id, body);
+  }
+
+  @Post(':id/unblock')
+  unblock(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: blockSchema }) body: Block,
+  ): Promise<AdminUser> {
+    return this.users.unblock(auth.user, id, body);
   }
 
   @Patch(':id/role')
