@@ -119,21 +119,19 @@ describe.skipIf(!url)('PracticeService (database)', () => {
     const { user, subject } = await setup(true);
     const a = await practice.start(user.id, subject.id, { count: 10, random: false, instantFeedback: true });
     await db.prisma.subjectAccess.updateMany({ where: { userId: user.id, subjectId: subject.id }, data: { revokedAt: new Date() } });
-    const q = (await db.prisma.attemptQuestion.findFirstOrThrow({ where: { attemptId: a.id } })).questionId;
     await expect(attempts.view(user.id, a.id)).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(attempts.check(user.id, a.id, { questionId: q, selectedOptionIds: [] })).rejects.toBeInstanceOf(ForbiddenException);
     await expect(attempts.finish(user.id, a.id, { answers: [] })).rejects.toBeInstanceOf(ForbiddenException);
     const s = await practice.start(user.id, subject.id, { random: false, instantFeedback: true });
     expect((await attempts.view(user.id, s.id)).questions).toHaveLength(10);
     expect((await attempts.finish(user.id, s.id, { answers: [] })).status).toBe('COMPLETED');
   });
 
-  it('turning feedback off closes /check; an empty range is rejected', async () => {
+  it('turning feedback off keeps the key back; an empty range is rejected', async () => {
     const { user, subject } = await setup(true);
     const a = await practice.start(user.id, subject.id, { count: 10, random: false, instantFeedback: false });
     const view = await attempts.view(user.id, a.id);
     expect(view.instantFeedback).toBe(false);
-    await expect(attempts.check(user.id, a.id, { questionId: view.questions[0]!.questionId, selectedOptionIds: [] })).rejects.toThrow(ForbiddenException);
+    expect(JSON.stringify(view)).not.toContain('correctOptionIds');
     await expect(practice.start(user.id, subject.id, { range: { from: 90, to: 95 }, random: false, instantFeedback: true })).rejects.toThrow(BadRequestException);
   });
 

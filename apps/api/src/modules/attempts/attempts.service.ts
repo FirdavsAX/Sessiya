@@ -24,9 +24,7 @@ export const finishSchema = z.object({
     // Endless sends every answer in order, repeats included (D99)
     .max(10_000),
 });
-export const checkSchema = z.object({ questionId: z.uuid(), selectedOptionIds: z.array(z.uuid()).max(10) });
 export type Finish = z.infer<typeof finishSchema>;
-export type Check = z.infer<typeof checkSchema>;
 
 /** Copy of the settings at start; later subject changes never touch it. */
 export interface AttemptConfig {
@@ -79,7 +77,7 @@ export interface AttemptView {
   /** Lets the browser correct a slow clock before counting down to `deadlineAt` */
   serverTime: Date;
   totalQuestions: number;
-  /** Whether /check may be used for this attempt */
+  /** Right/wrong after each answer, checked in the browser (D96) */
   instantFeedback: boolean;
   questions: AttemptQuestionView[];
 }
@@ -110,12 +108,6 @@ export interface AttemptResult {
     isFullyCorrect: boolean | null;
     explanation: string | null;
   }[];
-}
-
-export interface Checked {
-  correctOptionIds: string[];
-  isFullyCorrect: boolean;
-  explanation: string | null;
 }
 
 export const shuffle = <T>(items: T[]): T[] => {
@@ -249,7 +241,7 @@ export class AttemptsService {
   /**
    * An unfinished attempt goes on only while the subject is open to the student
    * (docs/06): after a refund or a closed access its questions, the answers
-   * (/check) and the points of finishing are not given. Free samples need no
+   * and the points of finishing are not given. Free samples need no
    * access (D37). Finished results stay readable.
    */
   private async assertCanContinue(a: Pick<AttemptRow, 'status' | 'isSample' | 'userId' | 'subjectId'>): Promise<void> {
@@ -399,33 +391,6 @@ export class AttemptsService {
       select: { questionId: true, selectedOptionIds: true, answeredAtSeconds: true },
     });
     return new Map(rows.map((r) => [r.questionId, r]));
-  }
-
-  /** Practice-style feedback for one answer. Nothing is saved. Never in an exam. */
-  async check(userId: string, attemptId: string, input: Check): Promise<Checked> {
-    // Only the asked question is loaded, not the whole attempt
-    const row = await this.prisma.testAttempt.findFirst({
-      where: { id: attemptId, userId, mode: { not: 'ALL_QUESTIONS' } },
-      select: {
-        status: true,
-        mode: true,
-        configSnapshot: true,
-        isSample: true,
-        userId: true,
-        subjectId: true,
-        questions: { where: { questionId: input.questionId }, include: attemptInclude.questions.include },
-      },
-    });
-    if (!row) throw new NotFoundException('Attempt not found');
-    const a = row as typeof row & { mode: StartAttempt['mode'] };
-    if (a.status !== 'IN_PROGRESS') throw new ConflictException('Attempt is finished');
-    if (!feedbackAllowed(a)) throw new ForbiddenException('No feedback in this attempt');
-    await this.assertCanContinue(a);
-    const aq = a.questions[0];
-    if (!aq) throw new NotFoundException('Question is not in this attempt');
-    const found = this.validate(aq, input.selectedOptionIds);
-    const correct = aq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
-    return { correctOptionIds: correct, isFullyCorrect: found === correct.length, explanation: aq.question.explanation };
   }
 
   /** Number of correct options picked. Rejects foreign options, duplicates and picks above the correct count (D27). */

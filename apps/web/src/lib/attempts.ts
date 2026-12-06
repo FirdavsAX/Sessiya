@@ -34,7 +34,7 @@ export type AttemptView = {
   questions: AttemptQuestion[];
 };
 
-/** POST /api/attempts/:id/check */
+/** Right/wrong of one answer, worked out in the browser from the key (D96) */
 export type Checked = { correctOptionIds: string[]; isFullyCorrect: boolean; explanation: string | null };
 
 /** GET /api/attempts/:id/result */
