@@ -34,6 +34,12 @@ export default function AdminNav({
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
+  // The phone menu closes on every page change, the browser's Back included.
+  const [shownPath, setShownPath] = useState(pathname);
+  if (shownPath !== pathname) {
+    setShownPath(pathname);
+    setOpen(false);
+  }
 
   async function logout() {
     await fetch('/api/auth/logout', { method: 'POST' });
