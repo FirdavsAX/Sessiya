@@ -201,6 +201,7 @@ export class AgentCodesService {
           revokedAt: true,
           expiresAt: true,
           sales: { where: { cancelledAt: null }, select: { id: true } },
+          subject: { select: { archivedAt: true, deletedAt: true } },
         },
       });
       // Not theirs: 404, so an agent learns nothing about other agents' codes.
@@ -209,6 +210,7 @@ export class AgentCodesService {
       if (code.redeemedAt) throw new ConflictException('The code is already used');
       if (code.revokedAt) throw new ConflictException('The code is revoked');
       if (code.expiresAt && code.expiresAt <= new Date()) throw new ConflictException('The code has expired');
+      if (code.subject.archivedAt || code.subject.deletedAt) throw new ConflictException('This subject is no longer available');
       const now = new Date();
       return tx.agentSale.create({
         data: {

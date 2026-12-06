@@ -33,6 +33,7 @@ import {
   listQuestionsSchema,
   QuestionsAdminService,
   type AdminQuestion,
+  type DeletedQuestion,
   type FixQuestion,
   type ListQuestions,
   type QuestionPage,
@@ -125,8 +126,28 @@ export class QuestionsAdminController {
   }
 
   @Post("questions/:id/archive")
-  archive(@Param("id", ParseUUIDPipe) id: string): Promise<AdminQuestion> {
-    return this.questions.archive(id);
+  archive(
+    @CurrentAuth() auth: AuthContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<AdminQuestion> {
+    return this.questions.archive(id, auth.user.id);
+  }
+
+  @Post("questions/:id/restore")
+  restore(
+    @CurrentAuth() auth: AuthContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<AdminQuestion> {
+    return this.questions.restore(id, auth.user.id);
+  }
+
+  /** Permanent delete of an archived question (hybrid: removed, or hidden for good). */
+  @Delete("questions/:id")
+  remove(
+    @CurrentAuth() auth: AuthContext,
+    @Param("id", ParseUUIDPipe) id: string,
+  ): Promise<DeletedQuestion> {
+    return this.questions.remove(id, auth.user.id);
   }
 
   @Post("questions/:id/fix")
@@ -153,7 +174,7 @@ export class AgentQuestionsController {
 
   @Get("subjects")
   mySubjects(@CurrentAuth() auth: AuthContext): Promise<AgentSubjectRow[]> {
-    return this.subjects.list(auth.user.id);
+    return this.subjects.list(auth.user.id, true);
   }
 
   @Get("subjects/:id/questions")

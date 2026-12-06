@@ -323,7 +323,7 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     const sample = await prisma.question.findFirstOrThrow({
       where: { subjectId, isSample: true, status: "PUBLISHED" },
     });
-    expect(await questions.archive(sample.id)).toMatchObject({
+    expect(await questions.archive(sample.id, adminId)).toMatchObject({
       status: "ARCHIVED",
       isSample: false,
     });
@@ -332,7 +332,7 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
         where: { subjectId, isSample: true, status: "PUBLISHED" },
       }),
     ).toBe(10);
-    await expect(questions.archive(sample.id)).rejects.toBeInstanceOf(
+    await expect(questions.archive(sample.id, adminId)).rejects.toBeInstanceOf(
       ConflictException,
     );
   });

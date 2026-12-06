@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { notFound } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { logAdminAction } from "../access/admin-journal.js";
 import { finishQuestion } from "./import/parsed-question.js";
 import { syncSamples } from "./question-samples.js";
 
@@ -39,6 +40,8 @@ const questionSelect = {
   explanation: true,
   isSample: true,
   replacesId: true,
+  /** Set when a fix replaced it (D53): such an archived question cannot be restored */
+  replacedBy: { select: { id: true } },
   createdAt: true,
   createdBy: { select: { id: true, displayName: true, role: true } },
   options: {
@@ -50,6 +53,12 @@ const questionSelect = {
 export type AdminQuestion = Prisma.QuestionGetPayload<{
   select: typeof questionSelect;
 }>;
+
+/** What a permanent delete did: removed the row, or hid it because history points at it. */
+export interface DeletedQuestion {
+  id: string;
+  removed: boolean;
+}
 export interface QuestionPage {
   items: AdminQuestion[];
   total: number;
@@ -79,11 +88,16 @@ export class QuestionsAdminService {
     { status, q, page = 1 }: Partial<ListQuestions>,
   ): Promise<QuestionPage> {
     await this.prisma.subject
-      .findUniqueOrThrow({ where: { id: subjectId }, select: { id: true } })
+      .findUniqueOrThrow({
+        where: { id: subjectId, deletedAt: null },
+        select: { id: true },
+      })
       .catch(notFound);
     const number = q && /^#?\d+$/.test(q) ? Number(q.replace("#", "")) : null;
     const where: Prisma.QuestionWhereInput = {
       subjectId,
+      // A permanently deleted question is gone from every list
+      deletedAt: null,
       ...(status && { status }),
       ...(number !== null
         ? { position: number }
@@ -106,30 +120,159 @@ export class QuestionsAdminService {
 
   get(id: string): Promise<AdminQuestion> {
     return this.prisma.question
-      .findUniqueOrThrow({ where: { id }, select: questionSelect })
+      .findUniqueOrThrow({
+        where: { id, deletedAt: null },
+        select: questionSelect,
+      })
       .catch(notFound);
   }
 
-  /** Hides a question from new attempts; old attempts keep showing it. A sample is replaced. */
-  archive(id: string): Promise<AdminQuestion> {
+  /**
+   * Hides a question from new attempts; old attempts keep showing it. A sample
+   * is replaced. Admins only, written to the journal (agents cannot, D108).
+   */
+  archive(id: string, adminId: string): Promise<AdminQuestion> {
     return this.prisma.$transaction(async (tx) => {
       const question = await tx.question
         .findUniqueOrThrow({
-          where: { id },
-          select: { subjectId: true, status: true },
+          where: { id, deletedAt: null },
+          select: { subjectId: true, status: true, position: true },
         })
         .catch(notFound);
       if (question.status === "ARCHIVED")
         throw new ConflictException("The question is already archived");
-      await tx.question.update({
-        where: { id },
+      const { count } = await tx.question.updateMany({
+        where: { id, status: question.status },
         data: { status: "ARCHIVED", isSample: false },
       });
+      if (count !== 1)
+        throw new ConflictException("The question was changed meanwhile");
       await syncSamples(tx, question.subjectId);
+      await logAdminAction(tx, {
+        adminId,
+        action: "ARCHIVE_QUESTION",
+        targetType: "questions",
+        targetId: id,
+        details: { subjectId: question.subjectId, number: question.position },
+      });
       return tx.question.findUniqueOrThrow({
         where: { id },
         select: questionSelect,
       });
+    });
+  }
+
+  /**
+   * Puts an archived question back into new attempts (PUBLISHED; nothing is
+   * created as DRAFT). Refused for a question a fix replaced (the newer version
+   * is the live one, D53) and while another live question holds its number (D70).
+   */
+  restore(id: string, adminId: string): Promise<AdminQuestion> {
+    return this.prisma.$transaction(async (tx) => {
+      const question = await tx.question
+        .findUniqueOrThrow({
+          where: { id, deletedAt: null },
+          select: {
+            subjectId: true,
+            status: true,
+            position: true,
+            replacedBy: { select: { id: true } },
+          },
+        })
+        .catch(notFound);
+      if (question.status !== "ARCHIVED")
+        throw new ConflictException("The question is not archived");
+      if (question.replacedBy)
+        throw new ConflictException(
+          "A fix replaced this question; its newer version is the live one",
+        );
+      // Lock the subject's live questions so two restores cannot both pass (D70)
+      await tx.$queryRaw`SELECT id FROM subjects WHERE id = ${question.subjectId}::uuid FOR UPDATE`;
+      const taken = await tx.question.count({
+        where: {
+          subjectId: question.subjectId,
+          position: question.position,
+          status: { not: "ARCHIVED" },
+        },
+      });
+      if (taken)
+        throw new ConflictException(
+          `Another question already has number ${question.position}`,
+        );
+      const { count } = await tx.question.updateMany({
+        where: { id, status: "ARCHIVED", deletedAt: null },
+        data: { status: "PUBLISHED" },
+      });
+      if (count !== 1)
+        throw new ConflictException("The question was changed meanwhile");
+      await syncSamples(tx, question.subjectId);
+      await logAdminAction(tx, {
+        adminId,
+        action: "RESTORE_QUESTION",
+        targetType: "questions",
+        targetId: id,
+        details: { subjectId: question.subjectId, number: question.position },
+      });
+      return tx.question.findUniqueOrThrow({
+        where: { id },
+        select: questionSelect,
+      });
+    });
+  }
+
+  /**
+   * Permanent delete of an archived question (hybrid). If no attempt or duel
+   * used it and no fix points at it, the row and its options are removed.
+   * Otherwise history needs the row (attempts show its text and options), so
+   * it only gets `deleted_at`: hidden everywhere, never restored, while old
+   * results keep showing it unchanged.
+   */
+  remove(id: string, adminId: string): Promise<DeletedQuestion> {
+    return this.prisma.$transaction(async (tx) => {
+      const question = await tx.question
+        .findUniqueOrThrow({
+          where: { id, deletedAt: null },
+          select: {
+            subjectId: true,
+            status: true,
+            position: true,
+            replacedBy: { select: { id: true } },
+            _count: { select: { attemptQuestions: true, duelQuestions: true } },
+          },
+        })
+        .catch(notFound);
+      if (question.status !== "ARCHIVED")
+        throw new ConflictException(
+          "Archive the question before deleting it permanently",
+        );
+      const used =
+        !!question.replacedBy ||
+        question._count.attemptQuestions > 0 ||
+        question._count.duelQuestions > 0;
+      if (used) {
+        const { count } = await tx.question.updateMany({
+          where: { id, status: "ARCHIVED", deletedAt: null },
+          data: { deletedAt: new Date() },
+        });
+        if (count !== 1)
+          throw new ConflictException("The question was changed meanwhile");
+      } else {
+        await tx.questionOption.deleteMany({ where: { questionId: id } });
+        // Fails (FK) if an attempt or a fix started using it meanwhile: nothing is lost
+        await tx.question.delete({ where: { id } });
+      }
+      await logAdminAction(tx, {
+        adminId,
+        action: "DELETE_QUESTION",
+        targetType: "questions",
+        targetId: id,
+        details: {
+          subjectId: question.subjectId,
+          number: question.position,
+          removed: !used,
+        },
+      });
+      return { id, removed: !used };
     });
   }
 
@@ -141,16 +284,22 @@ export class QuestionsAdminService {
   ): Promise<void> {
     const row = await tx.agentSubject.findUnique({
       where: { agentId_subjectId: { agentId, subjectId } },
-      select: { agentId: true },
+      select: { subject: { select: { archivedAt: true, deletedAt: true } } },
     });
     if (!row)
       throw new ForbiddenException("This subject is not assigned to you");
+    // Archived or deleted subjects are not edited by agents
+    if (row.subject.archivedAt || row.subject.deletedAt)
+      throw new ForbiddenException("This subject is no longer available");
   }
 
   /** The agent's view of one question: same as the admin's, in assigned subjects only. */
   async getForAgent(agentId: string, id: string): Promise<AdminQuestion> {
     const { subjectId } = await this.prisma.question
-      .findUniqueOrThrow({ where: { id }, select: { subjectId: true } })
+      .findUniqueOrThrow({
+        where: { id, deletedAt: null },
+        select: { subjectId: true },
+      })
       .catch(notFound);
     await this.assertAgentSubject(this.prisma, agentId, subjectId);
     return this.get(id);

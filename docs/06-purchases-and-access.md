@@ -52,5 +52,6 @@ Uchala holatda ham `Purchase` yozuvi qoladi (hisobot uchun) va `SubjectAccess` b
 ## 4. Qaytarish va admin amallari tarixi ✅ (D38)
 
 - Qaytarishni faqat admin qiladi: xarid `REFUNDED` bo'ladi, kirish yopiladi (`revokedAt`), sabab va summa yoziladi.
-- Har bir admin amali (kirish berish, yopish, qaytarish, kod yaratish, akkauntni o'chirish) **AdminAction** jurnaliga yoziladi: kim, qachon, nima, qaysi yozuv ustida, izoh. Bu jurnal o'zgartirilmaydi va o'chirilmaydi.
+- Fan arxivlansa yoki butunlay o'chirilsa (D109), sotib olganlar ham unga kira olmaydi, lekin xarid va kirish qatorlari o'zgarmaydi: tiklanganda kirish qaytadi.
+- Har bir admin amali (kirish berish, yopish, qaytarish, kod yaratish, akkauntni o'chirish, fan va savolni arxivlash/tiklash/o'chirish) **AdminAction** jurnaliga yoziladi: kim, qachon, nima, qaysi yozuv ustida, izoh. Bu jurnal o'zgartirilmaydi va o'chirilmaydi.
 - Bir xarid qisman qaytarilmaydi (MVP).

@@ -157,7 +157,7 @@ export class QuestionImportService {
 
   private async read(subjectId: string, file: UploadedImport) {
     await this.prisma.subject
-      .findUniqueOrThrow({ where: { id: subjectId }, select: { id: true } })
+      .findUniqueOrThrow({ where: { id: subjectId, deletedAt: null }, select: { id: true } })
       .catch(notFound);
     const content = decodeUtf8(file.buffer);
     const format: "text" | "json" = /\.json$/i.test(file.originalname)

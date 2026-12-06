@@ -25,8 +25,9 @@ type Panel = "admin" | "agent";
 
 /**
  * Questions of a subject (D70): find one by its permanent number or text, then
- * fix it (a copy replaces it and keeps the number) or archive it. The agent
- * panel uses the same screen (D108): its own API, fix only, no import or archive.
+ * fix it (a copy replaces it and keeps the number) or archive it. An archived
+ * one can be restored or deleted for good (admins only). The agent panel uses
+ * the same screen (D108): its own API, fix only, no import, archive or delete.
  */
 export default function QuestionsAdmin({
   params,
@@ -194,20 +195,35 @@ function QuestionItem({
   panel: Panel;
   onChange: () => void;
 }) {
-  const [mode, setMode] = useState<"view" | "fix" | "archive">("view");
+  const [mode, setMode] = useState<"view" | "fix" | "archive" | "delete">(
+    "view",
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function archive() {
+  async function act(path: string, method: string, conflict: string) {
     setBusy(true);
-    const r = await adminApi<AdminQuestion>(
-      `/questions/${x.id}/archive`,
-      "POST",
-    );
+    const r = await adminApi<unknown>(path, method);
     setBusy(false);
-    if (!r.ok) return setError(r.error);
+    if (!r.ok) return setError(r.status === 409 ? conflict : r.error);
+    setError(null);
+    setMode("view");
     onChange();
   }
+  const archive = () =>
+    act(`/questions/${x.id}/archive`, "POST", "Savol allaqachon arxivda");
+  const restore = () =>
+    act(
+      `/questions/${x.id}/restore`,
+      "POST",
+      "Tiklab bo'lmadi: shu raqamda boshqa faol savol bor",
+    );
+  const remove = () =>
+    act(
+      `/questions/${x.id}`,
+      "DELETE",
+      "O'chirib bo'lmadi: savol arxivda emas. Sahifani yangilang",
+    );
 
   return (
     <div className={styles.question}>
@@ -290,6 +306,53 @@ function QuestionItem({
                       Arxivga
                     </button>
                   )}
+                </>
+              )}
+            </div>
+          )}
+          {x.status === "ARCHIVED" && panel === "admin" && (
+            <div className={styles.actions}>
+              {mode === "delete" ? (
+                <>
+                  <span className={styles.error}>
+                    Butunlay o&apos;chirilsinmi? Qaytarib bo&apos;lmaydi.
+                    Tugagan urinishlar va natijalar o&apos;zgarmaydi.
+                  </span>
+                  <button
+                    className={styles.buttonDanger}
+                    disabled={busy}
+                    onClick={() => void remove()}
+                  >
+                    Ha, o&apos;chirish
+                  </button>
+                  <button
+                    className={styles.ghost}
+                    onClick={() => setMode("view")}
+                  >
+                    Yo&apos;q
+                  </button>
+                </>
+              ) : (
+                <>
+                  {x.replacedBy ? (
+                    <span className={styles.hint}>
+                      Tuzatilgan nusxasi bor, tiklanmaydi
+                    </span>
+                  ) : (
+                    <button
+                      className={styles.ghost}
+                      disabled={busy}
+                      onClick={() => void restore()}
+                    >
+                      Tiklash
+                    </button>
+                  )}
+                  <button
+                    className={styles.dangerText}
+                    onClick={() => setMode("delete")}
+                  >
+                    Butunlay o&apos;chirish
+                  </button>
                 </>
               )}
             </div>

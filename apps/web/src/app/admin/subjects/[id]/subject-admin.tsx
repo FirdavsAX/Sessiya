@@ -2,18 +2,24 @@
 
 import { use, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   adminApi,
   subjectsHref,
   termLabel,
+  type Deleted,
   type Subject,
   type SubjectDetail,
   type SubjectSettings,
 } from "@/lib/admin";
 import { Field } from "../../universities/universities-admin";
+import { Sheet } from "../../sheet";
 import styles from "../../admin.module.css";
 
-/** One subject: details, exam settings (docs/05, D65)and publishing. */
+/**
+ * One subject: details, exam settings (docs/05, D65) and publishing. An
+ * archived subject is read-only: it can only be restored or deleted for good.
+ */
 export default function SubjectAdmin({
   params,
 }: {
@@ -39,17 +45,22 @@ export default function SubjectAdmin({
   if (!subject) return <p className={styles.muted}>Yuklanmoqda…</p>;
 
   const merge = (s: Subject) => setSubject((d) => d && { ...d, ...s });
-  const back = subjectsHref({
-    university: subject.university.id,
-    program: subject.term.program.id,
-    term: subject.term.id,
-  });
+  const back = subject.archivedAt
+    ? { href: "/admin/subjects/archived", label: "Arxiv" }
+    : {
+        href: subjectsHref({
+          university: subject.university.id,
+          program: subject.term.program.id,
+          term: subject.term.id,
+        }),
+        label: "Fanlar",
+      };
 
   return (
     <>
       <div className={styles.header}>
-        <Link href={back} className={styles.back}>
-          ← Fanlar
+        <Link href={back.href} className={styles.back}>
+          ← {back.label}
         </Link>
         <h1 className={styles.title}>{subject.name}</h1>
         <p className={styles.muted}>
@@ -58,6 +69,25 @@ export default function SubjectAdmin({
         </p>
       </div>
 
+      {subject.archivedAt ? (
+        <Archived subject={subject} onChange={merge} />
+      ) : (
+        <Active subject={subject} onChange={merge} />
+      )}
+    </>
+  );
+}
+
+function Active({
+  subject,
+  onChange: merge,
+}: {
+  subject: SubjectDetail;
+  onChange: (s: Subject) => void;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <>
       <Publish subject={subject} onChange={merge} />
       <section className={styles.card}>
         <div className={styles.cardHead}>
@@ -88,7 +118,180 @@ export default function SubjectAdmin({
       </section>
       <Details subject={subject} onChange={merge} />
       <Settings subject={subject} onChange={merge} />
+
+      <div className={styles.dangerZone}>
+        <span className={styles.muted}>
+          Fan endi kerak bo&apos;lmasa, avval arxivga o&apos;tkaziladi.
+        </span>
+        <button
+          type="button"
+          className={styles.dangerText}
+          onClick={() => setConfirm(true)}
+        >
+          Arxivga o&apos;tkazish
+        </button>
+      </div>
+      <Sheet
+        open={confirm}
+        title="Fanni arxivlash"
+        onClose={() => setConfirm(false)}
+      >
+        <ConfirmForm
+          text="Fan katalogdan, talabalarning fanlari ro'yxatidan va yangi testlardan darhol yo'qoladi; kodlar va kirish berish ishlamaydi. Xaridlar, to'lovlar, natijalar va ballar saqlanadi. Fanni arxivdan tiklasa, sotib olganlarga kirish qaytadi."
+          button="Arxivga o'tkazish"
+          path={`/subjects/${subject.id}/archive`}
+          method="POST"
+          onDone={(s) => {
+            setConfirm(false);
+            merge(s as Subject);
+          }}
+        />
+      </Sheet>
     </>
+  );
+}
+
+/** The archive view of one subject: restore it, or delete it for good. */
+function Archived({
+  subject,
+  onChange,
+}: {
+  subject: SubjectDetail;
+  onChange: (s: Subject) => void;
+}) {
+  const router = useRouter();
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function restore() {
+    setBusy(true);
+    const r = await adminApi<Subject>(`/subjects/${subject.id}/restore`, "POST");
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    setError(null);
+    onChange(r.data);
+  }
+
+  return (
+    <>
+      <section className={styles.card}>
+        <div className={styles.cardHead}>
+          <div>
+            <h2 className={styles.cardTitle}>
+              <span className={styles.badge}>Arxivda</span>
+            </h2>
+            <p className={styles.muted}>
+              Talabalarga ko&apos;rinmaydi, sotib olganlar ham kira olmaydi.
+              Xaridlar, natijalar va ballar saqlangan. Tiklansa, fan avvalgi
+              holatiga qaytadi (
+              {`${subject.isPublished ? "nashr qilingan" : "qoralama"}, ${subject.questionCount} savol`}
+              ).
+            </p>
+          </div>
+          <button
+            type="button"
+            className={styles.button}
+            disabled={busy}
+            onClick={() => void restore()}
+          >
+            Tiklash
+          </button>
+        </div>
+        {error && <p className={styles.error}>{error}</p>}
+      </section>
+      <div className={styles.dangerZone}>
+        <Link
+          href={`/admin/subjects/${subject.id}/questions`}
+          className={styles.ghostLink}
+        >
+          Savollar
+        </Link>
+        <button
+          type="button"
+          className={styles.dangerText}
+          onClick={() => setConfirm(true)}
+        >
+          Butunlay o&apos;chirish
+        </button>
+      </div>
+      <Sheet
+        open={confirm}
+        title="Fanni butunlay o'chirish"
+        onClose={() => setConfirm(false)}
+      >
+        <ConfirmForm
+          danger
+          text="Buni ortga qaytarib bo'lmaydi. Fan tarixi bo'lmasa (xarid, kod, urinish, duel), savollari bilan birga o'chadi. Tarixi bo'lsa, xaridlar, to'lovlar va natijalar o'zgarmaydi, fan esa hamma joydan butunlay yashiriladi. Fan nomi shu semestrda band bo'lib qoladi."
+          button="Butunlay o'chirish"
+          confirmText={subject.name}
+          path={`/subjects/${subject.id}`}
+          method="DELETE"
+          onDone={() => router.replace("/admin/subjects/archived")}
+        />
+      </Sheet>
+    </>
+  );
+}
+
+/** A warning and one button; a permanent action also asks to type the name. */
+function ConfirmForm({
+  text,
+  button,
+  path,
+  method,
+  danger,
+  confirmText,
+  onDone,
+}: {
+  text: string;
+  button: string;
+  path: string;
+  method: string;
+  danger?: boolean;
+  confirmText?: string;
+  onDone: (data: Subject | Deleted) => void;
+}) {
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const ready = !confirmText || typed.trim() === confirmText.trim();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    const r = await adminApi<Subject | Deleted>(path, method);
+    setBusy(false);
+    if (!r.ok)
+      return setError(
+        r.status === 409 ? "Holati o'zgargan. Sahifani yangilang" : r.error,
+      );
+    onDone(r.data);
+  }
+
+  return (
+    <form className={styles.sheetForm} onSubmit={submit}>
+      <p className={danger ? styles.noticeDanger : styles.notice}>{text}</p>
+      {confirmText && (
+        <Field label={`Tasdiqlash uchun fan nomini yozing: ${confirmText}`}>
+          <input
+            className={styles.input}
+            value={typed}
+            autoComplete="off"
+            onChange={(e) => setTyped(e.target.value)}
+          />
+        </Field>
+      )}
+      <button
+        type="submit"
+        className={danger ? styles.buttonDanger : styles.button}
+        disabled={!ready || busy}
+      >
+        {button}
+      </button>
+      {error && <p className={styles.error}>{error}</p>}
+    </form>
   );
 }
 

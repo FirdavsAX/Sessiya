@@ -1,8 +1,13 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from "@nestjs/common";
 import { z } from "zod";
 import { Prisma } from "../../generated/prisma/client.js";
 import { notFound, unique } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { logAdminAction } from "../access/admin-journal.js";
 import { syncSamples } from "../questions/question-samples.js";
 import { examTotalFor, PASS_PERCENT } from "./exam-rules.js";
 
@@ -67,6 +72,8 @@ const subjectSelect = {
   examTimeLimitMinutes: true,
   examMaxMultipleChoice: true,
   freeSampleCount: true,
+  /** Archived: closed for students, read-only for admins until restored */
+  archivedAt: true,
 } satisfies Prisma.SubjectSelect;
 export type AdminSubject = Omit<
   Prisma.SubjectGetPayload<{ select: typeof subjectSelect }>,
@@ -103,11 +110,33 @@ export interface AdminSubjectDetail extends AdminSubject {
 const DUPLICATE_SUBJECT = "This term already has a subject with this name";
 
 /**
- * Admin side of subjects (M3, D64). Nothing is deleted: an unpublished
- * subject is hidden from the catalog, but students who bought it keep access (D34).
+ * Admin side of subjects (M3, D64). An unpublished subject is hidden from
+ * the catalog, but students who bought it keep access (D34). Archiving closes
+ * it for everyone; only an archived subject can be deleted for good (D109).
  * Attempts copy the settings when they start, so a change affects new attempts only.
  */
 export type SubjectOption = { id: string; name: string; code: string | null; priceAmount: number; place: string };
+
+/** A row of the archive (admin "Arxiv" section). */
+export type ArchivedSubject = SubjectOption & { archivedAt: Date; questionCount: number };
+
+/** What a permanent delete did: removed the row, or hid it because history points at it. */
+export interface DeletedSubject {
+  id: string;
+  removed: boolean;
+}
+
+/** Live, not archived: the only subjects admins edit and pickers offer. */
+const ACTIVE = { archivedAt: null, deletedAt: null } as const;
+
+const placeSelect = {
+  programTerm: {
+    select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true } } } } },
+  },
+} satisfies Prisma.SubjectSelect;
+type PlaceRow = Prisma.SubjectGetPayload<{ select: typeof placeSelect }>;
+const placeOf = ({ programTerm: t }: PlaceRow): string =>
+  `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`;
 
 @Injectable()
 export class SubjectsAdminService {
@@ -116,20 +145,25 @@ export class SubjectsAdminService {
   /** Every subject for pickers (grant access, codes): name, price and where it belongs. */
   async options(): Promise<SubjectOption[]> {
     const rows = await this.prisma.subject.findMany({
-      select: {
-        id: true,
-        name: true,
-        code: true,
-        priceAmount: true,
-        programTerm: {
-          select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true } } } } },
-        },
-      },
+      where: ACTIVE,
+      select: { id: true, name: true, code: true, priceAmount: true, ...placeSelect },
       orderBy: [{ name: "asc" }],
     });
-    return rows.map(({ programTerm: t, ...s }) => ({
+    return rows.map(({ programTerm, ...s }) => ({ ...s, place: placeOf({ programTerm }) }));
+  }
+
+  /** Archived subjects, newest first; permanently deleted ones are not listed. */
+  async archived(): Promise<ArchivedSubject[]> {
+    const rows = await this.prisma.subject.findMany({
+      where: { archivedAt: { not: null }, deletedAt: null },
+      select: { id: true, name: true, code: true, priceAmount: true, archivedAt: true, ...placeSelect, ...counts },
+      orderBy: [{ archivedAt: "desc" }],
+    });
+    return rows.map(({ programTerm, _count, archivedAt, ...s }) => ({
       ...s,
-      place: `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`,
+      archivedAt: archivedAt!,
+      questionCount: _count.questions,
+      place: placeOf({ programTerm }),
     }));
   }
 
@@ -138,7 +172,8 @@ export class SubjectsAdminService {
       .findUniqueOrThrow({ where: { id: programTermId } })
       .catch(notFound);
     const rows = await this.prisma.subject.findMany({
-      where: { programTermId },
+      // Archived subjects live in the archive section
+      where: { programTermId, ...ACTIVE },
       select: { ...subjectSelect, ...counts },
       orderBy: { name: "asc" },
     });
@@ -173,7 +208,7 @@ export class SubjectsAdminService {
   async getSubject(id: string): Promise<AdminSubjectDetail> {
     const row = await this.prisma.subject
       .findUniqueOrThrow({
-        where: { id },
+        where: { id, deletedAt: null },
         select: {
           ...subjectSelect,
           ...counts,
@@ -214,15 +249,18 @@ export class SubjectsAdminService {
       this.prisma.$transaction(async (tx) => {
         const current = await tx.subject
           .findUniqueOrThrow({
-            where: { id },
+            where: { id, deletedAt: null },
             select: {
               examQuestionCount: true,
               examMaxMultipleChoice: true,
               isPublished: true,
+              archivedAt: true,
               ...counts,
             },
           })
           .catch(notFound);
+        if (current.archivedAt)
+          throw new ConflictException("Restore the subject before changing it");
         const questionCount =
           input.examQuestionCount ?? current.examQuestionCount;
         checkMultipleChoice(
@@ -257,6 +295,113 @@ export class SubjectsAdminService {
       }),
     );
     return withCounts(row);
+  }
+
+  /**
+   * Archives a subject: it leaves the catalog, "my subjects", new attempts,
+   * duels, codes and grants at once (backend checks, OPEN_SUBJECT). Purchases,
+   * access rows, results and points are not touched, so restoring opens it
+   * again for those who bought it. `is_published` is not changed.
+   */
+  archive(id: string, adminId: string): Promise<AdminSubject> {
+    return this.prisma.$transaction(async (tx) => {
+      const subject = await tx.subject
+        .findUniqueOrThrow({ where: { id, deletedAt: null }, select: { name: true, archivedAt: true } })
+        .catch(notFound);
+      if (subject.archivedAt) throw new ConflictException("The subject is already archived");
+      const { count } = await tx.subject.updateMany({ where: { id, ...ACTIVE }, data: { archivedAt: new Date() } });
+      if (count !== 1) throw new ConflictException("The subject was changed meanwhile");
+      await logAdminAction(tx, {
+        adminId,
+        action: "ARCHIVE_SUBJECT",
+        targetType: "subjects",
+        targetId: id,
+        details: { name: subject.name },
+      });
+      return withCounts(await tx.subject.findUniqueOrThrow({ where: { id }, select: { ...subjectSelect, ...counts } }));
+    });
+  }
+
+  /** Back from the archive, as it was before (published or not, same access rows). */
+  restore(id: string, adminId: string): Promise<AdminSubject> {
+    return this.prisma.$transaction(async (tx) => {
+      const subject = await tx.subject
+        .findUniqueOrThrow({ where: { id, deletedAt: null }, select: { name: true, archivedAt: true } })
+        .catch(notFound);
+      if (!subject.archivedAt) throw new ConflictException("The subject is not archived");
+      const { count } = await tx.subject.updateMany({
+        where: { id, archivedAt: { not: null }, deletedAt: null },
+        data: { archivedAt: null },
+      });
+      if (count !== 1) throw new ConflictException("The subject was changed meanwhile");
+      await logAdminAction(tx, {
+        adminId,
+        action: "RESTORE_SUBJECT",
+        targetType: "subjects",
+        targetId: id,
+        details: { name: subject.name },
+      });
+      return withCounts(await tx.subject.findUniqueOrThrow({ where: { id }, select: { ...subjectSelect, ...counts } }));
+    });
+  }
+
+  /**
+   * Permanent delete of an archived subject (hybrid). With no purchases,
+   * access, codes, sales, attempts, practice results or duels, the subject is
+   * removed with its topics, questions, options and agent assignments.
+   * Otherwise those records need it, so it only gets `deleted_at`: hidden
+   * everywhere and never restored; purchases, payments, results and points
+   * stay as they are. Its name stays taken in its term.
+   */
+  remove(id: string, adminId: string): Promise<DeletedSubject> {
+    return this.prisma.$transaction(async (tx) => {
+      const subject = await tx.subject
+        .findUniqueOrThrow({
+          where: { id, deletedAt: null },
+          select: {
+            name: true,
+            archivedAt: true,
+            _count: {
+              select: {
+                purchases: true,
+                access: true,
+                codes: true,
+                agentSales: true,
+                attempts: true,
+                practiceSummaries: true,
+                duels: true,
+              },
+            },
+          },
+        })
+        .catch(notFound);
+      if (!subject.archivedAt) throw new ConflictException("Archive the subject before deleting it permanently");
+      const history = Object.values(subject._count).some((n) => n > 0);
+      // Assignments are rights, not history: they go either way
+      await tx.agentSubject.deleteMany({ where: { subjectId: id } });
+      if (history) {
+        const { count } = await tx.subject.updateMany({
+          where: { id, archivedAt: { not: null }, deletedAt: null },
+          data: { deletedAt: new Date() },
+        });
+        if (count !== 1) throw new ConflictException("The subject was changed meanwhile");
+      } else {
+        await tx.questionOption.deleteMany({ where: { question: { subjectId: id } } });
+        await tx.question.updateMany({ where: { subjectId: id, replacesId: { not: null } }, data: { replacesId: null } });
+        await tx.question.deleteMany({ where: { subjectId: id } });
+        await tx.topic.deleteMany({ where: { subjectId: id } });
+        // Fails (FK) if a purchase or attempt appeared meanwhile: nothing is lost
+        await tx.subject.delete({ where: { id } });
+      }
+      await logAdminAction(tx, {
+        adminId,
+        action: "DELETE_SUBJECT",
+        targetType: "subjects",
+        targetId: id,
+        details: { name: subject.name, removed: !history },
+      });
+      return { id, removed: !history };
+    });
   }
 }
 

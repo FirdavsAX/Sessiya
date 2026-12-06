@@ -39,9 +39,23 @@ export type Subject = SubjectSettings & {
   /** Whole so'm */
   priceAmount: number;
   isPublished: boolean;
+  /** Archived: closed for students and read-only until restored */
+  archivedAt: string | null;
   /** Published questions; publishing needs at least examQuestionCount (D69) */
   questionCount: number;
 };
+/** A row of the subjects archive. */
+export type ArchivedSubject = {
+  id: string;
+  name: string;
+  code: string | null;
+  priceAmount: number;
+  place: string;
+  archivedAt: string;
+  questionCount: number;
+};
+/** A permanent delete: removed, or hidden for good because history needs it. */
+export type Deleted = { id: string; removed: boolean };
 export type SubjectDetail = Subject & {
   term: {
     id: string;
@@ -353,6 +367,8 @@ export type AdminQuestion = {
   explanation: string | null;
   isSample: boolean;
   replacesId: string | null;
+  /** The fix that replaced it (D53): such an archived question cannot be restored */
+  replacedBy: { id: string } | null;
   createdAt: string;
   /** Who made this version (D108); null on older rows */
   createdBy: { id: string; displayName: string; role: Role } | null;

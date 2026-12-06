@@ -10,6 +10,7 @@ import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { openAccess } from './access-admin.service.js';
+import { OPEN_SUBJECT } from './access.service.js';
 import { FailedAttempts, newCode, normalizeCode } from './activation-code.js';
 import { logAdminAction } from './admin-journal.js';
 
@@ -84,8 +85,12 @@ export class CodesService {
    */
   create(adminId: string, subjectId: string, { count, expiresAt }: CreateCodes): Promise<AdminCode[]> {
     return this.prisma.$transaction(async (tx) => {
-      const subject = await tx.subject.findUnique({ where: { id: subjectId }, select: { priceAmount: true } });
-      if (!subject) throw new NotFoundException();
+      const subject = await tx.subject.findUnique({
+        where: { id: subjectId },
+        select: { priceAmount: true, archivedAt: true, deletedAt: true },
+      });
+      if (!subject || subject.deletedAt) throw new NotFoundException();
+      if (subject.archivedAt) throw new ConflictException('The subject is archived');
       const codes = new Set<string>();
       // A clash with an existing code is very unlikely; skip it and draw again.
       for (let round = 0; codes.size < count && round < 5; round++) {
@@ -205,7 +210,7 @@ export class CodesService {
     const row = code
       ? await this.prisma.activationCode.findUnique({
           where: { code },
-          include: { subject: { select: { name: true } } },
+          include: { subject: { select: { name: true, archivedAt: true, deletedAt: true } } },
         })
       : null;
     if (!row) {
@@ -228,6 +233,10 @@ export class CodesService {
       this.failed.fail(userId);
       throw new HttpException('Code expired', HttpStatus.GONE);
     }
+    // Not a wrong guess: the code is right but its subject was archived or deleted
+    if (row.subject.archivedAt || row.subject.deletedAt) {
+      throw new HttpException('This subject is no longer available', HttpStatus.GONE);
+    }
 
     await this.prisma.$transaction(async (tx) => {
       const purchase = await tx.purchase.create({
@@ -238,6 +247,7 @@ export class CodesService {
           id: row.id,
           redeemedAt: null,
           revokedAt: null,
+          subject: OPEN_SUBJECT,
           OR: [{ expiresAt: null }, { expiresAt: { gt: purchase.paidAt } }],
         },
         data: { redeemedAt: purchase.paidAt, redeemedById: userId, purchaseId: purchase.id },

@@ -1,0 +1,191 @@
+// Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
+import { ConflictException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
+import { DbFixture } from '../../test/db-fixtures.js';
+import { AccessService } from '../access/access.service.js';
+import { CodesService } from '../access/codes.service.js';
+import { SHADOW_USABLE } from '../attempts/attempts.service.js';
+import { CatalogService } from '../catalog/catalog.service.js';
+import { QuestionsAdminService } from '../questions/questions-admin.service.js';
+import { SubjectsAdminService } from './subjects-admin.service.js';
+
+const url = process.env.TEST_DATABASE_URL;
+
+describe.skipIf(!url)('Archive and permanent delete (database)', () => {
+  let db: DbFixture;
+  let subjects: SubjectsAdminService;
+  let questions: QuestionsAdminService;
+  let access: AccessService;
+  let catalog: CatalogService;
+  let codes: CodesService;
+
+  beforeAll(() => {
+    db = new DbFixture(url!);
+    subjects = new SubjectsAdminService(db.prisma);
+    questions = new QuestionsAdminService(db.prisma);
+    access = new AccessService(db.prisma);
+    catalog = new CatalogService(db.prisma, access);
+    codes = new CodesService(db.prisma);
+  });
+  afterAll(() => db.cleanup());
+
+  const attemptWith = (userId: string, subjectId: string, questionId: string, optionIds: string[]) =>
+    db.prisma.testAttempt.create({
+      data: {
+        userId,
+        subjectId,
+        mode: 'PRACTICE',
+        status: 'COMPLETED',
+        configSnapshot: {},
+        totalQuestions: 1,
+        maxScore: 1.2,
+        score: 1.2,
+        scorePercent: 100,
+        finishedAt: new Date(),
+        questions: { create: { position: 1, questionId, optionOrder: optionIds, selectedOptionIds: [optionIds[0]] } },
+      },
+    });
+
+  it('archiving closes a bought subject everywhere; restoring opens it again; purchases stay', async () => {
+    const [admin, student] = await Promise.all([db.user('ADMIN', 'Admin'), db.user()]);
+    await db.profile(student.id);
+    const subject = await db.subject('Fiziologiya', 50_000, true);
+    const purchase = await db.prisma.purchase.create({
+      data: { userId: student.id, subjectId: subject.id, amount: 50_000, source: 'MANUAL' },
+    });
+    await db.prisma.subjectAccess.create({
+      data: { userId: student.id, subjectId: subject.id, source: 'PURCHASE', purchaseId: purchase.id },
+    });
+    expect(await access.hasAccess(student.id, subject.id)).toBe(true);
+
+    expect((await subjects.archive(subject.id, admin.id)).archivedAt).not.toBeNull();
+    expect(await access.hasAccess(student.id, subject.id)).toBe(false);
+    expect(await access.isListed(subject.id)).toBe(false);
+    expect((await catalog.mine(student.id)).map((s) => s.id)).not.toContain(subject.id);
+    expect((await catalog.catalog(student.id)).map((s) => s.id)).not.toContain(subject.id);
+    await expect(catalog.subject(student.id, subject.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(access.forMode(student.id, subject.id, 'EXAM_SIMULATION')).rejects.toBeInstanceOf(ForbiddenException);
+    // Admins: not editable, not in pickers, listed in the archive
+    await expect(subjects.updateSubject(subject.id, { name: 'X' })).rejects.toBeInstanceOf(ConflictException);
+    expect((await subjects.options()).map((s) => s.id)).not.toContain(subject.id);
+    expect((await subjects.archived()).map((s) => s.id)).toContain(subject.id);
+    await expect(subjects.archive(subject.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
+    // Records are untouched
+    expect(await db.prisma.purchase.findUniqueOrThrow({ where: { id: purchase.id } })).toMatchObject({ status: 'PAID' });
+    expect(
+      await db.prisma.subjectAccess.findUniqueOrThrow({
+        where: { userId_subjectId: { userId: student.id, subjectId: subject.id } },
+      }),
+    ).toMatchObject({ revokedAt: null });
+
+    expect((await subjects.restore(subject.id, admin.id)).archivedAt).toBeNull();
+    expect(await access.hasAccess(student.id, subject.id)).toBe(true);
+    expect((await catalog.mine(student.id)).map((s) => s.id)).toContain(subject.id);
+    const log = await db.prisma.adminAction.findMany({ where: { adminId: admin.id }, orderBy: { createdAt: 'asc' } });
+    expect(log.map((l) => [l.action, l.targetId])).toEqual([
+      ['ARCHIVE_SUBJECT', subject.id],
+      ['RESTORE_SUBJECT', subject.id],
+    ]);
+  });
+
+  it('refuses codes and grants for an archived subject', async () => {
+    const [admin, student] = await Promise.all([db.user('ADMIN', 'Admin'), db.user()]);
+    const subject = await db.subject('Kimyo');
+    const [c] = await codes.create(admin.id, subject.id, { count: 1 });
+    await subjects.archive(subject.id, admin.id);
+    await expect(codes.create(admin.id, subject.id, { count: 1 })).rejects.toBeInstanceOf(ConflictException);
+    const err = await codes.redeem(student.id, { code: c.code, subjectId: subject.id }).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(HttpException);
+    expect((err as HttpException).getStatus()).toBe(410);
+    expect(await db.prisma.purchase.count({ where: { userId: student.id } })).toBe(0);
+  });
+
+  it('deletes a subject only when archived: removed without history, hidden for good with it', async () => {
+    const [admin, student] = await Promise.all([db.user('ADMIN', 'Admin'), db.user()]);
+    const empty = await db.subject('Bo‘sh');
+    const topic = await db.prisma.topic.create({ data: { subjectId: empty.id, name: 'T', position: 1 } });
+    await db.question(empty.id, 1, [true, false], null, { topicId: topic.id });
+    await expect(subjects.remove(empty.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
+    await subjects.archive(empty.id, admin.id);
+    expect(await subjects.remove(empty.id, admin.id)).toEqual({ id: empty.id, removed: true });
+    expect(await db.prisma.subject.count({ where: { id: empty.id } })).toBe(0);
+    expect(await db.prisma.question.count({ where: { subjectId: empty.id } })).toBe(0);
+
+    const sold = await db.subject('Sotilgan');
+    const q = await db.question(sold.id, 1, [true, false]);
+    const purchase = await db.prisma.purchase.create({
+      data: { userId: student.id, subjectId: sold.id, amount: 50_000, source: 'MANUAL' },
+    });
+    await db.prisma.subjectAccess.create({
+      data: { userId: student.id, subjectId: sold.id, source: 'PURCHASE', purchaseId: purchase.id },
+    });
+    const attempt = await attemptWith(student.id, sold.id, q.id, q.options.map((o) => o.id));
+    await subjects.archive(sold.id, admin.id);
+    expect(await subjects.remove(sold.id, admin.id)).toEqual({ id: sold.id, removed: false });
+    expect((await db.prisma.subject.findUniqueOrThrow({ where: { id: sold.id } })).deletedAt).not.toBeNull();
+    expect(await db.prisma.purchase.count({ where: { id: purchase.id } })).toBe(1);
+    expect(await db.prisma.attemptQuestion.count({ where: { attemptId: attempt.id } })).toBe(1);
+    expect(await access.hasAccess(student.id, sold.id)).toBe(false);
+    expect((await subjects.archived()).map((s) => s.id)).not.toContain(sold.id);
+    await expect(subjects.getSubject(sold.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(subjects.restore(sold.id, admin.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(subjects.remove(sold.id, admin.id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('questions: archive, restore, and delete only when archived; history keeps a used one', async () => {
+    const [admin, student] = await Promise.all([db.user('ADMIN', 'Admin'), db.user()]);
+    const subject = await db.subject('Biologiya');
+    const unused = await db.question(subject.id, 1, [true, false]);
+    const used = await db.question(subject.id, 2, [true, false]);
+    const attempt = await attemptWith(student.id, subject.id, used.id, used.options.map((o) => o.id));
+
+    await expect(questions.remove(unused.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
+    await questions.archive(unused.id, admin.id);
+    expect(await questions.restore(unused.id, admin.id)).toMatchObject({ status: 'PUBLISHED' });
+    await expect(questions.restore(unused.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
+    await questions.archive(unused.id, admin.id);
+    expect(await questions.remove(unused.id, admin.id)).toEqual({ id: unused.id, removed: true });
+    expect(await db.prisma.question.count({ where: { id: unused.id } })).toBe(0);
+
+    await questions.archive(used.id, admin.id);
+    expect(await questions.remove(used.id, admin.id)).toEqual({ id: used.id, removed: false });
+    const kept = await db.prisma.question.findUniqueOrThrow({ where: { id: used.id }, include: { options: true } });
+    expect(kept.deletedAt).not.toBeNull();
+    expect(kept.options).toHaveLength(2);
+    expect(await db.prisma.attemptQuestion.count({ where: { attemptId: attempt.id, questionId: used.id } })).toBe(1);
+    expect((await questions.list(subject.id, {})).items.map((x) => x.id)).not.toContain(used.id);
+    await expect(questions.restore(used.id, admin.id)).rejects.toBeInstanceOf(NotFoundException);
+
+    const actions = await db.prisma.adminAction.findMany({ where: { adminId: admin.id }, select: { action: true } });
+    expect(actions.map((a) => a.action).sort()).toEqual(
+      ['ARCHIVE_QUESTION', 'ARCHIVE_QUESTION', 'ARCHIVE_QUESTION', 'DELETE_QUESTION', 'DELETE_QUESTION', 'RESTORE_QUESTION'].sort(),
+    );
+  });
+
+  it('does not restore a question a fix replaced, nor over a live one with its number', async () => {
+    const admin = await db.user('ADMIN', 'Admin');
+    const subject = await db.subject('Tarix');
+    const q = await db.question(subject.id, 1, [true, false]);
+    const fixed = await questions.fix(q.id, { text: 'Tuzatilgan?', options: [{ text: 'a', correct: true }, { text: 'b', correct: false }] }, { id: admin.id, agent: false });
+    await expect(questions.restore(q.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
+    // A replaced question still serves a Shadow (D53); an admin-archived one does not
+    const other = await db.question(subject.id, 2, [true, false]);
+    await questions.archive(other.id, admin.id);
+    const usable = await db.prisma.question.findMany({ where: { subjectId: subject.id, ...SHADOW_USABLE }, select: { id: true } });
+    expect(usable.map((u) => u.id).sort()).toEqual([q.id, fixed.id].sort());
+    // Number 2 taken by a new live question: restore refused
+    await db.question(subject.id, 2, [true, false]);
+    await expect(questions.restore(other.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('agents cannot see or fix questions of an archived subject', async () => {
+    const [admin, agent] = await Promise.all([db.user('ADMIN', 'Admin'), db.user('AGENT', 'Agent')]);
+    const subject = await db.subject('Agentli');
+    const q = await db.question(subject.id, 1, [true, false]);
+    await db.prisma.agentSubject.create({ data: { agentId: agent.id, subjectId: subject.id, assignedById: admin.id } });
+    await subjects.archive(subject.id, admin.id);
+    await expect(questions.listForAgent(agent.id, subject.id, {})).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      questions.fix(q.id, { text: 'Yangi?', options: [{ text: 'a', correct: true }, { text: 'b', correct: false }] }, { id: agent.id, agent: true }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});
