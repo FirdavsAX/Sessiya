@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getExamActive, getMe, getSubject } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import EndlessCard from './endless-card';
 import PracticeCard from './practice-card';
 import ExamCard from './exam-card';
@@ -25,7 +26,7 @@ export default function SubjectPage({ params }: PageProps<'/fanlar/[id]'>) {
 
 async function Subject({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, me] = await Promise.all([params, getMe()]);
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   if (!me.profileCompleted) redirect('/onboarding');
   const subject = await getSubject(id);
   if (!subject) notFound();

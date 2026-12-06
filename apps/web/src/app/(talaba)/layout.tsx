@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { getMe } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import { TopBar } from '../student-ui';
 import TabNav from './tab-nav';
 import styles from '../student.module.css';
@@ -17,7 +18,7 @@ export default function StudentLayout({ children }: LayoutProps<'/'>) {
 
 async function StudentGate({ children }: { children: React.ReactNode }) {
   const me = await getMe();
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   if (!me.profileCompleted) redirect('/onboarding');
   return (
     <div className={styles.shell}>

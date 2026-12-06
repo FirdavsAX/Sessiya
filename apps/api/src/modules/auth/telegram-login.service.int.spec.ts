@@ -76,8 +76,8 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
 
     await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(4000));
     expect(bot.answers).toEqual([BOT_TEXT.confirmed]);
-    // The confirmed message gets a button back to the site's login page.
-    expect(bot.edits).toEqual([{ text: BOT_TEXT.confirmed, url: 'https://sessiya.example/login' }]);
+    // The confirmed message gets a button back to the site's login page, with a one-time handoff token.
+    expect(bot.edits).toEqual([{ text: BOT_TEXT.confirmed, url: expect.stringMatching(/^https:\/\/sessiya\.example\/login\?h=[A-Za-z0-9_-]{43}$/) }]);
 
     const result = await login.check(secret, {}, at(5000));
     expect(result.status).toBe('ok');
@@ -89,6 +89,32 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(7000));
     expect(bot.answers.at(-1)).toBe(BOT_TEXT.expired);
     expect(bot.edits.at(-1)).toEqual({ text: BOT_TEXT.expired, url: undefined });
+  });
+
+  const handoffOf = () => new URL(bot.edits.at(-1)!.url!).searchParams.get('h')!;
+
+  it('signs in the browser the bot button opens, once, and returns to the wanted page (D102)', async () => {
+    const { secret, url: link } = await login.start(base, '/fanlar/abc?tab=katalog');
+    await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(1000));
+    const handoff = handoffOf();
+
+    const result = await login.handoff(handoff, {}, at(2000));
+    expect(result).toMatchObject({ status: 'ok', returnTo: '/fanlar/abc?tab=katalog' });
+    expect(await login.handoff(handoff, {}, at(3000))).toEqual({ status: 'gone' });
+    // The browser that started the login still finishes it with its own cookie.
+    expect((await login.check(secret, {}, at(4000))).status).toBe('ok');
+  });
+
+  it('drops an unsafe return path and expires the handoff token (D102)', async () => {
+    const { url: link } = await login.start(base, 'https://evil.example/');
+    await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(1000));
+    const handoff = handoffOf();
+    expect(await login.handoff(handoff, {}, at(1000 + LOGIN_REQUEST_TTL_MS))).toEqual({ status: 'gone' });
+    expect(await login.handoff('x'.repeat(43), {}, at(2000))).toEqual({ status: 'gone' });
+
+    const second = await login.start(base, '//evil.example');
+    await login.handleUpdate(pressConfirm(`login:${codeOf(second.url)}`), at(1000));
+    expect(await login.handoff(handoffOf(), {}, at(2000))).toMatchObject({ status: 'ok', returnTo: '/' });
   });
 
   it('rejects expired requests and unknown secrets', async () => {

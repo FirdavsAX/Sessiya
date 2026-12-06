@@ -11,13 +11,15 @@
 
 ### Oqim
 
-1. Talaba "Telegram orqali kirish" tugmasini bosadi. API bir martalik kirish so'rovi yaratadi: maxfiy kalit brauzerga `HttpOnly` cookie (`__Host-tglogin`) bo'lib yoziladi, bazada faqat SHA-256 xeshi saqlanadi; brauzerga `t.me/<bot>?start=<kod>` havolasi qaytadi. So'rov 5 daqiqa amal qiladi.
+0. Kirmagan foydalanuvchi himoyalangan sahifani ochsa (masalan, Telegram'da ulashilgan havola), `/login?next=<sahifa>` ga yo'naltiriladi (D102).
+1. Talaba "Telegram orqali kirish" tugmasini bosadi. API bir martalik kirish so'rovi yaratadi: maxfiy kalit brauzerga `HttpOnly` cookie (`__Host-tglogin`) bo'lib yoziladi, bazada faqat SHA-256 xeshi saqlanadi; `next` (faqat shu saytdagi yo'l) so'rovga yoziladi; brauzerga `t.me/<bot>?start=<kod>` havolasi qaytadi. So'rov 5 daqiqa amal qiladi.
 2. Telegram'da bot ochiladi, talaba **Start** bosadi. Bot "Kirishni tasdiqlash" tugmali xabar yuboradi.
-3. Talaba tasdiqlaydi. Telegram bu bosishni webhook orqali API'ga yuboradi (`X-Telegram-Bot-Api-Secret-Token` sarlavhasi tekshiriladi). Telegram `id` bo'yicha foydalanuvchi topiladi yoki yangisi yaratiladi va so'rovga bog'lanadi. Bot xabarni "Kirish tasdiqlandi" ga almashtiradi va `WEB_URL` berilgan bo'lsa "🌐 Saytga qaytish" tugmasini qo'shadi: u saytning `/login` sahifasini ochadi.
-4. Sayt sahifasi shu vaqt davomida har 2 soniyada so'rov holatini tekshiradi (cookie bilan). Tasdiqlangan so'rov **bir marta** sessiyaga almashtiriladi va sessiya cookie'si o'rnatiladi. `/login` ochilganda ham (masalan, botdagi tugma yangi tabda ochsa) avval shu tekshiruv bajariladi, shuning uchun talaba darhol kiradi. Telefonda Telegram havolani o'zining ichki brauzerida ochsa, u asosiy brauzer cookie'larini ko'rmaydi: bunday holda talaba brauzerga o'zi qaytadi.
-5. Profil to'ldirilmagan bo'lsa, talaba profil (onboarding) sahifasiga yo'naltiriladi.
+3. Talaba tasdiqlaydi. Telegram bu bosishni webhook orqali API'ga yuboradi (`X-Telegram-Bot-Api-Secret-Token` sarlavhasi tekshiriladi). Telegram `id` bo'yicha foydalanuvchi topiladi yoki yangisi yaratiladi va so'rovga bog'lanadi. Bot xabarni "Kirish tasdiqlandi" ga almashtiradi va `WEB_URL` berilgan bo'lsa "🌐 Saytga qaytish" tugmasini qo'shadi: u `/login?h=<bir martalik token>` ni ochadi (D102).
+4. Kirishni boshlagan sahifa shu vaqt davomida har 2 soniyada so'rov holatini tekshiradi (cookie bilan). Tasdiqlangan so'rov **bir marta** sessiyaga almashtiriladi, sessiya cookie'si o'rnatiladi va talaba `next` sahifasiga o'tadi.
+5. Botdagi tugma Telegram tanlagan brauzerda ochiladi — ko'pincha boshqa brauzer (telefonda Telegram'ning ichki brauzeri yoki tizim brauzeri); Telegram kirishni boshlagan tabni qayta ocha olmaydi. Shuning uchun `/login?h=` sahifasi: avval shu brauzer cookie'si bilan tekshiradi (tugma o'sha brauzerda ochilsa, ikkinchi sessiya ochilmaydi), bo'lmasa tokenni `POST /api/auth/telegram/handoff` orqali sessiyaga almashtiradi va `next` sahifasiga o'tadi. Token tasdiqdan keyin 5 daqiqa, bir marta ishlaydi; eskirgan yoki ishlatilgan bo'lsa "Kirish havolasi eskirgan yoki ishlatilgan" ko'rsatiladi va yangi kirish tugmasi tayyorlanadi.
+6. Profil to'ldirilmagan bo'lsa, talaba profil (onboarding) sahifasiga yo'naltiriladi.
 
-Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, havolani ko'rgan boshqa odam u orqali sessiya ola olmaydi. Bot xabari talabaga tugmani faqat o'zi saytda kirishni boshlagan bo'lsa bosishni eslatadi.
+Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, `t.me` havolasini ko'rgan boshqa odam u orqali sessiya ola olmaydi. Botdagi tugma tokeni faqat tasdiqlagan talabaning shaxsiy chatida ko'rinadi; xabar 5 daqiqa ichida boshqaga yuborilsa, u bir marta kira oladi — shuning uchun token qisqa muddatli va bir martalik. Bot xabari talabaga tugmani faqat o'zi saytda kirishni boshlagan bo'lsa bosishni eslatadi.
 
 ## 2. Sessiyalar ✅ (D52, P4)
 
