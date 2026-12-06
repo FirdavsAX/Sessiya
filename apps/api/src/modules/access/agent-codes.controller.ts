@@ -22,11 +22,6 @@ import {
 export class AgentCodesAdminController {
   constructor(private readonly agentCodes: AgentCodesService) {}
 
-  @Get('agents')
-  agents() {
-    return this.agentCodes.agents();
-  }
-
   @Post('activation-codes/assign')
   @HttpCode(200)
   assign(@CurrentAuth() auth: AuthContext, @Body({ schema: assignCodesSchema }) body: AssignCodes) {

@@ -107,6 +107,8 @@ export class DbFixture {
     await p.adminAction.deleteMany({ where: { OR: [{ adminId: users }, { targetUserId: users }] } });
     await p.subjectAccess.deleteMany({ where: { userId: users } });
     const codes = { OR: [{ createdById: users }, { redeemedById: users }, { agentId: users }] };
+    await p.agentHandover.deleteMany({ where: { agentId: users, reversesId: { not: null } } });
+    await p.agentHandover.deleteMany({ where: { OR: [{ agentId: users }, { receivedById: users }] } });
     await p.agentSale.deleteMany({ where: { OR: [{ agentId: users }, { customerId: users }, { code: codes }] } });
     await p.activationCode.deleteMany({ where: codes });
     await p.purchase.deleteMany({ where: { userId: users } });

@@ -35,6 +35,13 @@ Uchala holatda ham `Purchase` yozuvi qoladi (hisobot uchun) va `SubjectAccess` b
 - Sotuv yozuvi o'chirilmaydi. Xato sotuvni admin kod ishlatilmaguncha bekor qiladi (sabab bilan, jurnalga).
 - Admin tarqatgan (agentsiz) kod oldingidek ishlaydi, sotuv yozilmaydi.
 
+### Agent moliyasi ✅ (D107)
+
+- **Sotuv summasi** (agent qarzi): amaldagi hamma sotuvlar, qo'lda va avtomatik. **Pul tasdiqlanmagan**: avtomatik sotuvlardan agent hali "Pulni oldim" demaganlari.
+- **Topshirilgan**: admin agentdan olgan naqd pul (`agent_handovers`). Admin qoldiqdan ko'p yoza olmaydi. Xato yozuv "Bekor qilish" bilan teskari qator orqali tuzatiladi.
+- **Qoldiq** = sotuv summasi − topshirilgan. Davr filtri (bugun, shu oy) sotuv va topshirilganga ta'sir qiladi, qoldiq doim butun davr uchun.
+- Agent: `/agent/hisobot` (ko'rsatkichlar, sotuvlar, topshiriqlar, fan va kun bo'yicha), `/agent/mijozlar`. Admin: `/admin/agents` va `/admin/agents/[id]` (sotuvni bekor qilish, kodni qaytarib olish, pul qabul qilish).
+
 ## 3. To'lov provayderlariga tayyorlik ✅ (D31)
 
 - `Purchase.source`: hozir `MANUAL` va `ACTIVATION_CODE`. Click qo'shilganda kerakli maydonlar o'sha vazifada qo'shiladi; oldindan to'lov provayderi abstraksiyasi qilinmaydi.

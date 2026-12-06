@@ -191,6 +191,8 @@ export type AdminActionType =
   | "ASSIGN_CODES"
   | "UNASSIGN_CODES"
   | "CANCEL_SALE"
+  | "RECORD_HANDOVER"
+  | "REVERSE_HANDOVER"
   | "CHANGE_ROLE"
   | "BLOCK_USER"
   | "UNBLOCK_USER"
@@ -238,7 +240,67 @@ export type AdminCode = {
   sales: { id: string; source: SaleSource; soldAt: string; note: string | null; cashConfirmedAt: string | null }[];
 };
 export type SaleSource = "AGENT" | "REDEMPTION";
-export type AgentOption = { id: string; displayName: string; telegramUsername: string | null; unsold: number };
+/** Money of one agent (D107): live sales only. */
+export type AgentTotals = {
+  soldAmount: number;
+  soldCount: number;
+  manualCount: number;
+  autoCount: number;
+  unconfirmedAmount: number;
+  unconfirmedCount: number;
+  redeemedCount: number;
+  handedOver: number;
+};
+/** GET /admin/agents: agents now, and former agents with sales on record. */
+export type AgentRow = AgentTotals & {
+  id: string;
+  displayName: string;
+  telegramUsername: string | null;
+  /** Can get codes: an AGENT now, not blocked */
+  active: boolean;
+  /** Sold minus handed over, all time */
+  balance: number;
+  unsold: number;
+};
+export type AgentSummary = AgentTotals & {
+  balance: number;
+  unsold: number;
+  expiredUnsold: number;
+  bySubject: { subject: { id: string; name: string }; count: number; amount: number }[];
+  byDay: { day: string; count: number; amount: number }[];
+};
+export type AgentSaleRow = {
+  id: string;
+  amount: number;
+  source: SaleSource;
+  soldAt: string;
+  note: string | null;
+  cashConfirmedAt: string | null;
+  redeemedAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
+  /** Masked */
+  code: { id: string; code: string };
+  subject: { id: string; name: string };
+  customer: { displayName: string; telegramUsername: string | null } | null;
+};
+export type AgentCustomer = {
+  id: string;
+  redeemedAt: string;
+  source: SaleSource;
+  subject: { id: string; name: string };
+  customer: { id: string; displayName: string; telegramUsername: string | null; university: string | null };
+};
+export type AgentHandover = {
+  id: string;
+  /** Negative on a reversing row */
+  amount: number;
+  receivedAt: string;
+  note: string | null;
+  reversesId: string | null;
+  receivedBy: { id: string; displayName: string };
+  reversedBy: { id: string } | null;
+};
 export type CodeState = "CREATED" | "ASSIGNED" | "SOLD" | "REDEEMED" | "EXPIRED" | "REVOKED";
 export type AgentCode = {
   id: string;

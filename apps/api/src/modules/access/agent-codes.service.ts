@@ -51,14 +51,6 @@ export interface AgentCode {
   customer: { displayName: string; telegramUsername: string | null } | null;
 }
 
-export interface AgentOption {
-  id: string;
-  displayName: string;
-  telegramUsername: string | null;
-  /** Assigned codes not sold, redeemed, revoked or expired yet */
-  unsold: number;
-}
-
 const LIST_LIMIT = 1000;
 
 /**
@@ -86,22 +78,6 @@ const unsoldUsable = (now: Date): Prisma.ActivationCodeWhereInput => ({
 @Injectable()
 export class AgentCodesService {
   constructor(private readonly prisma: PrismaService) {}
-
-  /** Active agents for the admin's "assign" list, with their unsold codes. */
-  async agents(): Promise<AgentOption[]> {
-    const now = new Date();
-    const rows = await this.prisma.user.findMany({
-      where: { role: 'AGENT', status: 'ACTIVE' },
-      select: {
-        id: true,
-        displayName: true,
-        telegramUsername: true,
-        _count: { select: { codesAssigned: { where: unsoldUsable(now) } } },
-      },
-      orderBy: { displayName: 'asc' },
-    });
-    return rows.map(({ _count, ...u }) => ({ ...u, unsold: _count.codesAssigned }));
-  }
 
   /** All or none: every code must be free to change hands (409 otherwise). */
   assign(adminId: string, input: AssignCodes): Promise<{ assigned: number }> {
