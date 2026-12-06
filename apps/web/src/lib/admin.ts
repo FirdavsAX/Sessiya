@@ -193,6 +193,8 @@ export type AdminActionType =
   | "CANCEL_SALE"
   | "RECORD_HANDOVER"
   | "REVERSE_HANDOVER"
+  | "ASSIGN_AGENT_SUBJECT"
+  | "UNASSIGN_AGENT_SUBJECT"
   | "CHANGE_ROLE"
   | "BLOCK_USER"
   | "UNBLOCK_USER"
@@ -351,8 +353,13 @@ export type AdminQuestion = {
   explanation: string | null;
   isSample: boolean;
   replacesId: string | null;
+  createdAt: string;
+  /** Who made this version (D108); null on older rows */
+  createdBy: { id: string; displayName: string; role: Role } | null;
   options: { id: string; position: number; text: string; isCorrect: boolean }[];
 };
+/** A subject whose questions an agent may fix (D108). */
+export type AgentSubjectRow = { subject: { id: string; name: string }; label: string; assignedAt: string };
 export type QuestionPage = {
   items: AdminQuestion[];
   total: number;

@@ -13,6 +13,7 @@ const AGENT_MENU: NavItem[] = [
   { href: '/agent', label: 'Kodlarim', hint: 'Sotish va sotuvlar' },
   { href: '/agent/hisobot', label: 'Hisobot', hint: 'Sotuv, topshirilgan pul va qoldiq' },
   { href: '/agent/mijozlar', label: 'Mijozlarim', hint: 'Kodni ishlatgan talabalar' },
+  { href: '/agent/savollar', label: 'Savollar', hint: 'Sizga berilgan fanlar savollari' },
 ];
 
 // No separate Figma screens: the agent panel uses the admin panel's shell and components.

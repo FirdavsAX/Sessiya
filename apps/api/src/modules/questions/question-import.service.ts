@@ -57,10 +57,7 @@ export class QuestionImportService {
     subjectId: string,
     file: UploadedImport,
   ): Promise<ImportPreview> {
-    const { format, result, duplicates } = await this.read(
-      subjectId,
-      file,
-    );
+    const { format, result, duplicates } = await this.read(subjectId, file);
     const duplicateAt = new Set(duplicates.map((d) => d.at));
     return {
       format,
@@ -85,6 +82,7 @@ export class QuestionImportService {
     subjectId: string,
     file: UploadedImport,
     includeDuplicates: readonly number[],
+    adminId: string,
   ): Promise<ImportResult> {
     const { result, duplicates } = await this.read(subjectId, file);
     if (result.errors.some((e) => e.at === 0))
@@ -129,6 +127,7 @@ export class QuestionImportService {
             text: q.text,
             explanation: q.explanation,
             contentHash: q.contentHash,
+            createdById: adminId,
           })),
         });
         await tx.questionOption.createMany({
