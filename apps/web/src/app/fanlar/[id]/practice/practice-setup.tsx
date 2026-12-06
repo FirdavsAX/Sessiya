@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { PracticeHistoryItem, ShadowOverview } from '@/lib/attempts';
+import type { PracticeSummary, ShadowOverview } from '@/lib/attempts';
 import type { SubjectView } from '@/lib/subjects';
 import ShadowButton from './shadow-button';
 import styles from './practice.module.css';
@@ -11,6 +11,8 @@ import styles from './practice.module.css';
 const COUNTS = [10, 20, 30] as const;
 /** Most questions in one Practice (D98) */
 const MAX = 200;
+
+const num = (n: number) => String(Math.round(n * 100) / 100);
 
 export const dateLabel = (iso: string) => {
   const d = new Date(iso);
@@ -22,9 +24,10 @@ export const dateLabel = (iso: string) => {
 /**
  * Figma S·10, with D98: a number range (optional) and a question count (optional)
  * work together, at most 200 questions; the order is by number unless shuffled.
- * The only element added to the design is the optional count field.
+ * The only element added to the design is the optional count field. Below it the
+ * Practice summary (D100): attempts, total score and the latest result.
  */
-export default function PracticeSetup({ subject, history, shadow }: { subject: SubjectView; history: PracticeHistoryItem[]; shadow: ShadowOverview }) {
+export default function PracticeSetup({ subject, summary, shadow }: { subject: SubjectView; summary: PracticeSummary; shadow: ShadowOverview }) {
   const router = useRouter();
   const sample = !subject.hasAccess; // without access only the free samples are used (D37)
   const [count, setCount] = useState('20');
@@ -143,52 +146,41 @@ export default function PracticeSetup({ subject, history, shadow }: { subject: S
           <button type="button" role="switch" aria-checked={instant} aria-label="Darhol ko'rsatish" className={`${styles.switch} ${instant ? styles.switchOn : ''}`} onClick={() => setInstant(!instant)} />
         </div>
 
-        <div className={styles.notice}>Practice ball bermaydi. Natija tarixda saqlanadi va keyin qayta ishlash mumkin.</div>
+        <div className={styles.notice}>Practice reyting balli bermaydi. Oxirgi natija saqlanadi va keyin uni qayta ishlash mumkin.</div>
         {error && <p className={styles.error}>{error}</p>}
 
-        {shadow.result && (
+        {summary.last && (
           <>
             <div className={styles.head}>
-              <h2>Qayta ishlash natijasi</h2>
+              <h2>Natijalar</h2>
+              <span>{summary.attempts} ta urinish</span>
             </div>
             <ul className={styles.history}>
               <li>
-                <Link href={`/attempts/${shadow.result.id}/natija`} className={styles.historyRow}>
+                <div className={styles.historyRow}>
+                  <span>
+                    <b>Umumiy ball: {num(summary.totalScore)}</b>
+                    <small>Barcha urinishlar, qayta ishlash bilan</small>
+                  </span>
+                </div>
+              </li>
+              <li>
+                <Link href={`/attempts/${summary.last.id}/natija`} className={styles.historyRow}>
                   <span>
                     <b>
-                      {shadow.result.score} / {shadow.result.maxScore} · {Math.round(shadow.result.scorePercent)}%
+                      Oxirgi urinish: {num(summary.last.score)} / {num(summary.last.maxScore)} · {Math.round(summary.last.scorePercent)}%
                     </b>
-                    <small>Oxirgi mashqni qayta ishlash{shadow.result.finishedAt ? ` · ${dateLabel(shadow.result.finishedAt)}` : ''}</small>
+                    <small>
+                      {summary.last.mode === 'SHADOW' ? 'Qayta ishlash' : 'Practice'} · {summary.last.totalQuestions} savol
+                      {summary.last.finishedAt ? ` · ${dateLabel(summary.last.finishedAt)}` : ''}
+                      {summary.last.isSample ? ' · namuna' : ''}
+                    </small>
+                    <small>
+                      {summary.last.fullyCorrect} to&apos;g&apos;ri · {summary.last.partial} qisman · {summary.last.wrong} noto&apos;g&apos;ri
+                    </small>
                   </span>
                 </Link>
               </li>
-            </ul>
-          </>
-        )}
-
-        {history.length > 0 && (
-          <>
-            <div className={styles.head}>
-              <h2>Oldingi urinishlar</h2>
-              <span>{history.length} ta</span>
-            </div>
-            <ul className={styles.history}>
-              {history.map((h) => (
-                <li key={h.id}>
-                  <Link href={`/attempts/${h.id}/natija`} className={styles.historyRow}>
-                    <span>
-                      <b>
-                        {h.score} / {h.maxScore} · {Math.round(h.scorePercent)}%
-                      </b>
-                      <small>
-                        {h.totalQuestions} savol · {dateLabel(h.startedAt)}
-                        {h.isSample ? ' · namuna' : ''}
-                        {h.id === shadow.source?.id ? ' · qayta ishlash mumkin' : ''}
-                      </small>
-                    </span>
-                  </Link>
-                </li>
-              ))}
             </ul>
           </>
         )}

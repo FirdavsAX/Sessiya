@@ -1,18 +1,19 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AttemptsService } from './attempts.service.js';
+import { AttemptsService, type AttemptConfig } from './attempts.service.js';
 
 export interface ShadowOverview {
-  /** The latest finished Practice of the subject: the only possible source (D84). null when there is none or access is closed */
+  /** The latest finished Practice or Shadow of the subject: the only possible source (D84, D100). null when there is none or access is closed */
   source: { id: string; startedAt: Date; totalQuestions: number; score: number; maxScore: number; scorePercent: number; isSample: boolean } | null;
   /** Unfinished Shadow of that source, if any */
   inProgressId: string | null;
-  /** The saved result of the finished Shadow, if any */
-  result: { id: string; finishedAt: Date | null; score: number; maxScore: number; scorePercent: number } | null;
 }
 
-/** Practice → "Qayta ishlash": one Shadow per subject, of the latest finished Practice (D84). */
+/**
+ * Practice → "Qayta ishlash": the questions of the latest Practice result again,
+ * answered from scratch (D84, D100). Its result replaces that Practice result.
+ */
 @Injectable()
 export class ShadowService {
   constructor(
@@ -21,25 +22,31 @@ export class ShadowService {
     private readonly attempts: AttemptsService,
   ) {}
 
-  /** The latest finished Practice the student may repeat now. A subject without access allows only the sample attempt (D37). */
+  /**
+   * The latest finished Practice or Shadow the student may repeat now (D100).
+   * A Shadow has the questions, order and options of the Practice it came from,
+   * so repeating it repeats that Practice. A subject without access allows only
+   * the sample attempt (D37).
+   */
   private async source(userId: string, subjectId: string) {
     const kind = await this.access.forMode(userId, subjectId, 'PRACTICE');
-    const latest = await this.prisma.testAttempt.findFirst({
-      where: { userId, subjectId, mode: 'PRACTICE', status: 'COMPLETED' },
-      orderBy: [{ finishedAt: 'desc' }, { startedAt: 'desc' }],
+    const summary = await this.prisma.practiceSummary.findUnique({
+      where: { userId_subjectId: { userId, subjectId } },
+      include: { lastAttempt: true },
     });
-    if (!latest || (kind === 'SAMPLE' && !latest.isSample)) return null;
+    const latest = summary?.lastAttempt;
+    if (!latest || latest.status !== 'COMPLETED' || (kind === 'SAMPLE' && !latest.isSample)) return null;
     return latest;
   }
 
   async overview(userId: string, subjectId: string): Promise<ShadowOverview> {
     const source = await this.source(userId, subjectId);
-    if (!source) return { source: null, inProgressId: null, result: null };
-    const shadows = await this.prisma.testAttempt.findMany({
-      where: { userId, subjectId, mode: 'SHADOW', sourceAttemptId: source.id, status: { in: ['IN_PROGRESS', 'COMPLETED'] } },
+    if (!source) return { source: null, inProgressId: null };
+    const open = await this.prisma.testAttempt.findFirst({
+      where: { userId, subjectId, mode: 'SHADOW', sourceAttemptId: source.id, status: 'IN_PROGRESS' },
       orderBy: { startedAt: 'desc' },
+      select: { id: true },
     });
-    const done = shadows.find((s) => s.status === 'COMPLETED');
     return {
       source: {
         id: source.id,
@@ -50,17 +57,15 @@ export class ShadowService {
         scorePercent: Number(source.scorePercent ?? 0),
         isSample: source.isSample,
       },
-      inProgressId: shadows.find((s) => s.status === 'IN_PROGRESS')?.id ?? null,
-      result: done
-        ? { id: done.id, finishedAt: done.finishedAt, score: Number(done.score ?? 0), maxScore: Number(done.maxScore), scorePercent: Number(done.scorePercent ?? 0) }
-        : null,
+      inProgressId: open?.id ?? null,
     };
   }
 
-  /** Starts a Shadow of the latest Practice, or continues the unfinished one. The old result stays until the new one is finished (D49). */
+  /** Starts a Shadow of the latest result, or continues the unfinished one. The old result stays until the new one is finished (D49). */
   async start(userId: string, subjectId: string): Promise<{ id: string }> {
     const source = await this.source(userId, subjectId);
     if (!source) throw new BadRequestException('No finished Practice to repeat');
+    const config = source.configSnapshot as unknown as AttemptConfig;
     return this.attempts.startOnce(
       { userId, subjectId, mode: 'SHADOW' },
       () =>
@@ -82,7 +87,8 @@ export class ShadowService {
           optionOrders: new Map(rows.map((r) => [r.questionId, r.optionOrder])),
           sourceAttemptId: source.id,
           isSample: source.isSample,
-          config: { totalPoints: Number(source.maxScore) },
+          // Works like that Practice: instant feedback as it was set (D100)
+          config: { totalPoints: Number(source.maxScore), instantFeedback: config.instantFeedback ?? source.mode === 'PRACTICE' },
         };
       },
     );

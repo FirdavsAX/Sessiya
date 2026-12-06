@@ -11,14 +11,15 @@ const storageKey = answersKey;
 
 type Props = {
   attempt: AttemptView;
-  /** Shadow only: answers of the original attempt, by question id */
+  /** Shadow only: options chosen in the attempt it repeats, by question id (D100) */
   original?: Record<string, OriginalAnswer>;
 };
 
 /**
  * The one question screen for every mode (Figma S·05–S·07, S·13). Modes differ
  * only through the attempt: a deadline gives the countdown, `original` gives the
- * Shadow banner, Practice shows the "answers may be lost" notice (D77).
+ * Shadow reminder of the last answer (D100), Practice and Shadow show the
+ * "answers may be lost" notice (D77).
  * Answers stay in React state and the browser; they are sent once at the end (D76).
  */
 export default function QuestionScreen(props: Props) {
@@ -31,12 +32,13 @@ export default function QuestionScreen(props: Props) {
   return hydrated ? <Screen {...props} /> : null;
 }
 
-function restore({ attempt, original }: Props): Answers {
+/** This attempt's answers saved in this browser. A Shadow starts empty too: the last answers are only a reminder (D100). */
+function restore(attempt: AttemptView): Answers {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey(attempt.id)) ?? '{}') as Answers;
-    if (Object.keys(saved).length > 0) return saved;
-  } catch {}
-  return Object.fromEntries(Object.entries(original ?? {}).map(([q, a]) => [q, { selected: a.selected, at: a.at }]));
+    return JSON.parse(localStorage.getItem(storageKey(attempt.id)) ?? '{}') as Answers;
+  } catch {
+    return {};
+  }
 }
 
 /** Removes this attempt's answers and, for Practice, the subject's "continue" pointer from the browser. */
@@ -50,7 +52,7 @@ export function forget(attempt: Pick<AttemptView, 'id' | 'subjectId'>) {
 function Screen({ attempt, original }: Props) {
   const router = useRouter();
   const { questions } = attempt;
-  const [answers, setAnswers] = useState<Answers>(() => restore({ attempt, original }));
+  const [answers, setAnswers] = useState<Answers>(() => restore(attempt));
   const [index, setIndex] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [exit, setExit] = useState(false);
@@ -106,14 +108,13 @@ function Screen({ attempt, original }: Props) {
       }
       if (!res.ok) throw new Error(String(res.status));
       forget({ id: attempt.id, subjectId: attempt.subjectId });
-      // Practice and Exam have their result screens; Shadow goes back to the subject. Endless has its own screen.
-      const withResult = attempt.mode === 'PRACTICE' || attempt.mode === 'EXAM_SIMULATION';
-      router.replace(withResult ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
+      // Practice, Shadow and Exam have their result screens (Endless has its own screen)
+      router.replace(`/attempts/${attempt.id}/natija`);
     } catch {
       setError("Yuborib bo'lmadi. Internetni tekshirib, qayta urining.");
       setBusy(false);
     }
-  }, [answers, attempt.id, attempt.mode, attempt.subjectId, busy, router]);
+  }, [answers, attempt.id, attempt.subjectId, busy, router]);
 
   // Time is up: send what we have once.
   const autoSent = useRef(false);
@@ -148,8 +149,9 @@ function Screen({ attempt, original }: Props) {
   const multi = q.type === 'MULTIPLE_CHOICE';
   const answered = questions.filter((x) => (answers[x.questionId]?.selected.length ?? 0) > 0).length;
   const unanswered = questions.length - answered;
-  const origin = original?.[q.questionId];
-  const elapsed = (now - started) / 1000;
+  const before = original?.[q.questionId] ?? [];
+  // Practice and Shadow: the question's number, the exit sheet and the notice (D100: Shadow works like Practice)
+  const learning = attempt.mode === 'PRACTICE' || attempt.mode === 'SHADOW';
   const last = index === questions.length - 1;
 
   function toggle(optionId: string, clickedAt: number) {
@@ -166,12 +168,8 @@ function Screen({ attempt, original }: Props) {
     });
   }
 
-  const timer =
-    remaining !== null
-      ? { label: 'Qolgan vaqt', value: mmss(remaining) }
-      : attempt.mode === 'SHADOW'
-        ? { label: "O'tgan vaqt", value: mmss(elapsed) }
-        : null;
+  // Only an exam counts down; a Shadow shows no time of its own or of the attempt it repeats (D100)
+  const timer = remaining !== null ? { label: 'Qolgan vaqt', value: mmss(remaining) } : null;
   const modeLabel = MODE_LABEL[attempt.mode];
   const letterOf = (id: string) => LETTERS[q.options.findIndex((o) => o.id === id)] ?? '?';
 
@@ -183,7 +181,7 @@ function Screen({ attempt, original }: Props) {
           <span>/</span>
           <span>{modeLabel}</span>
         </p>
-        <button type="button" className={styles.secondary} onClick={() => (attempt.mode === 'PRACTICE' ? setExit(true) : setSheet(true))}>
+        <button type="button" className={styles.secondary} onClick={() => (learning ? setExit(true) : setSheet(true))}>
           Yakunlash
         </button>
       </header>
@@ -193,11 +191,9 @@ function Screen({ attempt, original }: Props) {
           <div className={styles.progressTop}>
             <div>
               <p className={styles.counter}>
-                {attempt.mode === 'PRACTICE' ? `Savol № ${q.number} · ${index + 1} / ${questions.length}` : `Savol ${index + 1} / ${questions.length}`}
+                {learning ? `Savol № ${q.number} · ${index + 1} / ${questions.length}` : `Savol ${index + 1} / ${questions.length}`}
               </p>
-              <p className={styles.sub}>
-                {attempt.mode === 'SHADOW' ? 'Asl urinish' : modeLabel}
-              </p>
+              <p className={styles.sub}>{modeLabel}</p>
             </div>
             {timer && (
               <div className={styles.timer}>
@@ -225,15 +221,10 @@ function Screen({ attempt, original }: Props) {
           )}
         </section>
 
-        {origin && (
-          <div className={styles.original}>
-            <Clock color="#97480c" size={14} />
-            <span>
-              {origin.selected.length > 0
-                ? `Asl javobingiz ${origin.selected.map(letterOf).join(', ')} · ${Math.floor(origin.at / 60)}:${String(origin.at % 60).padStart(2, '0')} da tanlangan`
-                : 'Asl urinishda javob berilmagan'}
-            </span>
-          </div>
+        {before.length > 0 && (
+          <p className={styles.original}>
+            Oldingi urinishda siz {before.map(letterOf).join(', ')} {before.length > 1 ? 'variantlarini' : 'variantini'} tanlagansiz.
+          </p>
         )}
 
         <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
@@ -285,7 +276,7 @@ function Screen({ attempt, original }: Props) {
           </div>
         )}
 
-        {attempt.mode === 'PRACTICE' && (
+        {learning && (
           <div className={styles.notice}>
             <Clock />
             <p>
@@ -299,11 +290,7 @@ function Screen({ attempt, original }: Props) {
       <footer className={styles.bottom}>
         <button type="button" className={styles.navigator} onClick={() => setSheet(true)}>
           <Grid />
-          <span>
-            {attempt.mode === 'SHADOW'
-              ? 'Asl javobni qoldiring yoki boshqasini tanlang'
-              : `${answered} / ${questions.length} javob berildi`}
-          </span>
+          <span>{`${answered} / ${questions.length} javob berildi`}</span>
           <Up />
         </button>
         <div className={styles.nav}>
@@ -322,7 +309,7 @@ function Screen({ attempt, original }: Props) {
             <span className={styles.grabber} />
             <h2 className={styles.exitTitle}>Mashqdan chiqasizmi?</h2>
             <p className={styles.exitText}>
-              Chiqsangiz mashq yakunlangan hisoblanadi. Javob berilmagan savollar 0 ball, natija tarixda saqlanadi.
+              Chiqsangiz mashq yakunlangan hisoblanadi. Javob berilmagan savollar 0 ball, natija oxirgi natija sifatida saqlanadi.
             </p>
             {error && <p className={styles.error}>{error}</p>}
             <div className={styles.nav}>

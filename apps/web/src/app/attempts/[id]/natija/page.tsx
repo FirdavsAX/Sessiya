@@ -25,7 +25,7 @@ const num = (n: number) => String(Math.round(n * 100) / 100);
 
 function compare(now: number, before: number): string {
   const d = Math.round((now - before) * 100) / 100;
-  return d === 0 ? "asl natija bilan bir xil" : d > 0 ? `asl natijadan +${num(d)} ball yuqori` : `asl natijadan ${num(-d)} ball past`;
+  return d === 0 ? 'oldingi natija bilan bir xil' : d > 0 ? `oldingi natijadan +${num(d)} ball yuqori` : `oldingi natijadan ${num(-d)} ball past`;
 }
 
 async function Result({ params }: { params: Promise<{ id: string }> }) {
@@ -41,8 +41,8 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   const back = exam || endless ? `/fanlar/${attempt.subjectId}` : `/fanlar/${attempt.subjectId}/practice`;
   if (endless) return <EndlessResult attempt={attempt} stats={endless} back={back} />;
   const expired = result.score === null;
-  // Only the latest finished Practice can be repeated (D84)
-  const canShadow = result.mode === 'PRACTICE' && (await getShadowOverview(attempt.subjectId)).source?.id === result.id;
+  // Only the latest Practice result, a Practice or a Shadow, can be repeated (D84, D100)
+  const canShadow = !exam && (await getShadowOverview(attempt.subjectId)).source?.id === result.id;
 
   const full = result.questions.filter((q) => q.isFullyCorrect).length;
   const partial = result.questions.filter((q) => !q.isFullyCorrect && (q.score ?? 0) > 0).length;
@@ -87,7 +87,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
                 {result.source && (
                   <>
                     <b>
-                      Asl urinish: {num(result.source.score)} / {num(result.source.maxScore)} · {Math.round(result.source.scorePercent)}%
+                      Oldingi urinish: {num(result.source.score)} / {num(result.source.maxScore)} · {Math.round(result.source.scorePercent)}%
                     </b>
                     {' · '}
                     {compare(result.score ?? 0, result.source.score)}.{' '}

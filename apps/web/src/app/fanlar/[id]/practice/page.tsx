@@ -3,13 +3,13 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getMe, getPracticeHistory, getShadowOverview, getSubject } from '@/lib/api';
+import { getMe, getPracticeSummary, getShadowOverview, getSubject } from '@/lib/api';
 import PracticeSetup from './practice-setup';
 import styles from '../../../student.module.css';
 
 export const metadata: Metadata = { title: 'Practice · Sessiya' };
 
-// Figma S·10. "Oldingi urinishlar" lists every Practice; "Qayta ishlash" is only the one Shadow of the latest (D84).
+// Figma S·10. Below the setup the Practice summary: attempts, total score and the latest result (D100); "Qayta ishlash" repeats that result.
 export default function PracticePage({ params }: PageProps<'/fanlar/[id]/practice'>) {
   return (
     <Suspense fallback={null}>
@@ -22,7 +22,7 @@ async function Practice({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, me] = await Promise.all([params, getMe()]);
   if (!me) redirect('/login');
   if (!me.profileCompleted) redirect('/onboarding');
-  const [subject, history, shadow] = await Promise.all([getSubject(id), getPracticeHistory(id), getShadowOverview(id)]);
+  const [subject, summary, shadow] = await Promise.all([getSubject(id), getPracticeSummary(id), getShadowOverview(id)]);
   if (!subject) notFound();
   if (!subject.hasAccess && subject.sampleCount === 0) redirect(`/fanlar/${id}`);
 
@@ -37,7 +37,7 @@ async function Practice({ params }: { params: Promise<{ id: string }> }) {
           </span>
         </Link>
       </header>
-      <PracticeSetup subject={subject} history={history} shadow={shadow} />
+      <PracticeSetup subject={subject} summary={summary} shadow={shadow} />
     </div>
   );
 }

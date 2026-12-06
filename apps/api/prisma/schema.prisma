@@ -56,6 +56,7 @@ model User {
   refunds              Purchase[]             @relation("PurchaseRefundedBy")
   attempts             TestAttempt[]
   allQuestionsProgress AllQuestionsProgress[]
+  practiceSummaries    PracticeSummary[]
 
   @@map("users")
 }
@@ -199,6 +200,7 @@ model Subject {
   codes                ActivationCode[]
   attempts             TestAttempt[]
   allQuestionsProgress AllQuestionsProgress[]
+  practiceSummaries    PracticeSummary[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -454,7 +456,7 @@ model TestAttempt {
   userId          String        @map("user_id") @db.Uuid
   subjectId       String        @map("subject_id") @db.Uuid
   mode            AttemptMode
-  /// Shadow only: the Practice attempt it repeats
+  /// Shadow only: the Practice or Shadow it repeats (D100); cleared when that one is deleted
   sourceAttemptId String?       @map("source_attempt_id") @db.Uuid
   status          AttemptStatus @default(IN_PROGRESS)
   configSnapshot  Json          @map("config_snapshot")
@@ -476,11 +478,12 @@ model TestAttempt {
   deadlineAt      DateTime?     @map("deadline_at")
   finishedAt      DateTime?     @map("finished_at")
 
-  user          User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  subject       Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  sourceAttempt TestAttempt?      @relation("ShadowSource", fields: [sourceAttemptId], references: [id], onDelete: Restrict)
-  shadows       TestAttempt[]     @relation("ShadowSource")
-  questions     AttemptQuestion[]
+  user            User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subject         Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  sourceAttempt   TestAttempt?      @relation("ShadowSource", fields: [sourceAttemptId], references: [id], onDelete: SetNull)
+  shadows         TestAttempt[]     @relation("ShadowSource")
+  questions       AttemptQuestion[]
+  practiceSummary PracticeSummary?
 
   @@index([userId, subjectId, mode, status])
   @@index([sourceAttemptId])
@@ -507,6 +510,26 @@ model AttemptQuestion {
   @@unique([attemptId, position])
   @@index([questionId])
   @@map("attempt_questions")
+}
+
+/// Practice of one student in one subject (D100): how many Practice and Shadow
+/// attempts were finished, their scores added up, and the latest one. Only the
+/// latest attempt (and the one it repeats) is kept; older ones are deleted.
+model PracticeSummary {
+  userId        String   @map("user_id") @db.Uuid
+  subjectId     String   @map("subject_id") @db.Uuid
+  attemptsCount Int      @map("attempts_count")
+  totalScore    Decimal  @map("total_score") @db.Decimal(12, 2)
+  /// The latest finished Practice or Shadow: its statistics, and the source of the next Shadow
+  lastAttemptId String   @unique @map("last_attempt_id") @db.Uuid
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  lastAttempt TestAttempt @relation(fields: [lastAttemptId], references: [id], onDelete: Restrict)
+
+  @@id([userId, subjectId])
+  @@map("practice_summaries")
 }
 
 // ─────────────────────────────── All Questions (M11) ───────────────────────
