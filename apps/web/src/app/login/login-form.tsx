@@ -2,36 +2,84 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { safeReturnPath } from '@/lib/return-path';
 import styles from './login.module.css';
 
 const POLL_MS = 2000;
 
-type State = 'idle' | 'waiting' | 'error';
+type State = 'idle' | 'waiting' | 'error' | 'expired';
 
-/** Starts a login request; resolves to the t.me link, or null on failure. */
-async function requestLink(): Promise<string | null> {
+/** What the page does after loading: go to a page (signed in), or show the login link (null on failure). */
+type Prepared = { signedIn: string } | { link: string | null; expired?: boolean };
+
+/** Starts a login request for `next`; resolves to the t.me link, or null on failure. */
+async function requestLink(next: string): Promise<string | null> {
   try {
-    const res = await fetch('/api/auth/telegram/start', { method: 'POST' });
+    const res = await fetch('/api/auth/telegram/start', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ next }),
+    });
     return res.ok ? ((await res.json()) as { url: string }).url : null;
   } catch {
     return null;
   }
 }
 
-/** True when this browser already has a confirmed login: the check sets the session cookie. */
-async function finishConfirmedLogin(): Promise<boolean> {
+/** The check signs this browser in once its login is confirmed: 200 (or 204 from an older API). */
+const isConfirmed = (status: number) => status === 200 || status === 204;
+
+/**
+ * When this browser already has a confirmed login, the check sets the session
+ * cookie; resolves to the page the login started from, or null.
+ */
+async function finishConfirmedLogin(): Promise<string | null> {
   try {
     const res = await fetch('/api/auth/telegram/check', { method: 'POST' });
-    return res.status === 204;
+    if (!isConfirmed(res.status)) return null;
+    const body = res.status === 200 ? ((await res.json()) as { next?: string }) : {};
+    return safeReturnPath(body.next) ?? '/';
   } catch {
-    return false;
+    return null;
   }
 }
 
-/** On load: finish a confirmed login ('signed-in'), or start a new one (its link, or null on failure). */
-async function prepare(): Promise<'signed-in' | string | null> {
-  return (await finishConfirmedLogin()) ? 'signed-in' : requestLink();
+/**
+ * The bot's "Saytga qaytish" button (D102): Telegram may open it in another
+ * browser, so the link carries a one-time token that signs this browser in.
+ * Resolves to the page to open, 'gone' when used or expired, or null on failure.
+ */
+async function redeemHandoff(token: string): Promise<string | 'gone' | null> {
+  try {
+    const res = await fetch('/api/auth/telegram/handoff', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token }),
+    });
+    if (res.status === 410) return 'gone';
+    if (!res.ok) return null;
+    return safeReturnPath(((await res.json()) as { next?: string }).next) ?? '/';
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * On load: finish a login confirmed for this browser's cookie (no second
+ * session when the button opened the same browser), then the button's token,
+ * otherwise start a new login.
+ */
+async function prepare(next: string, handoff: string | null): Promise<Prepared> {
+  const confirmed = await finishConfirmedLogin();
+  if (confirmed) return { signedIn: confirmed };
+  if (handoff) {
+    const result = await redeemHandoff(handoff);
+    if (result && result !== 'gone') return { signedIn: result };
+    if (await isSignedIn()) return { signedIn: next };
+    return { link: await requestLink(next), expired: result === 'gone' };
+  }
+  return { link: await requestLink(next) };
 }
 
 /** True when the browser is signed in (another tab may have finished the login). */
@@ -45,21 +93,25 @@ async function isSignedIn(): Promise<boolean> {
 
 // One request at a time: every start replaces the browser's login cookie, so
 // two overlapping starts (React runs effects twice in development) would
-// leave the page with a link that does not match the cookie.
-let inflight: Promise<'signed-in' | string | null> | null = null;
-function once<T extends 'signed-in' | string | null>(run: () => Promise<T>): Promise<T> {
+// leave the page with a link that does not match the cookie; the handoff
+// token also works only once.
+let inflight: Promise<unknown> | null = null;
+function once<T>(run: () => Promise<T>): Promise<T> {
   inflight ??= run().finally(() => setTimeout(() => (inflight = null)));
   return inflight as Promise<T>;
 }
-const fetchLink = () => once(requestLink);
 
 /**
  * Telegram bot login (D62): the API gives a t.me link and keeps a secret in
  * an HttpOnly cookie; after the student confirms in the bot, polling
- * /api/auth/telegram/check sets the session cookie.
+ * /api/auth/telegram/check sets the session cookie. `?next=` is the page to
+ * open afterwards, `?h=` the bot button's one-time token (D102).
  */
 export default function LoginForm({ devLogin }: { devLogin: boolean }) {
   const router = useRouter();
+  const params = useSearchParams();
+  const next = safeReturnPath(params.get('next')) ?? '/';
+  const handoff = params.get('h');
   const [state, setState] = useState<State>('idle');
   const [link, setLink] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -70,27 +122,30 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
   };
 
   const loadLink = () =>
-    fetchLink().then((url) => {
+    once(() => requestLink(next)).then((url) => {
       setLink(url);
       if (!url) setState('error');
     });
 
-  function signedIn() {
+  function signedIn(to = next) {
     stopPolling();
-    router.replace('/');
+    router.replace(to);
     router.refresh();
   }
 
-  // The bot's "Saytga qaytish" button opens this page, maybe in a new tab:
-  // first finish a login confirmed in Telegram, otherwise prepare a link up
-  // front so the button is a plain link and no popup blocker gets in the way.
+  // The bot's "Saytga qaytish" button opens this page, often in another
+  // browser: finish a login confirmed in Telegram, otherwise prepare a link
+  // up front so the button is a plain link and no popup blocker gets in the way.
   useEffect(() => {
     let active = true;
-    void once(prepare).then((result) => {
+    // The token is single-use: keep it out of history and later reloads.
+    if (handoff) window.history.replaceState(null, '', next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`);
+    void once(() => prepare(next, handoff)).then((result) => {
       if (!active) return;
-      if (result === 'signed-in') return signedIn();
-      setLink(result);
-      if (!result) setState('error');
+      if ('signedIn' in result) return signedIn(result.signedIn);
+      setLink(result.link);
+      if (!result.link) setState('error');
+      else if (result.expired) setState('expired');
     });
     return () => {
       active = false;
@@ -102,7 +157,7 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
   async function poll() {
     try {
       const res = await fetch('/api/auth/telegram/check', { method: 'POST' });
-      if (res.status === 204) return signedIn();
+      if (isConfirmed(res.status)) return signedIn();
       if (res.status !== 202) {
         // Used by another tab (the bot's button) or expired.
         stopPolling();
@@ -141,10 +196,14 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
 
   return (
     <div className={styles.actions}>
-      {state === 'error' && (
+      {(state === 'error' || state === 'expired') && (
         <div className={styles.error} role="alert">
           <Image src="/icons/alert.svg" alt="" width={16} height={16} unoptimized />
-          <span>Kirishda xatolik. Qayta urinib ko&apos;ring</span>
+          <span>
+            {state === 'expired'
+              ? 'Kirish havolasi eskirgan yoki ishlatilgan. Qaytadan kiring'
+              : "Kirishda xatolik. Qayta urinib ko'ring"}
+          </span>
         </div>
       )}
 

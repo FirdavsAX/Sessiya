@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getAttempt, getAttemptResult, getMe, getShadowOverview } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import { Badge } from '../../../student-ui';
 import ShadowButton from '../../../fanlar/[id]/practice/shadow-button';
 import ResultReview from './result-review';
@@ -30,7 +31,7 @@ function compare(now: number, before: number): string {
 
 async function Result({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, me] = await Promise.all([params, getMe()]);
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   const [attempt, result] = await Promise.all([getAttempt(id), getAttemptResult(id)]);
   if (!attempt) notFound();
   if (!result) redirect(`/attempts/${id}`);

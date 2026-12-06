@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getMe, getPoints, getProfile, getRanking } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import LogoutButton from '../logout-button';
 import { meta } from '../student-ui';
 import styles from '../student.module.css';
@@ -27,7 +28,7 @@ export default function ProfilePage() {
 
 async function Profile() {
   const me = await getMe();
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   if (!me.profileCompleted) redirect('/onboarding');
   const [profile, points, ranking] = await Promise.all([getProfile(), getPoints(), getRanking(1, 1)]);
 

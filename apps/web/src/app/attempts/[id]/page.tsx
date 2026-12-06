@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getAttempt, getMe } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import EndlessScreen from './endless-screen';
 import Gone from './gone';
 import QuestionScreen from './question-screen';
@@ -19,7 +20,7 @@ export default function AttemptPage({ params }: PageProps<'/attempts/[id]'>) {
 
 async function Attempt({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, me] = await Promise.all([params, getMe()]);
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   const attempt = await getAttempt(id);
   if (!attempt) notFound();
   // A finished attempt has no questions to answer; its result screen comes with M8/M9.
