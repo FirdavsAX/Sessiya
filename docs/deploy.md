@@ -13,7 +13,7 @@ Har PR tavsifida yoziladi: **API deploy kerak: ha/yo'q**. "Ha" bo'lsa, PR merge 
 1. render.com → **Dashboard** → API servisi.
 2. O'ng yuqorida **Manual Deploy** → **Deploy latest commit**.
 3. **Events/Logs** da build boradi (3–5 daqiqa). Build buyrug'i oxirida `db:deploy` yangi migratsiyalarni Neon'ga avtomatik qo'llaydi — alohida hech narsa qilish shart emas. Logda `All migrations have been successfully applied` yoki `No pending migrations` ko'rinadi.
-4. Holat **Live** bo'lgach tekshiring: brauzerda `https://<render-manzil>/api/health` → `{"status":"ok"...}`.
+4. Holat **Live** bo'lgach tekshiring: brauzerda `https://<render-manzil>/api/health` → `{"status":"ok"}` (bazasiz, D101). Bazani tekshirish: `/api/health/db` → `{"status":"ok","db":"ok"}`, ishlamasa 503.
 5. Saytda yangi funksiyani sinab ko'ring.
 
 ## Agar nimadir buzilsa
