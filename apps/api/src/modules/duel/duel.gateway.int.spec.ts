@@ -118,16 +118,41 @@ describe.skipIf(!url)('DuelGateway (socket)', () => {
     expect(synced.state.current).toMatchObject({ position: 1, yourAnswer: null, opponentAnswered: true });
     expect(synced.state.revealed).toHaveLength(0);
 
-    // B answers: both get the reveal and question 2 at once.
+    // Repeated and simultaneous room events are harmless: same state, one push per change.
+    const again = await Promise.all([emit(sa, 'duel:join-room', { duelId }), emit(sa, 'duel:sync', { duelId }), emit(sa, 'duel:join-room', { duelId })]);
+    expect(new Set(again.map((x) => ('state' in x ? JSON.stringify({ ...x.state, serverTime: null }) : x.error))).size).toBe(1);
+    let pushesToA = 0;
+    sa.on('duel:state', () => pushesToA++);
+
+    // B answers: both get the reveal of question 1, the same for both, and no question 2 yet.
     const revealA = nextState(sa);
     const revealB = nextState(sb2);
     await duels.answer(b.id, duelId, { position: 1, optionIds: right });
     const [ra, rb] = await Promise.all([revealA, revealB]);
-    expect(ra.changes).toContain('revealed');
+    expect(ra.changes).toEqual(['answer-accepted', 'revealed']);
     expect(ra.state.you).toBe('PLAYER_ONE');
     expect(rb.state.you).toBe('PLAYER_TWO');
     expect(rb.state.revealed[0]).toMatchObject({ you: { isCorrect: true }, opponent: { isCorrect: true } });
-    expect(rb.state.current!.position).toBe(2);
+    expect(rb.state.current).toBeNull();
+    expect(rb.state.revealing).toEqual(ra.state.revealing);
+    expect(rb.state.revealing!.position).toBe(1);
+
+    // A reconnects during the reveal stage and gets it back.
+    sa.disconnect();
+    const sa2 = await connect(await ticketFor(a.id));
+    const back = await emit(sa2, 'duel:sync', { duelId });
+    if (!('state' in back)) throw new Error(back.error);
+    expect(back.state.current).toBeNull();
+    expect(back.state.revealing!.position).toBe(1);
+
+    // The server's timer starts question 2 for both after the reveal stage.
+    const [na, nb] = await Promise.all([nextState(sa2), nextState(sb2)]);
+    expect(na.changes).toEqual(['next-question']);
+    expect(nb.changes).toEqual(['next-question']);
+    expect(na.state.current).toEqual(nb.state.current);
+    expect(na.state.current!.position).toBe(2);
+    expect(Date.parse(String(na.state.current!.startedAt))).toBeGreaterThanOrEqual(Date.parse(String(ra.state.revealing!.nextAt)));
+    expect(pushesToA).toBe(1);
     expect(leaked).toBe(false);
-  });
+  }, 20_000);
 });

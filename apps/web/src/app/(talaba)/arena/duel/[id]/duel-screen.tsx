@@ -4,12 +4,14 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { io, type Socket } from 'socket.io-client';
 import { CANCEL_LABEL, OUTCOME_LABEL, formatPoints, type DuelView } from '@/lib/duel';
-import { Check, Radio } from '../../../../attempts/[id]/icons';
+import { Check, Close, Radio } from '../../../../attempts/[id]/icons';
 import q from '../../../../attempts/[id]/question-screen.module.css';
 import s from '../../../../student.module.css';
 import styles from './duel.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
+/** The server's reveal stage (API `REVEAL_MS`): a question's result is shown this long. */
+const REVEAL_SECONDS = 5;
 const mmss = (sec: number) => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
 
 type StateEvent = { changes: string[]; state: DuelView };
@@ -65,21 +67,24 @@ export default function DuelScreen({ initial, socketOrigin }: { initial: DuelVie
   }, [open]);
 
   const serverNow = now + offset;
+  // In the reveal stage the server starts the next question at `revealing.nextAt`.
   const deadline =
     duel.status === 'IN_PROGRESS' && duel.current
       ? Date.parse(duel.current.deadlineAt)
-      : duel.status === 'READY' && duel.readyDeadlineAt
+      : duel.status === 'IN_PROGRESS' && duel.revealing
+        ? Date.parse(duel.revealing.nextAt)
+        : duel.status === 'READY' && duel.readyDeadlineAt
         ? Date.parse(duel.readyDeadlineAt)
         : duel.status === 'WAITING_FOR_OPPONENT'
           ? Date.parse(duel.inviteExpiresAt)
           : null;
   // Clock correction can be off by a few ms: never show more than the stage allows.
-  const cap = duel.status === 'IN_PROGRESS' ? 30 : Number.POSITIVE_INFINITY;
+  const cap = duel.status !== 'IN_PROGRESS' ? Number.POSITIVE_INFINITY : duel.current ? 30 : REVEAL_SECONDS;
   const remaining = deadline !== null ? Math.min(cap, Math.max(0, Math.ceil((deadline - serverNow) / 1000))) : null;
 
   // The server's timer pushes the next state at the deadline. If the push is
   // missed (socket down), ask once a little later; the read applies the deadline.
-  const stage = `${duel.status}:${duel.current?.position ?? ''}`;
+  const stage = `${duel.status}:${duel.current?.position ?? ''}:${duel.revealing?.position ?? ''}`;
   useEffect(() => {
     if (deadline === null) return;
     const wait = Math.max(0, deadline - (Date.now() + offset)) + 1500;
@@ -141,6 +146,9 @@ export default function DuelScreen({ initial, socketOrigin }: { initial: DuelVie
           onAnswer={(optionIds) => act('answer', { position: duel.current!.position, optionIds })}
           onExit={() => act('exit', { confirm: true })}
         />
+      )}
+      {duel.status === 'IN_PROGRESS' && !duel.current && duel.revealing && (
+        <Revealing duel={duel} me={me} rival={rival} remaining={remaining ?? 0} onExit={() => act('exit', { confirm: true })} />
       )}
       {duel.status === 'COMPLETED' && <Result duel={duel} rival={rival} />}
       {duel.status === 'CANCELLED' && (
@@ -274,17 +282,18 @@ function Playing({
   const [picked, setPicked] = useState<string[]>(submitted ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [exit, setExit] = useState(false);
   const multi = cur.type === 'MULTIPLE_CHOICE';
+  // The server takes only exactly this many options (the question's correct count).
+  const need = multi ? cur.correctCount : 1;
   const locked = !!submitted || remaining === 0;
-  const answered = duel.revealed.length;
-  const myCorrect = duel.revealed.filter((r) => r.you?.isCorrect).length;
-  const rivalCorrect = duel.revealed.filter((r) => r.opponent?.isCorrect).length;
-  const last = duel.revealed.at(-1);
 
   function toggle(id: string) {
     if (locked) return;
-    setPicked((p) => (!multi ? [id] : p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+    setPicked((p) => {
+      if (!multi) return [id];
+      if (p.includes(id)) return p.filter((x) => x !== id);
+      return p.length >= need ? p : [...p, id];
+    });
   }
 
   async function confirm() {
@@ -295,52 +304,17 @@ function Playing({
 
   return (
     <>
-      <section className={styles.score}>
-        <div className={styles.player}>
-          <p className={styles.name}>{me.displayName}</p>
-          <p className={styles.small}>Siz · {formatPoints(me.points)} ball</p>
-          <p className={styles.tally}>
-            {myCorrect} ta to&apos;g&apos;ri<span>{answered} tadan</span>
-          </p>
-        </div>
-        <div className={`${styles.player} ${styles.playerRight}`}>
-          <p className={styles.name}>{rival?.displayName ?? 'Raqib'}</p>
-          <p className={styles.small}>Raqib · {formatPoints(rival?.points ?? 0)} ball</p>
-          <p className={styles.tally}>
-            {rivalCorrect} ta to&apos;g&apos;ri<span>{answered} tadan</span>
-          </p>
-        </div>
-        <div className={styles.center}>
-          <div>
-            <p className={styles.round}>
-              Savol {cur.position} / {duel.questionCount}
-            </p>
-            <p className={styles.small}>{duel.subject.name}</p>
-          </div>
-          <div className={`${styles.clock} ${remaining <= 5 ? styles.clockLow : ''}`}>
-            Qolgan vaqt <b>{mmss(remaining)}</b>
-          </div>
-        </div>
-      </section>
-
-      {last && (
-        <div className={styles.reveal} aria-live="polite">
-          <p>
-            <b>{last.position}-savol:</b> siz{' '}
-            <span className={last.you?.isCorrect ? styles.ok : styles.bad}>{last.you ? (last.you.isCorrect ? "to'g'ri" : "noto'g'ri") : 'javobsiz'}</span>, raqib{' '}
-            <span className={last.opponent?.isCorrect ? styles.ok : styles.bad}>
-              {last.opponent ? (last.opponent.isCorrect ? "to'g'ri" : "noto'g'ri") : 'javobsiz'}
-            </span>
-          </p>
-          <p className={s.note}>
-            To&apos;g&apos;ri javob: {last.options.filter((o) => last.correctOptionIds.includes(o.id)).map((o) => o.text).join(', ')}
-          </p>
-        </div>
-      )}
+      <Scoreboard duel={duel} me={me} rival={rival} position={cur.position} label="Qolgan vaqt" remaining={remaining} />
 
       <section className={styles.question}>
         <h2 className={styles.text}>{cur.text}</h2>
-        {multi && <p className={s.note}>Bir nechta to&apos;g&apos;ri javob bor: hammasini tanlang.</p>}
+        {multi ? (
+          <p className={s.note}>
+            Ko&apos;p javobli: <b>{need} ta</b> javobni tanlang · {picked.length} / {need}
+          </p>
+        ) : (
+          <p className={s.note}>Bitta javobni tanlang.</p>
+        )}
         <div className={`${q.options} ${styles.optionsGrid}`} role={multi ? 'group' : 'radiogroup'}>
           {cur.options.map((o, i) => {
             const on = picked.includes(o.id);
@@ -350,7 +324,7 @@ function Playing({
                 type="button"
                 role={multi ? 'checkbox' : 'radio'}
                 aria-checked={on}
-                disabled={locked}
+                disabled={locked || (multi && !on && picked.length >= need)}
                 className={`${q.option} ${on ? q.optionOn : ''}`}
                 onClick={() => toggle(o.id)}
               >
@@ -363,25 +337,155 @@ function Playing({
         </div>
         <div className={styles.foot}>
           {cur.opponentAnswered ? <span className={styles.pill}>{rival?.displayName ?? 'Raqib'} javob tanladi</span> : <span />}
-          <button type="button" className={`${s.primaryButton} ${styles.confirm}`} disabled={busy || locked || picked.length === 0} onClick={confirm}>
-            {submitted ? 'Javob yuborildi · raqib kutilmoqda' : remaining === 0 ? 'Vaqt tugadi' : 'Javobni tasdiqlash'}
+          <button type="button" className={`${s.primaryButton} ${styles.confirm}`} disabled={busy || locked || picked.length !== need} onClick={confirm}>
+            {submitted
+              ? 'Javob yuborildi · raqib kutilmoqda'
+              : remaining === 0
+                ? 'Vaqt tugadi'
+                : picked.length > 0 && picked.length < need
+                  ? `Yana ${need - picked.length} ta javob tanlang`
+                  : 'Javobni tasdiqlash'}
           </button>
         </div>
         {error && <p className={s.error}>{error}</p>}
       </section>
 
-      <button type="button" className={s.secondaryButton} onClick={() => setExit(true)}>
+      <ExitDuel onExit={onExit} />
+    </>
+  );
+}
+
+/** The score row and the round clock, shared by the question and the reveal stage (Figma "03 · Duel Arena"). */
+function Scoreboard({
+  duel,
+  me,
+  rival,
+  position,
+  label,
+  remaining,
+}: {
+  duel: DuelView;
+  me: Player;
+  rival: Player | null;
+  position: number;
+  label: string;
+  remaining: number;
+}) {
+  const answered = duel.revealed.length;
+  const myCorrect = duel.revealed.filter((r) => r.you?.isCorrect).length;
+  const rivalCorrect = duel.revealed.filter((r) => r.opponent?.isCorrect).length;
+  return (
+    <section className={styles.score}>
+      <div className={styles.player}>
+        <p className={styles.name}>{me.displayName}</p>
+        <p className={styles.small}>Siz · {formatPoints(me.points)} ball</p>
+        <p className={styles.tally}>
+          {myCorrect} ta to&apos;g&apos;ri<span>{answered} tadan</span>
+        </p>
+      </div>
+      <div className={`${styles.player} ${styles.playerRight}`}>
+        <p className={styles.name}>{rival?.displayName ?? 'Raqib'}</p>
+        <p className={styles.small}>Raqib · {formatPoints(rival?.points ?? 0)} ball</p>
+        <p className={styles.tally}>
+          {rivalCorrect} ta to&apos;g&apos;ri<span>{answered} tadan</span>
+        </p>
+      </div>
+      <div className={styles.center}>
+        <div>
+          <p className={styles.round}>
+            Savol {position} / {duel.questionCount}
+          </p>
+          <p className={styles.small}>{duel.subject.name}</p>
+        </div>
+        <div className={`${styles.clock} ${remaining <= 5 ? styles.clockLow : ''}`}>
+          {label} <b>{mmss(remaining)}</b>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Reveal stage: the result of the question just closed, the same for both
+ * players, until the server starts the next question (or shows the result).
+ */
+function Revealing({
+  duel,
+  me,
+  rival,
+  remaining,
+  onExit,
+}: {
+  duel: DuelView;
+  me: Player;
+  rival: Player | null;
+  remaining: number;
+  onExit: () => Promise<string | null>;
+}) {
+  const r = duel.revealed.find((x) => x.position === duel.revealing!.position) ?? duel.revealed.at(-1)!;
+  const multi = r.type === 'MULTIPLE_CHOICE';
+  const last = r.position >= duel.questionCount;
+  const verdict = (a: DuelView['revealed'][number]['you']) => (a ? (a.isCorrect ? "to'g'ri" : "noto'g'ri") : 'javobsiz');
+  return (
+    <>
+      <Scoreboard duel={duel} me={me} rival={rival} position={r.position} label={last ? 'Natija' : 'Keyingi savol'} remaining={remaining} />
+
+      <section className={styles.question}>
+        <h2 className={styles.text}>{r.text}</h2>
+        <div className={styles.reveal} aria-live="polite">
+          <p>
+            <b>{r.position}-savol natijasi:</b> siz <span className={r.you?.isCorrect ? styles.ok : styles.bad}>{verdict(r.you)}</span>, {rival?.displayName ?? 'raqib'}{' '}
+            <span className={r.opponent?.isCorrect ? styles.ok : styles.bad}>{verdict(r.opponent)}</span>
+          </p>
+        </div>
+        <div className={`${q.options} ${styles.optionsGrid}`} role={multi ? 'group' : 'radiogroup'}>
+          {r.options.map((o, i) => {
+            const right = r.correctOptionIds.includes(o.id);
+            const mine = !!r.you?.optionIds.includes(o.id);
+            const theirs = !!r.opponent?.optionIds.includes(o.id);
+            const tone = right ? q.optionRight : mine ? q.optionWrong : '';
+            const who = [mine && 'siz', theirs && (rival?.displayName ?? 'raqib')].filter(Boolean).join(', ');
+            return (
+              <div key={o.id} role={multi ? 'checkbox' : 'radio'} aria-checked={mine} aria-disabled className={`${q.option} ${tone}`}>
+                <span className={q.key}>{LETTERS[i]}</span>
+                <span className={q.optionText}>
+                  {o.text}
+                  {who && <span className={styles.small}> · {who}</span>}
+                </span>
+                {right ? <Check color="#2f7d4f" size={16} /> : mine ? <Close color="#b3261e" size={16} /> : null}
+              </div>
+            );
+          })}
+        </div>
+        {r.explanation && <p className={s.note}>{r.explanation}</p>}
+        <p className={s.note}>{last ? 'Natija' : `${r.position + 1}-savol`} {remaining} soniyadan keyin.</p>
+      </section>
+
+      <ExitDuel onExit={onExit} />
+    </>
+  );
+}
+
+/** "Chiqish" with its confirmation (technical defeat, D92). */
+function ExitDuel({ onExit }: { onExit: () => Promise<string | null> }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      {error && <p className={s.error}>{error}</p>}
+      <button type="button" className={s.secondaryButton} onClick={() => setOpen(true)}>
         Dueldan chiqish
       </button>
 
-      {exit && (
-        <div className={q.scrim} onClick={() => !busy && setExit(false)}>
+      {open && (
+        <div className={q.scrim} onClick={() => !busy && setOpen(false)}>
           <div className={q.sheet} role="dialog" aria-label="Dueldan chiqish" onClick={(e) => e.stopPropagation()}>
             <span className={q.grabber} />
             <h2 className={q.exitTitle}>Dueldan chiqasizmi?</h2>
             <p className={q.exitText}>Chiqsangiz texnik mag&apos;lubiyat hisoblanadi va raqibingiz g&apos;olib bo&apos;ladi. Buni qaytarib bo&apos;lmaydi.</p>
             <div className={q.nav}>
-              <button type="button" className={q.secondary} disabled={busy} onClick={() => setExit(false)}>
+              <button type="button" className={q.secondary} disabled={busy} onClick={() => setOpen(false)}>
                 Davom etish
               </button>
               <button
@@ -392,7 +496,7 @@ function Playing({
                   setBusy(true);
                   setError(await onExit());
                   setBusy(false);
-                  setExit(false);
+                  setOpen(false);
                 }}
               >
                 Chiqish

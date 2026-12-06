@@ -11,7 +11,8 @@
 - **Savollar:** start paytida server 25 ta tasodifiy nashr qilingan savolni tanlaydi va saqlaydi. Ikkalasiga bir xil savollar, bir xil tartibda, variantlar ham bir xil tartibda. Keyingi duellarda savollar takrorlanishi mumkin.
 - **Vaqt:** har savolga alohida 30 soniya. Umumiy vaqt chegarasi yo'q. Muddat serverda absolyut vaqt sifatida saqlanadi.
 - **Javob:** tanlash va yuborish alohida amal. Server qabul qilgan javob yakuniy, o'zgartirib yoki qayta yuborib bo'lmaydi. Har savolga bitta javob.
-- **Ko'rsatish:** birinchi javob raqibga ko'rsatilmaydi (to'g'ri-noto'g'riligi ham). Ikkalasi javob berishi bilan darhol ikkala javob va to'g'ri javob ko'rsatiladi va keyingi savol boshlanadi. Bittasi javob bermasa, 30 soniyadan keyin javobsiz o'yinchi noto'g'ri hisoblanadi.
+- **Tanlash soni (D104):** har savolda nechta variant tanlash kerakligi ko'rsatiladi (`correctCount` — to'g'ri variantlar soni, qaysilari emas; bittalik savolda 1). Javob aynan shuncha variantdan iborat bo'lishi kerak: ko'p ham, kam ham server tomonidan rad etiladi (400). Ikkala o'yinchiga bir xil qoida.
+- **Ko'rsatish (D104):** birinchi javob raqibga ko'rsatilmaydi (to'g'ri-noto'g'riligi ham). Ikkalasi javob berishi bilan darhol ikkala javob va to'g'ri javob ko'rsatiladi. Bittasi javob bermasa, 30 soniyadan keyin javobsiz o'yinchi noto'g'ri hisoblanadi. Natija ikkala o'yinchiga **5 soniya** ko'rsatiladi (javob qabul qilinmaydi), keyin server keyingi savolni boshlaydi; 25-savol natijasidan keyin duel yakunlanadi.
 - **Aloqa uzilishi:** duelni to'xtatmaydi, vaqt davom etadi. Qaytgan o'yinchi joriy savol, qolgan vaqt va o'z javobini oladi, raqibning yashirin javobini emas. Yakunlangan duel natijasini keyin ham ko'rish mumkin.
 - **Erta yakun yo'q:** duel doim 25 savoldan o'tadi.
 - **G'olib:** ko'proq to'g'ri javob. Teng bo'lsa — faqat to'g'ri javob berilgan savollardagi jami javob vaqti kamroq bo'lgan. U ham teng bo'lsa — durang. Vaqt server vaqti bilan o'lchanadi.
@@ -28,7 +29,14 @@ WAITING_FOR_OPPONENT → CANCELLED    (taklif muddati, INVITE_EXPIRED)
 READY → IN_PROGRESS                 (ikkalasi tayyor)
 READY → CANCELLED                   (2 daqiqa, READY_TIMEOUT; yoki savollar 25 tadan kam, NOT_ENOUGH_QUESTIONS)
 WAITING_FOR_OPPONENT / READY → CANCELLED  (yaratgan bekor qildi, CREATOR_CANCELLED)
-IN_PROGRESS → COMPLETED             (25-savoldan keyin yoki texnik mag'lubiyat)
+IN_PROGRESS → COMPLETED             (25-savol natijasidan keyin yoki texnik mag'lubiyat)
+```
+
+`IN_PROGRESS` ichida har savol ikki bosqichdan o'tadi (D104, yangi ustun yo'q):
+
+```
+savol   (revealed_at yo'q)  → natija: ikkalasi javob berdi yoki deadline_at
+natija  (revealed_at bor)   → revealed_at + 5 s: keyingi savol (yangi 30 s) yoki COMPLETED
 ```
 
 `result`: `PLAYER_ONE_WON` (yaratgan), `PLAYER_TWO_WON` (raqib), `DRAW`, `TECHNICAL_DEFEAT` (+ `winnerId`, `exitedById`). Boshqa o'tishlar rad etiladi (409).
@@ -49,7 +57,7 @@ Har o'zgarish duel qatorini `SELECT ... FOR UPDATE` bilan qulflaydi: taklifni eg
 
 - Har soniyada bazaga yozilmaydi. Yoziladi faqat: yaratish, qo'shilish, tayyorlik, start (25 qator), har javob, har savol almashinuvi, yakun.
 - Har ochiq duel uchun bitta xotiradagi `setTimeout` — keyingi muddatga. Server qayta ishga tushsa, ochiq duellar bazadagi muddatlar bo'yicha qayta rejalashtiriladi. Bundan tashqari har o'qish va har amal o'tib ketgan muddatni o'zi qo'llaydi, shuning uchun duel qotib qolmaydi. Ikki instance ham xavfsiz (qulf).
-- Uzoq uzilishdan keyin keyingi savol o'tish paytidan yangi 30 soniya oladi.
+- Uzoq uzilishdan keyin muddati o'tgan savol shu paytda ochiladi, natija to'liq 5 soniya ko'rsatiladi, keyingi savol shundan keyin yangi 30 soniya oladi.
 
 ## 5. API
 
@@ -70,10 +78,10 @@ REST (`/api`, sessiya cookie bilan):
 Socket.IO (namespace `/duel`, API manziliga to'g'ridan-to'g'ri):
 - Ulanish: `auth: { ticket }` — `POST /api/auth/ws-ticket` dan (30 soniya, bir martalik, D52). Har qayta ulanishda yangi ticket olinadi (`auth` funksiya sifatida).
 - Mijoz → server: `duel:join-room { duelId }`, `duel:sync { duelId }` → ack `{ state }` yoki `{ error }`. Faqat duel o'yinchilari xonaga kiradi.
-- Server → mijoz: `duel:state { changes, state }` — har tasdiqlangan o'zgarishdan keyin, har o'yinchiga o'z holati. `changes`: `opponent-joined`, `ready-updated`, `started`, `revealed`, `completed`, `cancelled`. Holat har doim to'liq, shuning uchun takroriy yoki o'tkazib yuborilgan hodisa muammo emas.
+- Server → mijoz: `duel:state { changes, state }` — har tasdiqlangan o'zgarishdan keyin, har o'yinchiga o'z holati. `changes`: `opponent-joined`, `ready-updated`, `started`, `answer-accepted`, `revealed`, `next-question`, `completed`, `cancelled`. Holat har doim to'liq, shuning uchun takroriy yoki o'tkazib yuborilgan hodisa muammo emas.
 - Amallar (tayyor, javob, chiqish) REST orqali: bitta yo'l, cookie autentifikatsiyasi va odatiy validatsiya. Socket faqat holatni yetkazadi.
 
-Holat (`DuelView`)da: `current` (savol, variantlar, `startedAt`, `deadlineAt`, o'z javobi), `revealed` (yakunlangan savollar: ikkala javob, to'g'ri variantlar, izoh), `serverTime` (mijoz soat farqini to'g'rilash uchun). To'g'ri javob va raqibning javobi faqat ko'rsatish bosqichidan keyin keladi. Ichki foydalanuvchi id'lari yuborilmaydi (rollar: `PLAYER_ONE`/`PLAYER_TWO`).
+Holat (`DuelView`)da: `current` (savol, variantlar, `correctCount`, `startedAt`, `deadlineAt`, o'z javobi), `revealed` (yakunlangan savollar: ikkala javob, to'g'ri variantlar, izoh), `revealing` (`{ position, nextAt }` — natija bosqichi: `current` yo'q, `revealed` ning oxirgisi ko'rsatiladi, `nextAt` da server keyingi savolni boshlaydi), `serverTime` (mijoz soat farqini to'g'rilash uchun). To'g'ri javob va raqibning javobi faqat ko'rsatish bosqichidan keyin keladi. Ichki foydalanuvchi id'lari yuborilmaydi (rollar: `PLAYER_ONE`/`PLAYER_TWO`).
 
 ## 6. Ochiq savollar ❓
 
@@ -92,5 +100,5 @@ Holat (`DuelView`)da: `current` (savol, variantlar, `startedAt`, `deadlineAt`, o
 ## 8. Web sahifalari
 
 - `/arena` — fan tanlab duel yaratish, duellar tarixi.
-- `/arena/taklif/[code]` — taklif havolasi: qo'shilish.
-- `/arena/duel/[id]` — kutish (havola), tayyorlik, savol (Figma), natija, bekor qilingan duel. Socket ulanmasa ham muddat o'tgach sahifa holatni REST orqali yangilaydi.
+- `/arena/taklif/[code]` — taklif havolasi: qo'shilish. Duel o'yinchisi (yaratgan yoki qo'shilgan raqib, masalan brauzerni yopib qaytganda) havolani ochsa, to'g'ridan-to'g'ri duel sahifasiga o'tadi; boshqalar uchun API duelni ko'rsatmaydi.
+- `/arena/duel/[id]` — kutish (havola), tayyorlik, savol (Figma), savol natijasi (5 s), natija, bekor qilingan duel. Socket ulanmasa ham muddat o'tgach sahifa holatni REST orqali yangilaydi.

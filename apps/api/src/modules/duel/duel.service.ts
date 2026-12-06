@@ -17,6 +17,7 @@ import {
   INVITE_TTL_MS,
   QUESTION_TIME_MS,
   READY_TTL_MS,
+  REVEAL_MS,
   decideDuel,
   isExactlyCorrect,
   selectionError,
@@ -47,6 +48,7 @@ export type DuelChange =
   | 'started'
   | 'answer-accepted'
   | 'revealed'
+  | 'next-question'
   | 'completed'
   | 'cancelled';
 
@@ -80,6 +82,11 @@ export interface DuelQuestionView {
   text: string;
   /** In the Duel's fixed order, the same for both players. */
   options: { id: string; text: string }[];
+  /**
+   * How many options the answer must have: the number of correct options (1
+   * for a single-choice question). The same for both players; never which ones.
+   */
+  correctCount: number;
 }
 
 export interface DuelRevealView extends DuelQuestionView {
@@ -113,6 +120,12 @@ export interface DuelView {
     | null;
   /** Finished questions, in order: both answers and the correct options. */
   revealed: DuelRevealView[];
+  /**
+   * The reveal stage: the current question's result (the last item of
+   * `revealed`) is shown to both players until `nextAt`, when the server starts
+   * the next question (or finishes the Duel after the last one).
+   */
+  revealing: { position: number; nextAt: Date } | null;
   result: DuelResult | null;
   /** From the viewer's side, once COMPLETED. */
   outcome: 'WON' | 'LOST' | 'DRAW' | null;
@@ -280,7 +293,7 @@ export class DuelService {
   /**
    * A final answer to the current question. Hidden from the opponent until
    * both have answered or the deadline passes; then the question is revealed
-   * and the next one starts at once.
+   * to both for REVEAL_MS, and only after that does the next one start.
    */
   async answer(userId: string, duelId: string, input: DuelAnswerInput, now = new Date()): Promise<DuelView> {
     await this.act(duelId, now, async (tx, duel) => {
@@ -291,15 +304,15 @@ export class DuelService {
         where: { duelId_position: { duelId, position: input.position } },
         include: { question: { select: { type: true, options: { select: { id: true, isCorrect: true } } } } },
       });
-      if (!dq.startedAt || !dq.deadlineAt || now >= dq.deadlineAt) throw new ConflictException('Bu savolning vaqti tugagan');
-      const invalid = selectionError(input.optionIds, dq.optionOrder, dq.question.type);
+      if (!dq.startedAt || !dq.deadlineAt || dq.revealedAt || now >= dq.deadlineAt) throw new ConflictException('Bu savolning vaqti tugagan');
+      const correct = dq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
+      const invalid = selectionError(input.optionIds, dq.optionOrder, dq.question.type, correct.length);
       if (invalid) throw new BadRequestException(invalid);
       const existing = await tx.duelAnswer.findUnique({
         where: { duelId_position_userId: { duelId, position: input.position, userId } },
         select: { userId: true },
       });
       if (existing) throw new ConflictException('Javob allaqachon yuborilgan');
-      const correct = dq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
       await tx.duelAnswer.create({
         data: {
           duelId,
@@ -313,7 +326,7 @@ export class DuelService {
       });
       const answered = await tx.duelAnswer.count({ where: { duelId, position: input.position } });
       if (answered < 2) return ['answer-accepted'];
-      return ['answer-accepted', ...(await this.revealAndAdvance(tx, duel, input.position, now))];
+      return ['answer-accepted', ...(await this.reveal(tx, duel.id, input.position, now))];
     });
     return this.view(userId, duelId, now);
   }
@@ -366,8 +379,9 @@ export class DuelService {
     if (duel.status === 'IN_PROGRESS' && duel.currentPosition) {
       const dq = await this.prisma.duelQuestion.findUnique({
         where: { duelId_position: { duelId, position: duel.currentPosition } },
-        select: { deadlineAt: true },
+        select: { deadlineAt: true, revealedAt: true },
       });
+      if (dq?.revealedAt) return new Date(dq.revealedAt.getTime() + REVEAL_MS);
       return dq?.deadlineAt ?? null;
     }
     return null;
@@ -476,7 +490,10 @@ export class DuelService {
     throw new NotFoundException('Duel topilmadi');
   }
 
-  /** Invitation expiry, readiness timeout, or the current question's deadline. */
+  /**
+   * Invitation expiry, readiness timeout, the current question's deadline
+   * (reveal), or the end of its reveal stage (next question or the result).
+   */
   private async advanceOverdue(tx: Tx, duel: Awaited<ReturnType<DuelService['lock']>>, now: Date): Promise<DuelChange[]> {
     if (duel.status === 'WAITING_FOR_OPPONENT' && duel.inviteExpiresAt <= now) {
       await this.cancel(tx, duel.id, 'INVITE_EXPIRED', now);
@@ -489,9 +506,13 @@ export class DuelService {
     if (duel.status === 'IN_PROGRESS' && duel.currentPosition) {
       const dq = await tx.duelQuestion.findUnique({
         where: { duelId_position: { duelId: duel.id, position: duel.currentPosition } },
-        select: { deadlineAt: true },
+        select: { deadlineAt: true, revealedAt: true },
       });
-      if (dq?.deadlineAt && dq.deadlineAt <= now) return this.revealAndAdvance(tx, duel, duel.currentPosition, now);
+      if (!dq) return [];
+      // The reveal stage always lasts REVEAL_MS from the moment it began, so a
+      // question revealed just now is never skipped, even after a long outage.
+      if (!dq.revealedAt) return dq.deadlineAt && dq.deadlineAt <= now ? this.reveal(tx, duel.id, duel.currentPosition, now) : [];
+      if (dq.revealedAt.getTime() + REVEAL_MS <= now.getTime()) return this.advance(tx, duel, duel.currentPosition, now);
     }
     return [];
   }
@@ -529,17 +550,27 @@ export class DuelService {
     return ['started'];
   }
 
-  /** Reveals the question; starts the next one with a fresh 30 seconds, or finishes after the last. */
-  private async revealAndAdvance(
+  /**
+   * Reveals the current question to both players: from now until REVEAL_MS
+   * later the Duel is in its reveal stage, takes no answers and shows this
+   * question's result. Only `advance` (from the timer or any later read or
+   * action) moves on. Marks the row once: `revealedAt` is set only while null.
+   */
+  private async reveal(tx: Tx, duelId: string, position: number, now: Date): Promise<DuelChange[]> {
+    const done = await tx.duelQuestion.updateMany({ where: { duelId, position, revealedAt: null }, data: { revealedAt: now } });
+    return done.count ? ['revealed'] : [];
+  }
+
+  /** After the reveal stage: starts the next question with a fresh 30 seconds, or finishes after the last. */
+  private async advance(
     tx: Tx,
     duel: Awaited<ReturnType<DuelService['lock']>>,
     position: number,
     now: Date,
   ): Promise<DuelChange[]> {
-    await tx.duelQuestion.update({ where: { duelId_position: { duelId: duel.id, position } }, data: { revealedAt: now } });
     if (position >= DUEL_QUESTION_COUNT) {
       await this.finalize(tx, duel, now, null, null);
-      return ['revealed', 'completed'];
+      return ['completed'];
     }
     const next = position + 1;
     await tx.duelQuestion.update({
@@ -547,7 +578,7 @@ export class DuelService {
       data: { startedAt: now, deadlineAt: new Date(now.getTime() + QUESTION_TIME_MS) },
     });
     await tx.duel.update({ where: { id: duel.id }, data: { currentPosition: next } });
-    return ['revealed'];
+    return ['next-question'];
   }
 
   /**
@@ -633,11 +664,14 @@ export class DuelService {
         type: q.question.type,
         text: q.question.text,
         options: q.optionOrder.map((id) => ({ id, text: text.get(id) ?? '' })),
+        correctCount: q.question.options.filter((o) => o.isCorrect).length,
       };
     };
 
-    const currentRow =
-      d.status === 'IN_PROGRESS' ? d.questions.find((q) => q.position === d.currentPosition && !q.revealedAt) : undefined;
+    const playingRow = d.status === 'IN_PROGRESS' ? d.questions.find((q) => q.position === d.currentPosition) : undefined;
+    const currentRow = playingRow && !playingRow.revealedAt ? playingRow : undefined;
+    const revealing =
+      playingRow?.revealedAt ? { position: playingRow.position, nextAt: new Date(playingRow.revealedAt.getTime() + REVEAL_MS) } : null;
     const current =
       currentRow?.startedAt && currentRow.deadlineAt
         ? {
@@ -685,6 +719,7 @@ export class DuelService {
       readyDeadlineAt: d.readyDeadlineAt,
       current,
       revealed,
+      revealing,
       result: d.result,
       outcome: this.outcomeFor(d, userId),
       exitedBy: d.exitedById ? (d.exitedById === d.creatorId ? 'PLAYER_ONE' : 'PLAYER_TWO') : null,
