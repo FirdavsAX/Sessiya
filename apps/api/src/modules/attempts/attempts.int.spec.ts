@@ -37,6 +37,7 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
     expect(view.questions).toHaveLength(2);
     expect(view.questions[0]!.options.map((o) => o.id).sort()).toEqual(single.options.map((o) => o.id).sort());
     expect(JSON.stringify(view)).not.toContain('isCorrect');
+    expect(Math.abs(view.serverTime.getTime() - Date.now())).toBeLessThan(5_000);
     await expect(svc.view((await db.user()).id, id)).rejects.toThrow(NotFoundException);
   });
 

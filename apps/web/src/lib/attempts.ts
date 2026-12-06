@@ -23,6 +23,8 @@ export type AttemptView = {
   status: 'IN_PROGRESS' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED';
   startedAt: string;
   deadlineAt: string | null;
+  /** Server clock when the attempt was read */
+  serverTime: string;
   totalQuestions: number;
   /** Practice: right/wrong and the explanation after each answer (D79) */
   instantFeedback: boolean;

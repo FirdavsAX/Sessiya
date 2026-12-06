@@ -52,6 +52,10 @@ function Screen({ attempt, original }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const started = useMemo(() => new Date(attempt.startedAt).getTime(), [attempt.startedAt]);
   const deadline = attempt.deadlineAt ? new Date(attempt.deadlineAt).getTime() : null;
+  // How far the browser clock is behind the server. Only a slow clock is corrected:
+  // it would send the answers after the deadline and the grace (D80). A fast clock
+  // or a stale page only ends the countdown early, as before.
+  const [behind] = useState(() => Math.max(0, Date.parse(attempt.serverTime) - Date.now()));
 
   useEffect(() => {
     try {
@@ -93,7 +97,7 @@ function Screen({ attempt, original }: Props) {
 
   // Time is up: send what we have once.
   const autoSent = useRef(false);
-  const remaining = deadline !== null ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+  const remaining = deadline !== null ? Math.max(0, Math.ceil((deadline - now - behind) / 1000)) : null;
   useEffect(() => {
     if (remaining === 0 && !autoSent.current) {
       autoSent.current = true;

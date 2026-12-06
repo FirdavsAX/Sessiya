@@ -72,6 +72,8 @@ export interface AttemptView {
   status: 'IN_PROGRESS' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED';
   startedAt: Date;
   deadlineAt: Date | null;
+  /** Lets the browser correct a slow clock before counting down to `deadlineAt` */
+  serverTime: Date;
   totalQuestions: number;
   /** Whether /check may be used for this attempt */
   instantFeedback: boolean;
@@ -254,6 +256,7 @@ export class AttemptsService {
       status: a.status,
       startedAt: a.startedAt,
       deadlineAt: a.deadlineAt,
+      serverTime: new Date(),
       totalQuestions: a.totalQuestions,
       instantFeedback: feedbackAllowed(a),
       questions: a.questions.map((aq) => {
