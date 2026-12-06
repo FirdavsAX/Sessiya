@@ -22,13 +22,22 @@ describe('duel rules', () => {
   });
 
   it('validates a selection against the shown options', () => {
-    const shown = ['a', 'b', 'c'];
-    expect(selectionError(['a'], shown, 'SINGLE_CHOICE')).toBeNull();
-    expect(selectionError(['a', 'b'], shown, 'MULTIPLE_CHOICE')).toBeNull();
-    expect(selectionError([], shown, 'SINGLE_CHOICE')).not.toBeNull();
-    expect(selectionError(['a', 'b'], shown, 'SINGLE_CHOICE')).not.toBeNull();
-    expect(selectionError(['a', 'a'], shown, 'MULTIPLE_CHOICE')).not.toBeNull();
-    expect(selectionError(['x'], shown, 'SINGLE_CHOICE')).not.toBeNull();
+    const shown = ['a', 'b', 'c', 'd'];
+    expect(selectionError(['a'], shown, 'SINGLE_CHOICE', 1)).toBeNull();
+    expect(selectionError([], shown, 'SINGLE_CHOICE', 1)).not.toBeNull();
+    expect(selectionError(['a', 'b'], shown, 'SINGLE_CHOICE', 1)).not.toBeNull();
+    expect(selectionError(['a', 'a'], shown, 'MULTIPLE_CHOICE', 2)).not.toBeNull();
+    expect(selectionError(['x'], shown, 'SINGLE_CHOICE', 1)).not.toBeNull();
+  });
+
+  it('a multiple-choice answer must pick exactly as many options as the question has correct ones', () => {
+    const shown = ['a', 'b', 'c', 'd'];
+    expect(selectionError(['a', 'b'], shown, 'MULTIPLE_CHOICE', 2)).toBeNull();
+    expect(selectionError(['a'], shown, 'MULTIPLE_CHOICE', 2)).toBe('Choose exactly 2 options');
+    expect(selectionError(['a', 'b', 'c'], shown, 'MULTIPLE_CHOICE', 2)).toBe('Choose exactly 2 options');
+    expect(selectionError(['a', 'b', 'c'], shown, 'MULTIPLE_CHOICE', 3)).toBeNull();
+    expect(selectionError(['a', 'b'], shown, 'MULTIPLE_CHOICE', 3)).not.toBeNull();
+    expect(selectionError(['a', 'b', 'c', 'd'], shown, 'MULTIPLE_CHOICE', 3)).not.toBeNull();
   });
 
   it('a multiple-choice answer is correct only with exactly the correct set', () => {

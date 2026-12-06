@@ -9,6 +9,8 @@ export type DuelQuestion = {
   type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
   text: string;
   options: { id: string; text: string }[];
+  /** How many options the answer must have (1 for single-choice); never which ones. */
+  correctCount: number;
 };
 
 export type DuelView = {
@@ -25,6 +27,8 @@ export type DuelView = {
     | (DuelQuestion & { startedAt: string; deadlineAt: string; yourAnswer: string[] | null; opponentAnswered: boolean })
     | null;
   revealed: (DuelQuestion & { correctOptionIds: string[]; explanation: string | null; you: DuelAnswer | null; opponent: DuelAnswer | null })[];
+  /** Reveal stage: the result of question `position` (last of `revealed`) until the server starts the next one at `nextAt`. */
+  revealing: { position: number; nextAt: string } | null;
   result: 'PLAYER_ONE_WON' | 'PLAYER_TWO_WON' | 'DRAW' | 'TECHNICAL_DEFEAT' | null;
   outcome: 'WON' | 'LOST' | 'DRAW' | null;
   exitedBy: PlayerRole | null;
