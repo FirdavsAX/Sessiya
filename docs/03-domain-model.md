@@ -42,7 +42,7 @@ erDiagram
 
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
-| **User** | `telegramId` (noyob), `telegramUsername?`, `role` (STUDENT/ADMIN/SUPER_ADMIN), `status` (ACTIVE/BLOCKED), `displayName`, `avatarUrl?`, `lastLoginAt?` | Login faqat Telegram (D8), shuning uchun alohida login usullari jadvali yo'q (D55). Google qo'shilganda alohida qaror. Rollar kengaytirishga ochiq (D20) |
+| **User** | `telegramId` (noyob), `telegramUsername?`, `role` (STUDENT/AGENT/ADMIN/SUPER_ADMIN, D104), `status` (ACTIVE/BLOCKED), `displayName`, `avatarUrl?`, `lastLoginAt?` | Login faqat Telegram (D8), shuning uchun alohida login usullari jadvali yo'q (D55). Google qo'shilganda alohida qaror. Rollar kengaytirishga ochiq (D20) |
 | **Session** | `userId`, `tokenHash` (noyob), `userAgent?`, `ipAddress?`, `lastUsedAt`, `expiresAt`, `revokedAt?`, `revokeReason?` (LOGOUT/SESSION_LIMIT/USER_BLOCKED) | Cookie'dagi tasodifiy token faqat SHA-256 xesh ko'rinishida saqlanadi (D52). Max 3 faol (D9) |
 | **WsTicket** | `sessionId`, `ticketHash` (noyob), `expiresAt`, `usedAt?` | Duel Socket.IO ulanishi uchun bir martalik ticket, 30 soniya (D52, 10-duel.md). Sessiya o'chsa o'chadi |
 

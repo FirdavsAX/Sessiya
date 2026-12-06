@@ -9,7 +9,7 @@ export type Me = {
   displayName: string;
   telegramUsername: string | null;
   avatarUrl: string | null;
-  role: 'STUDENT' | 'ADMIN' | 'SUPER_ADMIN';
+  role: 'STUDENT' | 'AGENT' | 'ADMIN' | 'SUPER_ADMIN';
   profileCompleted: boolean;
 };
 

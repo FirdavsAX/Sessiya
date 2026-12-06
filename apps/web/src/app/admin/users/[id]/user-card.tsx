@@ -25,6 +25,8 @@ const ACTION_LABEL: Record<AdminActionType, string> = {
   REVOKE_ACCESS: "Kirish yopildi",
   REFUND: "Qaytarish",
   CREATE_CODES: "Kodlar yaratildi",
+  REVOKE_CODES: "Kodlar bekor qilindi",
+  EXTEND_CODE: "Kod muddati o'zgardi",
   CHANGE_ROLE: "Rol o'zgardi",
   BLOCK_USER: "Bloklandi",
   UNBLOCK_USER: "Blokdan chiqarildi",
@@ -82,7 +84,7 @@ export default function UserCardAdmin({
   const deleted = card.status === "DELETED";
   // Same limits as the API (D67): not yourself, not the super admin, an admin only by the super admin.
   const canManage =
-    !deleted && card.id !== meId && card.role !== "SUPER_ADMIN" && (card.role === "STUDENT" || isSuperAdmin);
+    !deleted && card.id !== meId && card.role !== "SUPER_ADMIN" && (card.role !== "ADMIN" || isSuperAdmin);
   const p = card.profile;
 
   return (
@@ -313,23 +315,40 @@ function Journal({ card }: { card: UserCard }) {
   );
 }
 
+/** Role changes the API allows (D67, D104); taking admin away is the super admin's. */
+const ROLE_ACTIONS: Record<"STUDENT" | "AGENT" | "ADMIN", { to: "STUDENT" | "AGENT" | "ADMIN"; label: string }[]> = {
+  STUDENT: [
+    { to: "AGENT", label: "Agent qilish" },
+    { to: "ADMIN", label: "Admin qilish" },
+  ],
+  AGENT: [
+    { to: "STUDENT", label: "Agentlikdan olish" },
+    { to: "ADMIN", label: "Admin qilish" },
+  ],
+  ADMIN: [{ to: "STUDENT", label: "Adminlikdan olish" }],
+};
+
 function RoleButton({ card, isSuperAdmin, onDone }: { card: UserCard; isSuperAdmin: boolean; onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
-  const to = card.role === "STUDENT" ? "ADMIN" : "STUDENT";
-  if (to === "STUDENT" && !isSuperAdmin) return null;
+  if (card.role === "SUPER_ADMIN" || (card.role === "ADMIN" && !isSuperAdmin)) return null;
   return (
     <div>
-      <button
-        type="button"
-        className={styles.ghost}
-        onClick={async () => {
-          const r = await adminApi(`/users/${card.id}/role`, "PATCH", { role: to });
-          if (!r.ok) return setError(r.error);
-          onDone();
-        }}
-      >
-        {to === "ADMIN" ? "Admin qilish" : "Adminlikdan olish"}
-      </button>
+      <div className={styles.roleButtons}>
+        {ROLE_ACTIONS[card.role].map(({ to, label }) => (
+          <button
+            key={to}
+            type="button"
+            className={styles.ghost}
+            onClick={async () => {
+              const r = await adminApi(`/users/${card.id}/role`, "PATCH", { role: to });
+              if (!r.ok) return setError(r.error);
+              onDone();
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       {error && <p className={styles.error}>{error}</p>}
     </div>
   );

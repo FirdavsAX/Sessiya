@@ -7,10 +7,10 @@ import { logAdminAction } from '../access/admin-journal.js';
 
 export const listUsersSchema = z.object({
   q: z.string().trim().max(100).optional(),
-  role: z.enum(['STUDENT', 'ADMIN', 'SUPER_ADMIN']).optional(),
+  role: z.enum(['STUDENT', 'AGENT', 'ADMIN', 'SUPER_ADMIN']).optional(),
   status: z.enum(['ACTIVE', 'BLOCKED', 'DELETED']).optional(),
 });
-export const setRoleSchema = z.object({ role: z.enum(['STUDENT', 'ADMIN']) });
+export const setRoleSchema = z.object({ role: z.enum(['STUDENT', 'AGENT', 'ADMIN']) });
 export const blockSchema = z.object({ note: z.string().trim().max(500).optional() });
 
 export type ListUsers = z.infer<typeof listUsersSchema>;
@@ -86,7 +86,8 @@ export type UserCard = Omit<CardRow, 'telegramId' | 'actionsAbout'> & {
 const LIMIT = 50;
 
 /**
- * Who can change roles (D67): any admin makes a student an admin; only the
+ * Who can change roles (D67, D104): any admin makes a student or an agent an
+ * admin, and a student an agent or an agent a student again; only the
  * SUPER_ADMIN takes admin away. Nobody changes a SUPER_ADMIN or their own role.
  * The role is read on every request, so a change works at once.
  */
@@ -120,7 +121,8 @@ export class UsersAdminService {
     const target = await this.prisma.user.findUniqueOrThrow({ where: { id }, select: { role: true } }).catch(notFound);
     if (target.role === 'SUPER_ADMIN') throw new ForbiddenException('The super admin role cannot be changed here');
     if (target.role === role) return this.prisma.user.findUniqueOrThrow({ where: { id }, select: userSelect });
-    if (role === 'STUDENT' && !isSuperAdmin(actor.role)) {
+    // Taking admin away, to any role, stays with the super admin (D67).
+    if (target.role === 'ADMIN' && !isSuperAdmin(actor.role)) {
       throw new ForbiddenException('Only the super admin can remove an admin');
     }
     return this.prisma.$transaction(async (tx) => {

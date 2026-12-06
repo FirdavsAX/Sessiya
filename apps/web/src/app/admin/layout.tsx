@@ -17,11 +17,15 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
   );
 }
 
-/** Only ADMIN and SUPER_ADMIN see the panel; the API checks the role again on every call. */
+/**
+ * Only ADMIN and SUPER_ADMIN see the panel; an agent goes to their own panel
+ * (D104). The API checks the role again on every call.
+ */
 async function AdminGate({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) return redirectToLogin();
-  if (me.role === 'STUDENT') redirect('/');
+  if (me.role === 'AGENT') redirect('/agent');
+  if (me.role !== 'ADMIN' && me.role !== 'SUPER_ADMIN') redirect('/');
   return (
     <div className={styles.shell}>
       <AdminNav name={me.displayName} />

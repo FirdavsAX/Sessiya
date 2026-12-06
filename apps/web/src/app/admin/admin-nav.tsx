@@ -6,7 +6,9 @@ import { usePathname, useRouter } from 'next/navigation';
 import { initials } from './ui';
 import styles from './admin.module.css';
 
-const MENU = [
+export type NavItem = { href: string; label: string; hint: string };
+
+const ADMIN_MENU: NavItem[] = [
   { href: '/admin/universities', label: 'Universitetlar', hint: "Yo'nalishlar, kurs va semestrlar" },
   { href: '/admin/subjects', label: 'Fanlar', hint: 'Sozlamalar va savollar' },
   { href: '/admin/users', label: 'Foydalanuvchilar', hint: 'Kirish, bloklash va rollar' },
@@ -17,7 +19,17 @@ const MENU = [
  * Figma A·00: on a phone a top bar with ☰ opens the menu over the page; on a
  * wide screen the same menu stays on the left.
  */
-export default function AdminNav({ name }: { name: string }) {
+export default function AdminNav({
+  name,
+  menu = ADMIN_MENU,
+  home = '/admin',
+  badge = 'Admin',
+}: {
+  name: string;
+  menu?: NavItem[];
+  home?: string;
+  badge?: string;
+}) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -40,16 +52,16 @@ export default function AdminNav({ name }: { name: string }) {
         >
           {open ? '×' : '☰'}
         </button>
-        <Link href="/admin" className={styles.wordmark} onClick={() => setOpen(false)}>
+        <Link href={home} className={styles.wordmark} onClick={() => setOpen(false)}>
           Sessiya<span className={styles.dot}>.</span>
         </Link>
-        <span className={styles.adminBadge}>Admin</span>
+        <span className={styles.adminBadge}>{badge}</span>
         <span className={styles.avatar} title={name}>
           {initials(name)}
         </span>
       </div>
       <nav className={styles.menu}>
-        {MENU.map((item) => (
+        {menu.map((item) => (
           <Link
             key={item.href}
             href={item.href}

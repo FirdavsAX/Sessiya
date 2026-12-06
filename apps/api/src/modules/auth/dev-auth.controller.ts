@@ -10,7 +10,7 @@ import { SessionsService } from './sessions.service.js';
 const devLoginSchema = z.object({
   telegramId: z.number().int().positive().default(1),
   displayName: z.string().min(1).max(100).default('Dev Student'),
-  role: z.enum(['STUDENT', 'ADMIN', 'SUPER_ADMIN']).default('STUDENT'),
+  role: z.enum(['STUDENT', 'AGENT', 'ADMIN', 'SUPER_ADMIN']).default('STUDENT'),
 });
 
 /**

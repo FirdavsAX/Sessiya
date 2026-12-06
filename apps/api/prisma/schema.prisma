@@ -18,6 +18,9 @@ datasource db {
 
 enum UserRole {
   STUDENT
+  /// Sales representative: sells the activation codes an admin assigns to
+  /// them, edits questions of subjects assigned to them. Not an admin (D104).
+  AGENT
   ADMIN
   SUPER_ADMIN
 }

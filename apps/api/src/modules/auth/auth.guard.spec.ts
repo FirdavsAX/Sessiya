@@ -21,7 +21,8 @@ describe('AuthGuard', () => {
   const auth = { sessionId: 's1', user: { id: 'u1', role: 'STUDENT' } } as AuthContext;
   const admin = { sessionId: 's2', user: { id: 'u2', role: 'ADMIN' } } as AuthContext;
   const superAdmin = { sessionId: 's3', user: { id: 'u3', role: 'SUPER_ADMIN' } } as AuthContext;
-  const byToken: Record<string, AuthContext> = { good: auth, admin, super: superAdmin };
+  const agent = { sessionId: 's4', user: { id: 'u4', role: 'AGENT' } } as AuthContext;
+  const byToken: Record<string, AuthContext> = { good: auth, admin, super: superAdmin, agent };
   const validate = vi.fn(async (token: string) => byToken[token] ?? null);
   const guard = new AuthGuard(new Reflector(), { validate } as unknown as SessionsService);
 
@@ -42,6 +43,19 @@ describe('AuthGuard', () => {
     const { ctx, req } = contextFor('x=1; __Host-sid=good');
     await expect(guard.canActivate(ctx)).resolves.toBe(true);
     expect(req.auth).toBe(auth);
+  });
+
+  it('keeps an agent out of admin routes and a student out of agent routes (D104)', async () => {
+    await expect(guard.canActivate(contextFor('__Host-sid=agent', false, ['ADMIN']).ctx)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(guard.canActivate(contextFor('__Host-sid=agent', false, ['AGENT']).ctx)).resolves.toBe(true);
+    await expect(guard.canActivate(contextFor('__Host-sid=good', false, ['AGENT']).ctx)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(guard.canActivate(contextFor('__Host-sid=admin', false, ['AGENT']).ctx)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 
   it('returns 403 when the role does not match @Roles()', async () => {
