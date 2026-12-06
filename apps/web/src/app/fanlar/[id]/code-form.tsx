@@ -7,11 +7,15 @@ import styles from '../../student.module.css';
 const ERRORS: Record<number, string> = {
   404: "Kod topilmadi. Tekshirib, qayta kiriting.",
   409: 'Bu kod allaqachon ishlatilgan.',
-  410: "Kodning muddati tugagan.",
+  410: "Kod bekor qilingan yoki muddati tugagan.",
+  422: 'Bu kod boshqa fan uchun.',
 };
 
-/** Activation code entry (Figma S·03). The API opens the subject the code belongs to. */
-export default function CodeForm() {
+/**
+ * Activation code entry (Figma S·03). The code must belong to this subject:
+ * the API refuses a code of another subject (D102).
+ */
+export default function CodeForm({ subjectId }: { subjectId: string }) {
   const router = useRouter();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,7 +30,7 @@ export default function CodeForm() {
       const res = await fetch('/api/me/activation-codes', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code: code.trim() }),
+        body: JSON.stringify({ code: code.trim(), subjectId }),
       });
       if (res.ok) {
         const { subjectId } = (await res.json()) as { subjectId: string };

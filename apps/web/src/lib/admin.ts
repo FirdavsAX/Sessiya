@@ -216,8 +216,12 @@ export type AdminCode = {
   code: string;
   createdAt: string;
   expiresAt: string | null;
+  /** The subject's price when the code was made (D102) */
+  priceAmount: number;
   redeemedAt: string | null;
   redeemedBy: { id: string; displayName: string; telegramUsername: string | null } | null;
+  revokedAt: string | null;
+  revokeReason: string | null;
 };
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];

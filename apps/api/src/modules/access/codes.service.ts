@@ -1,4 +1,11 @@
-import { ConflictException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -14,20 +21,43 @@ export const createCodesSchema = z.object({
     .refine((d) => d > new Date(), 'Must be in the future')
     .optional(),
 });
-export const listCodesSchema = z.object({ status: z.enum(['all', 'unused', 'used']).default('all') });
-export const redeemSchema = z.object({ code: z.string().trim().min(1).max(40) });
+export const listCodesSchema = z.object({ status: z.enum(['all', 'unused', 'used', 'revoked']).default('all') });
+export const redeemSchema = z.object({
+  code: z.string().trim().min(1).max(40),
+  /**
+   * The subject the student is unlocking; a code of another subject is refused.
+   * Optional only while an older web build may still be open (D102).
+   */
+  subjectId: z.uuid().optional(),
+});
+export const revokeCodesSchema = z.object({
+  codeIds: z.array(z.uuid()).min(1).max(200),
+  reason: z.string().trim().min(1).max(500),
+});
+export const codeExpirySchema = z.object({
+  /** New last moment the code works; null = no end */
+  expiresAt: z.coerce
+    .date()
+    .refine((d) => d > new Date(), 'Must be in the future')
+    .nullable(),
+});
 
 export type CreateCodes = z.infer<typeof createCodesSchema>;
 export type ListCodes = z.infer<typeof listCodesSchema>;
 export type Redeem = z.infer<typeof redeemSchema>;
+export type RevokeCodes = z.infer<typeof revokeCodesSchema>;
+export type CodeExpiry = z.infer<typeof codeExpirySchema>;
 
 const codeSelect = {
   id: true,
   code: true,
   createdAt: true,
   expiresAt: true,
+  priceAmount: true,
   redeemedAt: true,
   redeemedBy: { select: { id: true, displayName: true, telegramUsername: true } },
+  revokedAt: true,
+  revokeReason: true,
 } satisfies Prisma.ActivationCodeSelect;
 export type AdminCode = Prisma.ActivationCodeGetPayload<{ select: typeof codeSelect }>;
 
@@ -45,10 +75,14 @@ export class CodesService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Makes `count` new codes for the subject; one journal row for the batch. */
+  /**
+   * Makes `count` new codes for the subject; one journal row for the batch.
+   * Each code keeps the subject's price of this moment (D102).
+   */
   create(adminId: string, subjectId: string, { count, expiresAt }: CreateCodes): Promise<AdminCode[]> {
     return this.prisma.$transaction(async (tx) => {
-      if (!(await tx.subject.count({ where: { id: subjectId } }))) throw new NotFoundException();
+      const subject = await tx.subject.findUnique({ where: { id: subjectId }, select: { priceAmount: true } });
+      if (!subject) throw new NotFoundException();
       const codes = new Set<string>();
       // A clash with an existing code is very unlikely; skip it and draw again.
       for (let round = 0; codes.size < count && round < 5; round++) {
@@ -59,27 +93,34 @@ export class CodesService {
       }
       const list = [...codes].slice(0, count);
       await tx.activationCode.createMany({
-        data: list.map((code) => ({ subjectId, code, createdById: adminId, expiresAt: expiresAt ?? null })),
+        data: list.map((code) => ({
+          subjectId,
+          code,
+          createdById: adminId,
+          expiresAt: expiresAt ?? null,
+          priceAmount: subject.priceAmount,
+        })),
       });
       await logAdminAction(tx, {
         adminId,
         action: 'CREATE_CODES',
         targetType: 'subjects',
         targetId: subjectId,
-        details: { count: list.length, expiresAt: expiresAt?.toISOString() ?? null },
+        details: { count: list.length, expiresAt: expiresAt?.toISOString() ?? null, priceAmount: subject.priceAmount },
       });
       return tx.activationCode.findMany({ where: { code: { in: list } }, select: codeSelect, orderBy: { code: 'asc' } });
     });
   }
 
-  /** Newest first: whether each code was used, by whom and when. */
+  /** Newest first: whether each code was used (by whom, when) or revoked. */
   async list(subjectId: string, { status }: ListCodes): Promise<AdminCode[]> {
     if (!(await this.prisma.subject.count({ where: { id: subjectId } }))) throw new NotFoundException();
     return this.prisma.activationCode.findMany({
       where: {
         subjectId,
-        ...(status === 'unused' && { redeemedAt: null }),
+        ...(status === 'unused' && { redeemedAt: null, revokedAt: null }),
         ...(status === 'used' && { redeemedAt: { not: null } }),
+        ...(status === 'revoked' && { revokedAt: { not: null } }),
       },
       select: codeSelect,
       orderBy: [{ createdAt: 'desc' }, { code: 'asc' }],
@@ -88,11 +129,66 @@ export class CodesService {
   }
 
   /**
-   * A student enters a code: the code is used up, an ACTIVATION_CODE purchase
-   * is written and access opens, all in one transaction. The `redeemed_at IS
-   * NULL` guard makes a code work once even under parallel requests.
+   * Makes unused codes unusable, all or none (409 when any of them is used,
+   * already revoked or missing). One journal row per subject; the codes
+   * themselves are not written to the journal.
    */
-  async redeem(userId: string, { code: input }: Redeem): Promise<Redeemed> {
+  revoke(adminId: string, { codeIds, reason }: RevokeCodes): Promise<{ revoked: number }> {
+    const ids = [...new Set(codeIds)];
+    return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const { count } = await tx.activationCode.updateMany({
+        where: { id: { in: ids }, redeemedAt: null, revokedAt: null },
+        data: { revokedAt: now, revokedById: adminId, revokeReason: reason },
+      });
+      if (count !== ids.length) throw new ConflictException('Some codes are used, revoked or missing');
+      const rows = await tx.activationCode.findMany({ where: { id: { in: ids } }, select: { id: true, subjectId: true } });
+      const bySubject = new Map<string, typeof rows>();
+      for (const r of rows) bySubject.set(r.subjectId, [...(bySubject.get(r.subjectId) ?? []), r]);
+      for (const [subjectId, list] of bySubject) {
+        await logAdminAction(tx, {
+          adminId,
+          action: 'REVOKE_CODES',
+          targetType: 'subjects',
+          targetId: subjectId,
+          note: reason,
+          details: { count: list.length, codeIds: list.map((r) => r.id) },
+        });
+      }
+      return { revoked: count };
+    });
+  }
+
+  /** Moves or removes the end date of an unused, not revoked code. */
+  setExpiry(adminId: string, id: string, { expiresAt }: CodeExpiry): Promise<AdminCode> {
+    return this.prisma.$transaction(async (tx) => {
+      const code = await tx.activationCode.findUnique({ where: { id }, select: { expiresAt: true } });
+      if (!code) throw new NotFoundException();
+      const { count } = await tx.activationCode.updateMany({
+        where: { id, redeemedAt: null, revokedAt: null },
+        data: { expiresAt },
+      });
+      if (!count) throw new ConflictException('The code is used or revoked');
+      await logAdminAction(tx, {
+        adminId,
+        action: 'EXTEND_CODE',
+        targetType: 'activation_codes',
+        targetId: id,
+        details: { from: code.expiresAt?.toISOString() ?? null, to: expiresAt?.toISOString() ?? null },
+      });
+      return tx.activationCode.findUniqueOrThrow({ where: { id }, select: codeSelect });
+    });
+  }
+
+  /**
+   * A student enters a code on a subject's page. The code opens only its own
+   * subject: a code of another subject is refused (422) and nothing changes.
+   * The code is used up, an ACTIVATION_CODE purchase at the code's price is
+   * written and access opens, all in one transaction. The conditional update
+   * (not redeemed, not revoked, not expired) makes a code work once even under
+   * parallel requests, and never after it expired or was revoked.
+   */
+  async redeem(userId: string, { code: input, subjectId }: Redeem): Promise<Redeemed> {
     const wait = this.failed.waitMs(userId);
     if (wait) {
       throw new HttpException(
@@ -104,16 +200,24 @@ export class CodesService {
     const row = code
       ? await this.prisma.activationCode.findUnique({
           where: { code },
-          include: { subject: { select: { name: true, priceAmount: true } } },
+          include: { subject: { select: { name: true } } },
         })
       : null;
     if (!row) {
       this.failed.fail(userId);
       throw new NotFoundException('Code not found');
     }
+    if (subjectId && row.subjectId !== subjectId) {
+      this.failed.fail(userId);
+      throw new UnprocessableEntityException('This code is for another subject');
+    }
     if (row.redeemedAt) {
       this.failed.fail(userId);
       throw new ConflictException('Code already used');
+    }
+    if (row.revokedAt) {
+      this.failed.fail(userId);
+      throw new HttpException('Code revoked', HttpStatus.GONE);
     }
     if (row.expiresAt && row.expiresAt <= new Date()) {
       this.failed.fail(userId);
@@ -122,13 +226,18 @@ export class CodesService {
 
     await this.prisma.$transaction(async (tx) => {
       const purchase = await tx.purchase.create({
-        data: { userId, subjectId: row.subjectId, amount: row.subject.priceAmount, source: 'ACTIVATION_CODE' },
+        data: { userId, subjectId: row.subjectId, amount: row.priceAmount, source: 'ACTIVATION_CODE' },
       });
       const { count } = await tx.activationCode.updateMany({
-        where: { id: row.id, redeemedAt: null },
+        where: {
+          id: row.id,
+          redeemedAt: null,
+          revokedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: purchase.paidAt } }],
+        },
         data: { redeemedAt: purchase.paidAt, redeemedById: userId, purchaseId: purchase.id },
       });
-      if (!count) throw new ConflictException('Code already used');
+      if (!count) throw new ConflictException('Code already used, revoked or expired');
       // 409 here (subject already open) rolls back, so the code stays unused.
       await openAccess(tx, userId, row.subjectId, purchase.id, 'ACTIVATION_CODE');
     });

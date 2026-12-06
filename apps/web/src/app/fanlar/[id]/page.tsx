@@ -66,7 +66,7 @@ function NotOpened({ subject }: { subject: SubjectView }) {
           <h2>Fanni ochish</h2>
           <span>{formatPrice(subject.priceAmount)}</span>
         </div>
-        <CodeForm />
+        <CodeForm subjectId={subject.id} />
       </section>
       {subject.sampleCount > 0 && (
         <section className={styles.card}>

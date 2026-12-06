@@ -20,6 +20,13 @@
 
 Uchala holatda ham `Purchase` yozuvi qoladi (hisobot uchun) va `SubjectAccess` bitta tranzaksiyada ochiladi.
 
+### Faollashtirish kodlari ✅ (D102)
+
+- Kod bitta fanga tegishli va bir marta ishlaydi. Talaba kodni fan sahifasida kiritadi; boshqa fanning kodi rad etiladi (422) va hech narsa yozilmaydi.
+- Kod yaratilgan paytdagi fan narxini saqlaydi; xarid summasi shu narx. Fan narxi keyin o'zgarsa, eski kodlar o'zgarmaydi.
+- Admin ishlatilmagan kodni sabab bilan bekor qiladi (ortga qaytmaydi) yoki muddatini o'zgartiradi. Ikkalasi jurnalga yoziladi; xom kodlar jurnalga yozilmaydi.
+- Ishlatilgan, bekor qilingan yoki muddati o'tgan kod kirish bermaydi: tekshiruv faollashtirish tranzaksiyasidagi shartli yozuvda.
+
 ## 3. To'lov provayderlariga tayyorlik ✅ (D31)
 
 - `Purchase.source`: hozir `MANUAL` va `ACTIVATION_CODE`. Click qo'shilganda kerakli maydonlar o'sha vazifada qo'shiladi; oldindan to'lov provayderi abstraksiyasi qilinmaydi.
