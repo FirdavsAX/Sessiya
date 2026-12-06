@@ -20,7 +20,7 @@ describe('modeAccess (D37)', () => {
   });
   it('allows only sample Practice without access', () => {
     expect(modeAccess(false, 'PRACTICE')).toBe('SAMPLE');
-    for (const mode of ['ALL_QUESTIONS', 'SHADOW', 'ENDLESS', 'EXAM_SIMULATION'] as const) {
+    for (const mode of ['SHADOW', 'ENDLESS', 'EXAM_SIMULATION'] as const) {
       expect(modeAccess(false, mode)).toBe('DENIED');
     }
   });

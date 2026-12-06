@@ -5,7 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 type Db = Prisma.TransactionClient;
 
 /** Test modes (docs/05). The attempts table arrives in M7. */
-export type TestMode = 'ALL_QUESTIONS' | 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
+export type TestMode = 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
 
 /** FULL: every mode and question. SAMPLE: Practice with `isSample` questions only (D37). */
 export type ModeAccess = 'FULL' | 'SAMPLE' | 'DENIED';

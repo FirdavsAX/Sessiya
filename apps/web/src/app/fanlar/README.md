@@ -58,6 +58,6 @@ Icons exported from Figma: `public/icons/back.svg`, `lock.svg`, `check.svg`,
   16px semibold, sub 13px grey (gap 4px), chev-right. Exam card highlighted: bg #fff3e7,
   border #f28c28, accent badge "Ball beradi", chev-right-accent.
   Imtihon simulyatsiyasi "25 savol · 25 daqiqa · o'tish 70%"; Practice "Yangi mashq yoki
-  oldingi urinishni qayta ishlash"; Barcha savollar "Mavzu bo'yicha, to'xtagan joydan";
+  oldingi urinishni qayta ishlash"; ~~Barcha savollar~~ (Figma'da bor, D97 bo'yicha olib tashlangan);
   Endless "...davom ettirish".
 - "Natijalar tarixi" 19px ↔ "Hammasi →" 13px grey.

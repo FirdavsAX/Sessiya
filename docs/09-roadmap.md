@@ -19,7 +19,7 @@ Tartib — bog'liqlik bo'yicha: har qadam oldingilariga tayanadi.
 | M8 | Practice → Yangi mashq (+ 10 ta bepul namuna), natija va tarix | 0.5 kun |
 | M9 | Exam Simulation: 25 savol, 25 daqiqa, savollarga qaytish, avtomatik yakunlash, natija (ball + foiz, 70% o'tish), tarix | 1 kun |
 | M10 | Competitive points: faqat o'tgan imtihonlardan, `points_awarded` (D54), takroriy hisoblashdan himoya, "+N ball", profilda umumiy va fanlar bo'yicha ballar | 0.5 kun |
-| M11 | All Questions (mavzu bo'yicha, oxirgi joy saqlanadi) | 0.5 kun |
+| M11 | ~~All Questions~~ — olib tashlandi (D97) | 0.5 kun |
 | M12 | Endless (vaqt chegarasi yo'q — D59, streak, statistika) | 0.5 kun |
 | M13 | Universitet reytingi (bitta sahifa) | 0.25 kun |
 | M14 | Practice → Shadow (har Practice urinishi uchun eng so'nggi natija saqlanadi) | 0.75 kun |

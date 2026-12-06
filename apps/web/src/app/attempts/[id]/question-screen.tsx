@@ -43,7 +43,7 @@ function Screen({ attempt, original }: Props) {
   const router = useRouter();
   const { questions } = attempt;
   const [answers, setAnswers] = useState<Answers>(() => restore({ attempt, original }));
-  const [index, setIndex] = useState(() => Math.min(attempt.startIndex ?? 0, Math.max(0, questions.length - 1)));
+  const [index, setIndex] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [exit, setExit] = useState(false);
   const [checks, setChecks] = useState<Record<string, Checked>>({});
@@ -52,26 +52,16 @@ function Screen({ attempt, original }: Props) {
   const [now, setNow] = useState(() => Date.now());
   const started = useMemo(() => new Date(attempt.startedAt).getTime(), [attempt.startedAt]);
   const deadline = attempt.deadlineAt ? new Date(attempt.deadlineAt).getTime() : null;
+  // How far the browser clock is behind the server. Only a slow clock is corrected:
+  // it would send the answers after the deadline and the grace (D80). A fast clock
+  // or a stale page only ends the countdown early, as before.
+  const [behind] = useState(() => Math.max(0, Date.parse(attempt.serverTime) - Date.now()));
 
   useEffect(() => {
     try {
       localStorage.setItem(storageKey(attempt.id), JSON.stringify(answers));
     } catch {}
   }, [answers, attempt.id]);
-
-  // All Questions (D39, D90): remember the last viewed question so the next visit resumes there.
-  const lastQuestionId = questions[index]?.questionId;
-  useEffect(() => {
-    if (attempt.mode !== 'ALL_QUESTIONS' || !lastQuestionId) return;
-    const t = setTimeout(() => {
-      void fetch(`/api/subjects/${attempt.subjectId}/all-questions/progress`, {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ questionId: lastQuestionId }),
-      }).catch(() => {});
-    }, 500);
-    return () => clearTimeout(t);
-  }, [attempt.mode, attempt.subjectId, lastQuestionId]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -96,7 +86,7 @@ function Screen({ attempt, original }: Props) {
       try {
         localStorage.removeItem(storageKey(attempt.id));
       } catch {}
-      // Practice, Exam and Endless have their result screens; the other modes go back to the subject.
+      // Practice, Exam and Endless have their result screens; Shadow goes back to the subject.
       const withResult = attempt.mode === 'PRACTICE' || attempt.mode === 'EXAM_SIMULATION' || attempt.mode === 'ENDLESS';
       router.replace(withResult ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
     } catch {
@@ -107,7 +97,7 @@ function Screen({ attempt, original }: Props) {
 
   // Time is up: send what we have once.
   const autoSent = useRef(false);
-  const remaining = deadline !== null ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+  const remaining = deadline !== null ? Math.max(0, Math.ceil((deadline - now - behind) / 1000)) : null;
   useEffect(() => {
     if (remaining === 0 && !autoSent.current) {
       autoSent.current = true;
@@ -228,7 +218,7 @@ function Screen({ attempt, original }: Props) {
           <div className={styles.progressTop}>
             <div>
               <p className={styles.counter}>
-                {attempt.mode === 'ALL_QUESTIONS' ? `Savol № ${q.number}` : `Savol ${index + 1} / ${questions.length}`}
+                Savol {index + 1} / {questions.length}
               </p>
               <p className={styles.sub}>
                 {attempt.mode === 'SHADOW' ? 'Asl urinish' : modeLabel}
@@ -320,7 +310,7 @@ function Screen({ attempt, original }: Props) {
           </div>
         )}
 
-        {(attempt.mode === 'PRACTICE' || attempt.mode === 'ALL_QUESTIONS' || endless) && (
+        {(attempt.mode === 'PRACTICE' || endless) && (
           <div className={styles.notice}>
             <Clock />
             <p>
