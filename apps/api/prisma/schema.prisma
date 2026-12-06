@@ -52,6 +52,7 @@ model User {
   actionsAbout      AdminAction[]          @relation("AdminActionTargetUser")
   codesCreated      ActivationCode[]       @relation("CodeCreatedBy")
   codesRedeemed     ActivationCode[]       @relation("CodeRedeemedBy")
+  codesRevoked      ActivationCode[]       @relation("CodeRevokedBy")
   purchasesMade     Purchase[]             @relation("PurchaseCreatedBy")
   refunds           Purchase[]             @relation("PurchaseRefundedBy")
   attempts          TestAttempt[]
@@ -400,8 +401,9 @@ model SubjectAccess {
 }
 
 /// One-time code an admin makes for a subject, e.g. SES-7K2M-9QXA (docs/06).
-/// Redeeming fills redeemed_* and purchase_id in the same transaction as the
-/// purchase, guarded by `WHERE redeemed_at IS NULL`.
+/// It opens only its own subject. Redeeming fills redeemed_* and purchase_id
+/// in the same transaction as the purchase, guarded by `WHERE redeemed_at IS
+/// NULL AND revoked_at IS NULL AND not expired`.
 model ActivationCode {
   id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   subjectId    String    @map("subject_id") @db.Uuid
@@ -412,10 +414,18 @@ model ActivationCode {
   redeemedById String?   @map("redeemed_by_id") @db.Uuid
   redeemedAt   DateTime? @map("redeemed_at")
   purchaseId   String?   @unique @map("purchase_id") @db.Uuid
+  /// The subject's price when the code was made, whole so'm. The purchase
+  /// takes this amount; later price changes do not touch it.
+  priceAmount  Int       @map("price_amount")
+  /// An admin made the code unusable; a redeemed code is never revoked
+  revokedAt    DateTime? @map("revoked_at")
+  revokedById  String?   @map("revoked_by_id") @db.Uuid
+  revokeReason String?   @map("revoke_reason")
 
   subject    Subject   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   createdBy  User      @relation("CodeCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
   redeemedBy User?     @relation("CodeRedeemedBy", fields: [redeemedById], references: [id], onDelete: Restrict)
+  revokedBy  User?     @relation("CodeRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
   purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
 
   @@index([subjectId, createdAt])
@@ -427,6 +437,8 @@ enum AdminActionType {
   REVOKE_ACCESS
   REFUND
   CREATE_CODES
+  REVOKE_CODES
+  EXTEND_CODE
   CHANGE_ROLE
   BLOCK_USER
   UNBLOCK_USER

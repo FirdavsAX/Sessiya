@@ -1,17 +1,21 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentAuth } from '../auth/auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import type { AuthContext } from '../auth/sessions.service.js';
 import {
   CodesService,
+  codeExpirySchema,
   createCodesSchema,
   listCodesSchema,
   redeemSchema,
+  revokeCodesSchema,
   type AdminCode,
+  type CodeExpiry,
   type CreateCodes,
   type ListCodes,
   type Redeem,
   type Redeemed,
+  type RevokeCodes,
 } from './codes.service.js';
 
 /** Admin makes and lists activation codes of a subject. SUPER_ADMIN passes too. */
@@ -38,7 +42,28 @@ export class CodesAdminController {
   }
 }
 
-/** A signed-in student enters a code. */
+/** Admin revokes unused codes and moves their end date. SUPER_ADMIN passes too. */
+@Controller('admin/activation-codes')
+@Roles('ADMIN')
+export class CodeActionsAdminController {
+  constructor(private readonly codes: CodesService) {}
+
+  @Post('revoke')
+  revoke(@CurrentAuth() auth: AuthContext, @Body({ schema: revokeCodesSchema }) body: RevokeCodes): Promise<{ revoked: number }> {
+    return this.codes.revoke(auth.user.id, body);
+  }
+
+  @Patch(':id/expiry')
+  setExpiry(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body({ schema: codeExpirySchema }) body: CodeExpiry,
+  ): Promise<AdminCode> {
+    return this.codes.setExpiry(auth.user.id, id, body);
+  }
+}
+
+/** A signed-in student enters a code on a subject's page. */
 @Controller('me/activation-codes')
 export class CodesController {
   constructor(private readonly codes: CodesService) {}
