@@ -62,6 +62,9 @@ export interface AttemptQuestionView {
   selectedOptionIds: string[];
   /** Shadow only: what the student chose in the source Practice and when (seconds from its start) */
   original?: { selectedOptionIds: string[]; answeredAtSeconds: number | null };
+  /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98). Never in an exam */
+  correctOptionIds?: string[];
+  explanation?: string | null;
 }
 
 export interface AttemptView {
@@ -248,6 +251,8 @@ export class AttemptsService {
     const a = await this.load(userId, attemptId);
     await this.assertCanContinue(a);
     const source = await this.sourceAnswers(a);
+    // The key goes to the browser only in Practice with instant feedback (D96, D98)
+    const withKey = a.mode === 'PRACTICE' && a.status === 'IN_PROGRESS' && feedbackAllowed(a);
     return {
       id: a.id,
       subjectId: a.subjectId,
@@ -271,6 +276,9 @@ export class AttemptsService {
           options: aq.optionOrder.map((id) => ({ id, text: options.get(id)!.text })),
           // An unfinished Shadow starts from the original answers; the student may change them
           selectedOptionIds: source && a.status === 'IN_PROGRESS' ? (source.get(aq.questionId)?.selectedOptionIds ?? []) : aq.selectedOptionIds,
+          ...(withKey
+            ? { correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id), explanation: aq.question.explanation }
+            : {}),
           ...(source
             ? {
                 original: {

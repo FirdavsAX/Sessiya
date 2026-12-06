@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getExamActive, getMe, getSubject } from '@/lib/api';
 import EndlessCard from './endless-card';
+import PracticeCard from './practice-card';
 import ExamCard from './exam-card';
 import { formatPrice, type SubjectView } from '@/lib/subjects';
 import { Badge, meta } from '../../student-ui';
@@ -87,9 +88,6 @@ function NotOpened({ subject }: { subject: SubjectView }) {
 
 function Opened({ subject, examActive }: { subject: SubjectView; examActive: boolean }) {
   const { exam } = subject;
-  const modes: { title: string; text: string; href?: string }[] = [
-    { title: 'Practice', text: 'Yangi mashq yoki oldingi urinishni qayta ishlash', href: `/fanlar/${subject.id}/practice` },
-  ];
   return (
     <>
       <Title subject={subject} line={meta(`${subject.questionCount} savol`)} />
@@ -111,31 +109,9 @@ function Opened({ subject, examActive }: { subject: SubjectView; examActive: boo
         <li>
           <EndlessCard subjectId={subject.id} />
         </li>
-        {modes.map((m) => {
-          const body = (
-            <>
-              <span className={styles.modeText}>
-                <span className={styles.modeTitle}>
-                  {m.title}
-                                    {!m.href && <Badge tone="muted">Tez kunda</Badge>}
-                </span>
-                <span className={styles.rowMeta}>{m.text}</span>
-              </span>
-              <Image src="/icons/chev-right.svg" width={16} height={16} alt="" unoptimized />
-            </>
-          );
-          return (
-            <li key={m.title}>
-              {m.href ? (
-                <Link href={m.href} className={`${styles.mode} `}>
-                  {body}
-                </Link>
-              ) : (
-                <div className={`${styles.mode} `}>{body}</div>
-              )}
-            </li>
-          );
-        })}
+        <li>
+          <PracticeCard subjectId={subject.id} />
+        </li>
       </ul>
     </>
   );

@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { MODE_LABEL, mmss, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
+import { MODE_LABEL, answersKey, mmss, practiceKey, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from './icons';
 import styles from './question-screen.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
-const storageKey = (id: string) => `sessiya:attempt:${id}`;
+const storageKey = answersKey;
 
 type Props = {
   attempt: AttemptView;
@@ -39,6 +39,14 @@ function restore({ attempt, original }: Props): Answers {
   return Object.fromEntries(Object.entries(original ?? {}).map(([q, a]) => [q, { selected: a.selected, at: a.at }]));
 }
 
+/** Removes this attempt's answers and, for Practice, the subject's "continue" pointer from the browser. */
+export function forget(attempt: Pick<AttemptView, 'id' | 'subjectId'>) {
+  try {
+    localStorage.removeItem(storageKey(attempt.id));
+    if (localStorage.getItem(practiceKey(attempt.subjectId)) === attempt.id) localStorage.removeItem(practiceKey(attempt.subjectId));
+  } catch {}
+}
+
 function Screen({ attempt, original }: Props) {
   const router = useRouter();
   const { questions } = attempt;
@@ -46,7 +54,7 @@ function Screen({ attempt, original }: Props) {
   const [index, setIndex] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [exit, setExit] = useState(false);
-  const [checks, setChecks] = useState<Record<string, Checked>>({});
+  const [remoteChecks, setChecks] = useState<Record<string, Checked>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -62,6 +70,14 @@ function Screen({ attempt, original }: Props) {
       localStorage.setItem(storageKey(attempt.id), JSON.stringify(answers));
     } catch {}
   }, [answers, attempt.id]);
+
+  // The subject page offers to continue this Practice in this browser (D98)
+  useEffect(() => {
+    if (attempt.mode !== 'PRACTICE') return;
+    try {
+      localStorage.setItem(practiceKey(attempt.subjectId), attempt.id);
+    } catch {}
+  }, [attempt.id, attempt.mode, attempt.subjectId]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -82,10 +98,15 @@ function Screen({ attempt, original }: Props) {
             .map(([questionId, a]) => ({ questionId, selectedOptionIds: a.selected, answeredAtSeconds: a.at })),
         }),
       });
+      // 409: a newer Practice replaced this one (ABANDONED, D98); its answers are not counted
+      if (res.status === 409) {
+        forget({ id: attempt.id, subjectId: attempt.subjectId });
+        setError("Bu mashq yopilgan: shu fanda yangi mashq boshlangan. Javoblar hisobga olinmadi.");
+        setBusy(false);
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
-      try {
-        localStorage.removeItem(storageKey(attempt.id));
-      } catch {}
+      forget({ id: attempt.id, subjectId: attempt.subjectId });
       // Practice, Exam and Endless have their result screens; Shadow goes back to the subject.
       const withResult = attempt.mode === 'PRACTICE' || attempt.mode === 'EXAM_SIMULATION' || attempt.mode === 'ENDLESS';
       router.replace(withResult ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
@@ -105,8 +126,23 @@ function Screen({ attempt, original }: Props) {
     }
   }, [remaining, finish]);
 
-  // Practice feedback (D78, D79): once a question has all its answers, the server says what is right.
-  // The right answers are never in the payload, so each question is asked once. Checked answers are locked.
+  // Practice feedback (D78, D79, D98): once a question has all its answers it is checked against the
+  // key that came with the questions (D96), in the browser, and locked. Nothing is sent.
+  const checks = useMemo(() => {
+    const out: Record<string, Checked> = { ...remoteChecks };
+    for (const x of questions) {
+      const sel = answers[x.questionId]?.selected ?? [];
+      if (!x.correctOptionIds || sel.length !== x.correctCount) continue;
+      const right = new Set(x.correctOptionIds);
+      out[x.questionId] = {
+        correctOptionIds: x.correctOptionIds,
+        isFullyCorrect: sel.every((id) => right.has(id)),
+        explanation: x.explanation ?? null,
+      };
+    }
+    return out;
+  }, [answers, questions, remoteChecks]);
+  // Endless still asks the server, once per question (until it gets its own queue).
   const asked = useRef(new Set<string>());
   const ask = useCallback(
     async (questionId: string, selectedOptionIds: string[]): Promise<Checked | null> => {
@@ -137,6 +173,7 @@ function Screen({ attempt, original }: Props) {
     if (restored.current || !attempt.instantFeedback) return;
     restored.current = true;
     for (const x of questions) {
+      if (x.correctOptionIds) continue;
       const sel = answers[x.questionId]?.selected ?? [];
       if (sel.length === x.correctCount) check(x.questionId, sel);
     }
@@ -185,7 +222,7 @@ function Screen({ attempt, original }: Props) {
     if (attempt.instantFeedback) {
       const cur = picked;
       const next = !multi ? [optionId] : cur.includes(optionId) ? cur.filter((id) => id !== optionId) : [...cur, optionId];
-      if (next.length === q.correctCount) check(q.questionId, next);
+      if (next.length === q.correctCount && !q.correctOptionIds) check(q.questionId, next);
     }
   }
 
@@ -218,7 +255,7 @@ function Screen({ attempt, original }: Props) {
           <div className={styles.progressTop}>
             <div>
               <p className={styles.counter}>
-                Savol {index + 1} / {questions.length}
+                {attempt.mode === 'PRACTICE' ? `Savol № ${q.number} · ${index + 1} / ${questions.length}` : `Savol ${index + 1} / ${questions.length}`}
               </p>
               <p className={styles.sub}>
                 {attempt.mode === 'SHADOW' ? 'Asl urinish' : modeLabel}

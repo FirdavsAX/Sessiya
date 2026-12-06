@@ -12,6 +12,9 @@ export type AttemptQuestion = {
   selectedOptionIds: string[];
   /** Shadow only: what was chosen in the source Practice and when (seconds from its start) */
   original?: { selectedOptionIds: string[]; answeredAtSeconds: number | null };
+  /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98) */
+  correctOptionIds?: string[];
+  explanation?: string | null;
 };
 
 /** GET /api/attempts/:id: never contains correct answers. */
@@ -99,3 +102,8 @@ export const mmss = (totalSeconds: number): string => {
   const s = Math.max(0, Math.floor(totalSeconds));
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 };
+
+/** Browser key of the unfinished Practice of a subject: its attempt id (D98). */
+export const practiceKey = (subjectId: string) => `sessiya:practice:${subjectId}`;
+/** Browser key of an attempt's saved answers. */
+export const answersKey = (attemptId: string) => `sessiya:attempt:${attemptId}`;
