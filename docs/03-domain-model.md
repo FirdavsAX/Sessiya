@@ -89,7 +89,7 @@ Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bil
 
 ### 3.6. Shadow (D44)
 
-Shadow — `mode = SHADOW` bo'lgan oddiy `TestAttempt`; `sourceAttemptId` asl **Practice** urinishiga ishora qiladi. Har asl urinish uchun faqat bitta yakunlangan Shadow saqlanadi: yangisi yakunlanganda oldingisi (o'z javob yozuvlari bilan) bitta tranzaksiyada o'chiriladi. Asl Practice urinishi hech qachon o'chirilmaydi. Uning har `AttemptQuestion` yozuvi asl urinishdagi mos yozuvga (`sourceAttemptQuestionId`) va o'sha `questionId` ga havola qiladi (savol keyin ARCHIVED bo'lsa ham ko'rsatiladi, D53), `optionOrder` asl tartibdan olinadi. Asl javob va vaqt asl yozuvdan o'qiladi (nusxa olinmaydi). Savol matni hech qayerga ko'chirilmaydi. Asl urinish faqat o'qiladi.
+Shadow — `mode = SHADOW` bo'lgan oddiy `TestAttempt`; `sourceAttemptId` u qayta ishlagan oxirgi urinishga (Practice yoki Shadow) ishora qiladi (D100), o'sha urinish o'chirilsa havola `NULL` bo'ladi. `optionOrder` manba tartibidan olinadi, savollar o'sha `questionId` lar (ARCHIVED bo'lsa ham, D53). Javoblar oldindan tanlanmaydi; manbadagi tanlov faqat eslatma sifatida o'qiladi. **PracticeSummary** (`practice_summaries`, talaba+fan): `attemptsCount`, `totalScore` (Practice/Shadow ballari yig'indisi), `lastAttemptId`. Practice yoki Shadow yakunlanganda xulosa yangilanadi va boshqa Practice/Shadow natijalari bitta tranzaksiyada o'chiriladi: fan bo'yicha faqat bitta yakunlangan urinish qoladi. Shadow solishtirishi uchun manba bali Shadow `configSnapshot.previous`iga ko'chiriladi.
 
 ### 3.7. Points va reytinglar (D45–D48, D54)
 

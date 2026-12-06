@@ -10,9 +10,9 @@ export type AttemptQuestion = {
   correctCount: number;
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
-  /** Shadow only: what was chosen in the source Practice and when (seconds from its start) */
-  original?: { selectedOptionIds: string[]; answeredAtSeconds: number | null };
-  /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98) */
+  /** Shadow only: what was chosen in the attempt it repeats; a reminder, never preselected (D100) */
+  original?: { selectedOptionIds: string[] };
+  /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98). Never in a Shadow (D100) */
   correctOptionIds?: string[];
   explanation?: string | null;
 };
@@ -65,23 +65,33 @@ export type AttemptResult = {
   }[];
 };
 
-/** GET /api/subjects/:id/practice */
-export type PracticeHistoryItem = {
-  id: string;
-  startedAt: string;
-  totalQuestions: number;
-  score: number;
-  maxScore: number;
-  scorePercent: number;
-  isSample: boolean;
+/** GET /api/subjects/:id/practice: a summary, not a history (D100) */
+export type PracticeSummary = {
+  /** Finished Practice and Shadow attempts */
+  attempts: number;
+  /** Their scores added up */
+  totalScore: number;
+  /** The latest finished Practice or Shadow */
+  last: {
+    id: string;
+    mode: 'PRACTICE' | 'SHADOW';
+    finishedAt: string | null;
+    totalQuestions: number;
+    score: number;
+    maxScore: number;
+    scorePercent: number;
+    isSample: boolean;
+    fullyCorrect: number;
+    partial: number;
+    wrong: number;
+  } | null;
 };
 
-/** GET /api/subjects/:id/shadow: the one Shadow of a subject (D84) */
+/** GET /api/subjects/:id/shadow: what "Qayta ishlash" repeats (D84, D100) */
 export type ShadowOverview = {
-  /** Latest finished Practice: the only attempt that can be repeated */
+  /** Latest finished Practice or Shadow: the only attempt that can be repeated */
   source: { id: string; startedAt: string; totalQuestions: number; score: number; maxScore: number; scorePercent: number; isSample: boolean } | null;
   inProgressId: string | null;
-  result: { id: string; finishedAt: string | null; score: number; maxScore: number; scorePercent: number } | null;
 };
 
 export const MODE_LABEL: Record<AttemptMode, string> = {
@@ -95,8 +105,8 @@ export const MODE_LABEL: Record<AttemptMode, string> = {
 export type Answer = { selected: string[]; at: number };
 export type Answers = Record<string, Answer>;
 
-/** Shadow only: the answer given in the original attempt. */
-export type OriginalAnswer = { selected: string[]; at: number };
+/** Shadow only: the options chosen in the attempt it repeats (D100). */
+export type OriginalAnswer = string[];
 
 export const mmss = (totalSeconds: number): string => {
   const s = Math.max(0, Math.floor(totalSeconds));

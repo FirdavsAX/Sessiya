@@ -98,7 +98,7 @@ describe.skipIf(!url)('PracticeService (database)', () => {
     const row = await db.prisma.attemptQuestion.findFirstOrThrow({ where: { attemptId: old.id } });
     expect(row.selectedOptionIds).toEqual([]);
     await expect(attempts.finish(user.id, old.id, { answers: [] })).rejects.toThrow(ConflictException);
-    expect((await practice.history(user.id, subject.id)).map((h) => h.id)).toEqual([done.id]);
+    expect((await practice.summary(user.id, subject.id)).last?.id).toBe(done.id);
   });
 
   it('without access only the free samples are served and the attempt is a sample', async () => {
@@ -135,13 +135,26 @@ describe.skipIf(!url)('PracticeService (database)', () => {
     await expect(practice.start(user.id, subject.id, { range: { from: 90, to: 95 }, random: false, instantFeedback: true })).rejects.toThrow(BadRequestException);
   });
 
-  it('lists finished practice attempts newest first', async () => {
+  it('keeps a summary, not a history: attempts, total score and only the latest result (D100)', async () => {
     const { user, subject } = await setup(true);
-    const a = await practice.start(user.id, subject.id, { count: 10, random: false, instantFeedback: true });
-    expect(await practice.history(user.id, subject.id)).toEqual([]);
-    await attempts.finish(user.id, a.id, { answers: [] });
-    const h = await practice.history(user.id, subject.id);
-    expect(h).toHaveLength(1);
-    expect(h[0]).toMatchObject({ id: a.id, totalQuestions: 10, score: 0, maxScore: 12, isSample: false });
+    const first = await practice.start(user.id, subject.id, { count: 10, random: false, instantFeedback: true });
+    expect(await practice.summary(user.id, subject.id)).toEqual({ attempts: 0, totalScore: 0, last: null });
+    const view = await attempts.view(user.id, first.id);
+    const q = view.questions[0]!;
+    await attempts.finish(user.id, first.id, { answers: [{ questionId: q.questionId, selectedOptionIds: q.correctOptionIds! }] });
+    expect(await practice.summary(user.id, subject.id)).toMatchObject({
+      attempts: 1,
+      totalScore: 1.2,
+      last: { id: first.id, mode: 'PRACTICE', totalQuestions: 10, score: 1.2, maxScore: 12, scorePercent: 10, fullyCorrect: 1, partial: 0, wrong: 9 },
+    });
+    const second = await practice.start(user.id, subject.id, { count: 10, random: false, instantFeedback: true });
+    const v2 = await attempts.view(user.id, second.id);
+    await attempts.finish(user.id, second.id, {
+      answers: v2.questions.slice(0, 2).map((x) => ({ questionId: x.questionId, selectedOptionIds: x.correctOptionIds! })),
+    });
+    expect(await practice.summary(user.id, subject.id)).toMatchObject({ attempts: 2, totalScore: 3.6, last: { id: second.id, score: 2.4, fullyCorrect: 2 } });
+    // The older result is gone with its answers
+    expect(await db.prisma.testAttempt.count({ where: { id: first.id } })).toBe(0);
+    expect(await db.prisma.attemptQuestion.count({ where: { attemptId: first.id } })).toBe(0);
   });
 });

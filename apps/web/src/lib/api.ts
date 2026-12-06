@@ -91,7 +91,7 @@ export async function getSubject(id: string): Promise<SubjectView | null> {
   }
 }
 
-import type { AttemptResult, AttemptView, PracticeHistoryItem, ShadowOverview } from './attempts';
+import type { AttemptResult, AttemptView, PracticeSummary, ShadowOverview } from './attempts';
 
 /** An attempt of the signed-in student, or null when missing. */
 export async function getAttempt(id: string): Promise<AttemptView | null> {
@@ -114,21 +114,23 @@ export async function getAttemptResult(id: string): Promise<AttemptResult | null
   }
 }
 
-/** Finished Practice attempts of a subject, newest first. */
-export async function getPracticeHistory(subjectId: string): Promise<PracticeHistoryItem[]> {
+const NO_PRACTICE: PracticeSummary = { attempts: 0, totalScore: 0, last: null };
+
+/** Practice of a subject: attempts, total score and the latest result (D100). */
+export async function getPracticeSummary(subjectId: string): Promise<PracticeSummary> {
   try {
-    return (await apiGet<PracticeHistoryItem[]>(`/subjects/${encodeURIComponent(subjectId)}/practice`)) ?? [];
+    return (await apiGet<PracticeSummary>(`/subjects/${encodeURIComponent(subjectId)}/practice`)) ?? NO_PRACTICE;
   } catch {
-    return [];
+    return NO_PRACTICE;
   }
 }
 
-/** GET /api/subjects/:id/shadow: source Practice and saved Shadow result (D84). */
+/** GET /api/subjects/:id/shadow: what "Qayta ishlash" repeats (D84, D100). */
 export async function getShadowOverview(subjectId: string): Promise<ShadowOverview> {
   try {
-    return (await apiGet<ShadowOverview>(`/subjects/${encodeURIComponent(subjectId)}/shadow`)) ?? { source: null, inProgressId: null, result: null };
+    return (await apiGet<ShadowOverview>(`/subjects/${encodeURIComponent(subjectId)}/shadow`)) ?? { source: null, inProgressId: null };
   } catch {
-    return { source: null, inProgressId: null, result: null };
+    return { source: null, inProgressId: null };
   }
 }
 

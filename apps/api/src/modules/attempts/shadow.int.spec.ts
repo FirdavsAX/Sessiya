@@ -41,66 +41,74 @@ describe.skipIf(!url)('ShadowService (database)', () => {
     return { id: a.id, first: q.questionId, right };
   }
 
-  it('repeats the latest finished Practice: same questions, order and options, original answers and times', async () => {
+  it('repeats the latest finished Practice: same questions, order and options, nothing chosen, the old answer as a reminder', async () => {
     const { user, subject } = await setup();
     const p = await finishedPractice(user.id, subject.id);
     const s = await shadow.start(user.id, subject.id);
     const original = await attempts.view(user.id, p.id);
     const view = await attempts.view(user.id, s.id);
     expect(view.mode).toBe('SHADOW');
+    // no instant feedback, whatever the Practice had: the key is not sent (D100)
     expect(view.instantFeedback).toBe(false);
+    expect(JSON.stringify(view)).not.toContain('correctOptionIds');
     expect(view.questions.map((q) => q.questionId)).toEqual(original.questions.map((q) => q.questionId));
     expect(view.questions.map((q) => q.options.map((o) => o.id))).toEqual(original.questions.map((q) => q.options.map((o) => o.id)));
-    expect(view.questions[0]!.selectedOptionIds).toEqual([p.right]);
-    expect(view.questions[0]!.original).toEqual({ selectedOptionIds: [p.right], answeredAtSeconds: 0 });
-    expect(view.questions[1]!.original).toEqual({ selectedOptionIds: [], answeredAtSeconds: null });
+    expect(view.questions.every((q) => q.selectedOptionIds.length === 0)).toBe(true);
+    expect(view.questions[0]!.original).toEqual({ selectedOptionIds: [p.right] });
+    expect(view.questions[1]!.original).toEqual({ selectedOptionIds: [] });
     // starting again continues the same unfinished Shadow
     expect((await shadow.start(user.id, subject.id)).id).toBe(s.id);
   });
 
-  it('keeps the Practice untouched, awards no points and reports the source result', async () => {
+  it('finishing scores it, compares with the result it repeats and replaces that result: one stored result', async () => {
     const { user, subject } = await setup();
     const p = await finishedPractice(user.id, subject.id);
-    const before = await db.prisma.testAttempt.findUniqueOrThrow({ where: { id: p.id }, include: { questions: { orderBy: { position: 'asc' } } } });
     const s = await shadow.start(user.id, subject.id);
-    const result = await attempts.finish(user.id, s.id, { answers: [] }); // the student dropped every answer
+    const view = await attempts.view(user.id, s.id);
+    const keys = await db.prisma.questionOption.findMany({ where: { questionId: { in: view.questions.slice(0, 3).map((q) => q.questionId) }, isCorrect: true } });
+    const answers = keys.map((k) => ({ questionId: k.questionId, selectedOptionIds: [k.id] }));
+    const result = await attempts.finish(user.id, s.id, { answers });
     expect(result.mode).toBe('SHADOW');
-    expect(result.score).toBe(0);
+    expect(result.status).toBe('COMPLETED');
+    expect(result.score).toBe(3.6);
     expect(result.pointsAwarded).toBe(0);
     expect(result.source).toMatchObject({ id: p.id, score: 1.2, maxScore: 12, scorePercent: 10 });
-    const after = await db.prisma.testAttempt.findUniqueOrThrow({ where: { id: p.id }, include: { questions: { orderBy: { position: 'asc' } } } });
-    expect(after).toEqual(before);
-    const overview = await shadow.overview(user.id, subject.id);
-    expect(overview).toMatchObject({ source: { id: p.id }, inProgressId: null, result: { id: s.id, score: 0 } });
+    // the Practice it repeated is gone; the comparison still works from the Shadow itself
+    expect(await db.prisma.testAttempt.count({ where: { id: p.id } })).toBe(0);
+    expect((await attempts.getResult(user.id, s.id)).source).toMatchObject({ score: 1.2 });
+    expect(await db.prisma.testAttempt.count({ where: { userId: user.id, subjectId: subject.id, status: 'COMPLETED' } })).toBe(1);
+    expect(await practice.summary(user.id, subject.id)).toMatchObject({ attempts: 2, totalScore: 4.8, last: { id: s.id, mode: 'SHADOW', score: 3.6, fullyCorrect: 3 } });
+    expect(await shadow.overview(user.id, subject.id)).toMatchObject({ source: { id: s.id }, inProgressId: null });
   });
 
-  it('an unfinished Shadow keeps the old result; a finished one replaces it', async () => {
+  it('a Shadow of a Shadow repeats the same questions and reminds of the latest answers; only the newest result stays', async () => {
     const { user, subject } = await setup();
-    await finishedPractice(user.id, subject.id);
+    const p = await finishedPractice(user.id, subject.id);
+    const ids = (await attempts.view(user.id, p.id)).questions.map((q) => q.questionId);
     const first = await shadow.start(user.id, subject.id);
     await attempts.finish(user.id, first.id, { answers: [] });
     const second = await shadow.start(user.id, subject.id);
     expect(second.id).not.toBe(first.id);
-    expect(await db.prisma.testAttempt.count({ where: { id: first.id } })).toBe(1);
-    expect((await shadow.overview(user.id, subject.id)).result?.id).toBe(first.id);
+    // unfinished: the old result stays (D49)
+    expect((await practice.summary(user.id, subject.id)).last?.id).toBe(first.id);
+    const view = await attempts.view(user.id, second.id);
+    expect(view.questions.map((q) => q.questionId)).toEqual(ids);
+    expect(view.questions[0]!.original).toEqual({ selectedOptionIds: [] });
     await attempts.finish(user.id, second.id, { answers: [] });
-    expect(await db.prisma.testAttempt.count({ where: { id: first.id } })).toBe(0);
-    expect((await shadow.overview(user.id, subject.id)).result?.id).toBe(second.id);
+    expect(await db.prisma.testAttempt.count({ where: { id: { in: [p.id, first.id] } } })).toBe(0);
+    expect(await practice.summary(user.id, subject.id)).toMatchObject({ attempts: 3, last: { id: second.id } });
   });
 
-  it('a finished new Practice replaces the Shadow and becomes the only source; an unfinished one does not', async () => {
+  it('a finished new Practice becomes the source and removes the older results; an unfinished one does not', async () => {
     const { user, subject } = await setup();
     const p1 = await finishedPractice(user.id, subject.id);
     const s = await shadow.start(user.id, subject.id);
-    await attempts.finish(user.id, s.id, { answers: [] });
     const open = await practice.start(user.id, subject.id, { count: 10, random: false, instantFeedback: true });
     expect((await shadow.overview(user.id, subject.id)).source?.id).toBe(p1.id);
-    expect((await shadow.overview(user.id, subject.id)).result?.id).toBe(s.id);
+    expect((await shadow.overview(user.id, subject.id)).inProgressId).toBe(s.id);
     await attempts.finish(user.id, open.id, { answers: [] });
-    const overview = await shadow.overview(user.id, subject.id);
-    expect(overview.source?.id).toBe(open.id);
-    expect(overview.result).toBeNull();
-    expect(await db.prisma.testAttempt.count({ where: { id: s.id } })).toBe(0);
+    expect(await shadow.overview(user.id, subject.id)).toEqual(expect.objectContaining({ source: expect.objectContaining({ id: open.id }), inProgressId: null }));
+    expect(await db.prisma.testAttempt.count({ where: { id: { in: [p1.id, s.id] } } })).toBe(0);
     await expect(attempts.view(user.id, s.id)).rejects.toThrow(NotFoundException);
   });
 

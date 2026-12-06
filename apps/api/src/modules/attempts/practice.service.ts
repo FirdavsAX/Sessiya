@@ -21,14 +21,26 @@ export const startPracticeSchema = z
   .refine((v) => !v.range || v.range.from <= v.range.to, { message: 'Range must be from <= to', path: ['range'] });
 export type StartPractice = z.infer<typeof startPracticeSchema>;
 
-export interface PracticeHistoryItem {
-  id: string;
-  startedAt: Date;
-  totalQuestions: number;
-  score: number;
-  maxScore: number;
-  scorePercent: number;
-  isSample: boolean;
+/** Practice of a subject (D100): a summary, not a history. */
+export interface PracticeSummaryView {
+  /** Finished Practice and Shadow attempts */
+  attempts: number;
+  /** Their scores added up */
+  totalScore: number;
+  /** The latest finished Practice or Shadow; its result replaces the one before */
+  last: {
+    id: string;
+    mode: 'PRACTICE' | 'SHADOW';
+    finishedAt: Date | null;
+    totalQuestions: number;
+    score: number;
+    maxScore: number;
+    scorePercent: number;
+    isSample: boolean;
+    fullyCorrect: number;
+    partial: number;
+    wrong: number;
+  } | null;
 }
 
 @Injectable()
@@ -80,21 +92,32 @@ export class PracticeService {
     });
   }
 
-  /** The student's finished Practice attempts of a subject, newest first. */
-  async history(userId: string, subjectId: string): Promise<PracticeHistoryItem[]> {
-    const rows = await this.prisma.testAttempt.findMany({
-      where: { userId, subjectId, mode: 'PRACTICE', status: 'COMPLETED' },
-      orderBy: { startedAt: 'desc' },
-      take: 50,
+  /** Attempts, total score and the latest result of a subject (D100). */
+  async summary(userId: string, subjectId: string): Promise<PracticeSummaryView> {
+    const row = await this.prisma.practiceSummary.findUnique({
+      where: { userId_subjectId: { userId, subjectId } },
+      include: { lastAttempt: { include: { questions: { select: { score: true, isFullyCorrect: true } } } } },
     });
-    return rows.map((r) => ({
-      id: r.id,
-      startedAt: r.startedAt,
-      totalQuestions: r.totalQuestions,
-      score: Number(r.score ?? 0),
-      maxScore: Number(r.maxScore),
-      scorePercent: Number(r.scorePercent ?? 0),
-      isSample: r.isSample,
-    }));
+    if (!row) return { attempts: 0, totalScore: 0, last: null };
+    const a = row.lastAttempt;
+    const fullyCorrect = a.questions.filter((q) => q.isFullyCorrect).length;
+    const partial = a.questions.filter((q) => !q.isFullyCorrect && Number(q.score ?? 0) > 0).length;
+    return {
+      attempts: row.attemptsCount,
+      totalScore: Number(row.totalScore),
+      last: {
+        id: a.id,
+        mode: a.mode === 'SHADOW' ? 'SHADOW' : 'PRACTICE',
+        finishedAt: a.finishedAt,
+        totalQuestions: a.totalQuestions,
+        score: Number(a.score ?? 0),
+        maxScore: Number(a.maxScore),
+        scorePercent: Number(a.scorePercent ?? 0),
+        isSample: a.isSample,
+        fullyCorrect,
+        partial,
+        wrong: a.questions.length - fullyCorrect - partial,
+      },
+    };
   }
 }

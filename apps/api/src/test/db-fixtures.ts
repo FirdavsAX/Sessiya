@@ -89,6 +89,7 @@ export class DbFixture {
   async cleanup() {
     const p = this.prisma;
     const users = { in: this.userIds };
+    await p.practiceSummary.deleteMany({ where: { userId: users } });
     await p.testAttempt.deleteMany({ where: { userId: users } });
     await p.adminAction.deleteMany({ where: { OR: [{ adminId: users }, { targetUserId: users }] } });
     await p.subjectAccess.deleteMany({ where: { userId: users } });
