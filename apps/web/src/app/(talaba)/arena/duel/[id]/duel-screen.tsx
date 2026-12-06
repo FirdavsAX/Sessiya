@@ -128,6 +128,9 @@ export default function DuelScreen({ initial, socketOrigin }: { initial: DuelVie
 
       {duel.status === 'WAITING_FOR_OPPONENT' && <Waiting duel={duel} remaining={remaining ?? 0} />}
       {duel.status === 'READY' && <Ready duel={duel} remaining={remaining ?? 0} onReady={() => act('ready')} />}
+      {(duel.status === 'WAITING_FOR_OPPONENT' || duel.status === 'READY') && duel.you === 'PLAYER_ONE' && (
+        <CancelDuel onCancel={() => act('cancel')} />
+      )}
       {duel.status === 'IN_PROGRESS' && duel.current && (
         <Playing
           key={duel.current.position}
@@ -149,6 +152,29 @@ export default function DuelScreen({ initial, socketOrigin }: { initial: DuelVie
         </section>
       )}
     </div>
+  );
+}
+
+/** Creator only, before the start (D94): no result, no points. */
+function CancelDuel({ onCancel }: { onCancel: () => Promise<string | null> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      {error && <p className={s.error}>{error}</p>}
+      <button
+        type="button"
+        className={s.secondaryButton}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(await onCancel());
+          setBusy(false);
+        }}
+      >
+        Duelni bekor qilish
+      </button>
+    </>
   );
 }
 

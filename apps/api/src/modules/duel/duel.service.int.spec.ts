@@ -176,6 +176,21 @@ describe.skipIf(!url)('DuelService (database)', () => {
       await expect(svc.ready(b.id, duelId, late)).rejects.toBeInstanceOf(ConflictException);
     });
 
+    it('the creator can call it off before the start; the opponent cannot; a started Duel cannot be called off', async () => {
+      const subject = await subjectWith();
+      const { a, b } = await players(subject.id);
+      const waiting = await svc.create(a.id, subject.id);
+      expect(await svc.cancelByCreator(a.id, waiting.id)).toMatchObject({ status: 'CANCELLED', cancelReason: 'CREATOR_CANCELLED', result: null });
+      await expect(svc.join(b.id, waiting.inviteCode)).rejects.toBeInstanceOf(ConflictException);
+
+      const m = await readyMatch();
+      await expect(svc.cancelByCreator(m.b.id, m.duelId, at(m.t0, 2000))).rejects.toBeInstanceOf(ForbiddenException);
+      expect(await svc.cancelByCreator(m.a.id, m.duelId, at(m.t0, 2000))).toMatchObject({ status: 'CANCELLED', pointsAwarded: null });
+
+      const g = await startedMatch();
+      await expect(svc.cancelByCreator(g.a.id, g.duelId, g.start)).rejects.toBeInstanceOf(ConflictException);
+    });
+
     it('cancels at start when the subject no longer has 25 published questions', async () => {
       const { subject, a, b, duelId, t0 } = await readyMatch();
       const q = await db.prisma.question.findFirstOrThrow({ where: { subjectId: subject.id } });

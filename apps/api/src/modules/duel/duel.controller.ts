@@ -64,6 +64,13 @@ export class DuelController {
     return this.duels.answer(user.id, id, body);
   }
 
+  /** Creator only, before the match starts (D94). */
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(@CurrentAuth() { user }: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<DuelView> {
+    return this.duels.cancelByCreator(user.id, id);
+  }
+
   /** Only after the confirmation dialog: `{ "confirm": true }`. Technical defeat. */
   @Post(':id/exit')
   @HttpCode(200)

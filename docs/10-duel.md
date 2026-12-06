@@ -15,6 +15,7 @@
 - **Aloqa uzilishi:** duelni to'xtatmaydi, vaqt davom etadi. Qaytgan o'yinchi joriy savol, qolgan vaqt va o'z javobini oladi, raqibning yashirin javobini emas. Yakunlangan duel natijasini keyin ham ko'rish mumkin.
 - **Erta yakun yo'q:** duel doim 25 savoldan o'tadi.
 - **G'olib:** ko'proq to'g'ri javob. Teng bo'lsa — faqat to'g'ri javob berilgan savollardagi jami javob vaqti kamroq bo'lgan. U ham teng bo'lsa — durang. Vaqt server vaqti bilan o'lchanadi.
+- **Bekor qilish (D94):** boshlanishidan oldin faqat yaratgan talaba duelni bekor qila oladi (`CREATOR_CANCELLED`), natija va ball yo'q.
 - **Chiqish:** duel davomida "Chiqish" tasdiqlash oynasi bilan. Tasdiqlansa — texnik mag'lubiyat, raqib g'olib. Tarmoq uzilishi chiqish hisoblanmaydi.
 - **Ball (D93):** faqat g'olib har o'z to'g'ri javobi uchun 2.4 oladi (texnik g'alabada ham); yutqazgan, durang va bekor qilingan duel 0. `duels.winner_points` yakunlanganda bir marta yoziladi; reyting va profil uni imtihon ballari bilan qo'shadi.
 - Ko'p javobli savol faqat barcha to'g'ri variantlar aniq tanlanganda to'g'ri hisoblanadi.
@@ -26,6 +27,7 @@ WAITING_FOR_OPPONENT → READY        (raqib qo'shildi)
 WAITING_FOR_OPPONENT → CANCELLED    (taklif muddati, INVITE_EXPIRED)
 READY → IN_PROGRESS                 (ikkalasi tayyor)
 READY → CANCELLED                   (2 daqiqa, READY_TIMEOUT; yoki savollar 25 tadan kam, NOT_ENOUGH_QUESTIONS)
+WAITING_FOR_OPPONENT / READY → CANCELLED  (yaratgan bekor qildi, CREATOR_CANCELLED)
 IN_PROGRESS → COMPLETED             (25-savoldan keyin yoki texnik mag'lubiyat)
 ```
 
@@ -62,6 +64,7 @@ REST (`/api`, sessiya cookie bilan):
 | GET | `/duels/:id` | joriy holat (qayta ulanishda ham) |
 | POST | `/duels/:id/ready` | tayyor |
 | POST | `/duels/:id/answer` `{ position, optionIds }` | yakuniy javob |
+| POST | `/duels/:id/cancel` | faqat yaratgan, boshlanishidan oldin (D94) |
 | POST | `/duels/:id/exit` `{ confirm: true }` | faqat tasdiqlash oynasidan keyin; texnik mag'lubiyat |
 
 Socket.IO (namespace `/duel`, API manziliga to'g'ridan-to'g'ri):
@@ -76,7 +79,6 @@ Holat (`DuelView`)da: `current` (savol, variantlar, `startedAt`, `deadlineAt`, o
 
 | # | Savol | 💡 Taklif |
 |---|-------|-----------|
-| DQ-B | Yaratgan talaba taklifni bekor qila oladimi? | `WAITING_FOR_OPPONENT` va `READY` holatlarida yaratgan "Bekor qilish" — `CANCELLED` (`CREATOR_CANCELLED`), natijasiz |
 | DQ-C | Tayyorlik bosqichida raqib chiqib ketsa? | Hozir 2 daqiqa kutib bekor bo'ladi; qo'shimcha qoida kerak emas |
 | DQ-D | Bir vaqtda nechta ochiq duel? | Har talabaga bitta ochiq duel (yaratgan yoki qatnashgan) |
 | DQ-E | Reytingdagi Wins/Losses ustunlari (D61) | Reyting ekrani dizayni bilan birga |

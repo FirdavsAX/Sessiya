@@ -567,6 +567,7 @@ enum DuelCancelReason {
   INVITE_EXPIRED
   READY_TIMEOUT
   NOT_ENOUGH_QUESTIONS
+  CREATOR_CANCELLED
 }
 
 /// One invitation-based match of two students on one subject. Player one is

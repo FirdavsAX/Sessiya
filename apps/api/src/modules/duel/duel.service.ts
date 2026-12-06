@@ -332,6 +332,18 @@ export class DuelService {
     return this.view(userId, duelId, now);
   }
 
+  /** The creator calls the Duel off before it starts (D94): no result, no points. */
+  async cancelByCreator(userId: string, duelId: string, now = new Date()): Promise<DuelView> {
+    await this.act(duelId, now, async (tx, duel) => {
+      const role = this.roleOf(duel, userId);
+      if (role !== 'PLAYER_ONE') throw new ForbiddenException('Faqat duelni yaratgan talaba bekor qila oladi');
+      if (duel.status !== 'WAITING_FOR_OPPONENT' && duel.status !== 'READY') throw new ConflictException('Boshlangan duelni bekor qilib bo‘lmaydi');
+      await this.cancel(tx, duelId, 'CREATOR_CANCELLED', now);
+      return ['cancelled'];
+    });
+    return this.view(userId, duelId, now);
+  }
+
   /** Applies whatever deadline has passed: invitation, readiness or question. Called by the timer. */
   async tick(duelId: string, now = new Date()): Promise<void> {
     const changes = await this.prisma.$transaction(async (tx) => {

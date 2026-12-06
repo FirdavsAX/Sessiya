@@ -28,7 +28,7 @@ export type DuelView = {
   result: 'PLAYER_ONE_WON' | 'PLAYER_TWO_WON' | 'DRAW' | 'TECHNICAL_DEFEAT' | null;
   outcome: 'WON' | 'LOST' | 'DRAW' | null;
   exitedBy: PlayerRole | null;
-  cancelReason: 'INVITE_EXPIRED' | 'READY_TIMEOUT' | 'NOT_ENOUGH_QUESTIONS' | null;
+  cancelReason: 'INVITE_EXPIRED' | 'READY_TIMEOUT' | 'NOT_ENOUGH_QUESTIONS' | 'CREATOR_CANCELLED' | null;
   score: { you: { correct: number; correctMs: number }; opponent: { correct: number; correctMs: number } } | null;
   pointsAwarded: number | null;
   startedAt: string | null;
@@ -63,6 +63,7 @@ export const CANCEL_LABEL = {
   INVITE_EXPIRED: "Taklif muddati tugadi, hech kim qo'shilmadi.",
   READY_TIMEOUT: 'Ikkala o‘yinchi 2 daqiqa ichida tayyor bo‘lmadi.',
   NOT_ENOUGH_QUESTIONS: "Fanda duel uchun yetarli savol yo'q.",
+  CREATOR_CANCELLED: 'Duelni yaratgan talaba uni bekor qildi.',
 } as const;
 
 /** "1 234.5" style points, like the profile. */
