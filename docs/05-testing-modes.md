@@ -65,9 +65,9 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 
 | Rejim | Qoidalar |
 |-------|----------|
-| **All Questions** (D39, D90) | Fandagi barcha nashr qilingan savollar raqam tartibida (MVP'da mavzu yo'q). Talabaning oxirgi joyi (har fan bo'yicha) saqlanadi, keyingi safar shu joydan davom etadi. Vaqt chegarasi yo'q |
-| **Practice → Yangi mashq** (D40, D70) | Talaba mavzu(lar)ni va 10 / 20 / 30 savolni tanlaydi, yoki **raqam oralig'ini** (masalan 26–50, standart 25 ta) — oraliqdagi savollar raqam tartibida, "Tasodifiy" tanlansa aralash. Oraliq tanlanmasa butun fandan tasodifiy. "To'g'ri javobni darhol ko'rsatish" talaba yoqadigan sozlama (D22). Oxirida sessiya natijasi ko'rsatiladi va saqlanadi. Tugatmasdan chiqib ketilsa, urinish avtomatik yakunlanadi (D58) |
-| **Endless** (D41) | Fandan tasodifiy savollar ketma-ket, talaba o'zi tugatguncha; **vaqt chegarasi yo'q** (D59). Har javobdan keyin **darhol** to'g'ri javob va talaba javobining to'g'ri/noto'g'riligi ko'rsatiladi; joriy va eng yaxshi streak. Bir urinishda savol takrorlanmaydi. Chiqib ketilsa urinish saqlanadi va keyin davom ettiriladi (D59). Oxirida statistika: javoblar soni, to'g'rilar, eng yaxshi streak |
+| ~~**All Questions**~~ (D97) | Olib tashlandi; imkoniyatlari Practice'ga birlashtiriladi (D98) |
+| **Practice → Yangi mashq** (D40, D70) | Talaba mavzu(lar)ni va 10 / 20 / 30 savolni tanlaydi, yoki **raqam oralig'ini** (masalan 26–50, standart 25 ta) — oraliqdagi savollar raqam tartibida, "Tasodifiy" tanlansa aralash. Oraliq tanlanmasa butun fandan tasodifiy. "To'g'ri javobni darhol ko'rsatish" talaba yoqadigan sozlama (D22). Oxirida sessiya natijasi ko'rsatiladi va saqlanadi. Tugatmasdan chiqib ketilsa, urinish avtomatik yakunlanadi (D58) — ~~D58~~ D77: javoblar brauzerda qoladi, yakunlanmaydi. Son va oraliqni birga tanlash, darhol tekshirish frontendda — D98, D96 (amalga oshirilmagan, ochiq savollar PQ-1…PQ-3) |
+| **Endless** (D41) | Fandan tasodifiy savollar ketma-ket, talaba o'zi tugatguncha; **vaqt chegarasi yo'q** (D59). Har javobdan keyin **darhol** to'g'ri javob va talaba javobining to'g'ri/noto'g'riligi ko'rsatiladi; joriy va eng yaxshi streak. ~~Bir urinishda savol takrorlanmaydi~~ → D99: noto'g'ri javob berilgan savol keyinroq qayta beriladi (amalga oshirilmagan, EQ-1, EQ-2). Chiqib ketilsa urinish saqlanadi va keyin davom ettiriladi (D59). Oxirida statistika: javoblar soni, to'g'rilar, eng yaxshi streak |
 | **Practice → Oldingi urinishni qayta ishlash (Shadow)** (D44) | Pastdagi bo'limga qarang |
 | **Duel** | Keyinroq. Pastki menyuda Arena tabi "Tez kunda" sahifasi bilan (D61) |
 
@@ -77,7 +77,7 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 Shadow **faqat Practice bo'limida** mavjud. Practice ikki tugmadan iborat: **"Yangi mashq"** va **"Oldingi urinishni qayta ishlash"**. Eski "Shadow Battle" (Duel mexanikasi bilan) g'oyasi bekor qilingan.
 
 Oqim:
-1. Manba — talabaning shu fandagi **eng so'nggi yakunlangan Practice** (Yangi mashq) urinishi; tanlab bo'lmaydi (D57). Exam, Endless, All Questions, Duel va Shadow urinishlari manba bo'la olmaydi; bu rejimlarda Shadow tugmasi yo'q.
+1. Manba — talabaning shu fandagi **eng so'nggi yakunlangan Practice** (Yangi mashq) urinishi; tanlab bo'lmaydi (D57). Exam, Endless, Duel va Shadow urinishlari manba bo'la olmaydi; bu rejimlarda Shadow tugmasi yo'q.
 2. Tizim aynan o'sha savollarni, o'sha tartibda va variantlar tartibi bilan qayta chiqaradi. Savol keyin ARCHIVED bo'lgan bo'lsa ham Shadow'da ko'rsatiladi (D53).
 3. Asl urinishda tanlangan javob(lar) oldindan belgilangan bo'ladi.
 4. Har savol yonida asl javob sessiya boshlanganidan necha soniyadan keyin tanlangani ko'rsatiladi.

@@ -80,10 +80,10 @@ Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bil
 
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
-| **TestAttempt** | `userId`, `subjectId`, `mode` (ALL_QUESTIONS/PRACTICE/SHADOW/ENDLESS/EXAM_SIMULATION), `sourceAttemptId?` (Shadow manbai), `status` (IN_PROGRESS/COMPLETED/EXPIRED/ABANDONED), `configSnapshot`, `totalQuestions`, `score?`, `maxScore`, `scorePercent?`, `passed?`, `pointsAwarded` (standart 0), `startedAt`, `deadlineAt?`, `finishedAt?` | `configSnapshot` — boshlangan paytdagi sozlamalar nusxasi: admin keyin fan sozlamalarini o'zgartirsa, eski natijalar o'zgarmaydi |
+| **TestAttempt** | `userId`, `subjectId`, `mode` (PRACTICE/SHADOW/ENDLESS/EXAM_SIMULATION; ALL_QUESTIONS faqat eski yozuvlarda, D97), `sourceAttemptId?` (Shadow manbai), `status` (IN_PROGRESS/COMPLETED/EXPIRED/ABANDONED), `configSnapshot`, `totalQuestions`, `score?`, `maxScore`, `scorePercent?`, `passed?`, `pointsAwarded` (standart 0), `startedAt`, `deadlineAt?`, `finishedAt?` | `configSnapshot` — boshlangan paytdagi sozlamalar nusxasi: admin keyin fan sozlamalarini o'zgartirsa, eski natijalar o'zgarmaydi |
 | **AttemptQuestion** | `attemptId`, `position`, `questionId`, `optionOrder[]`, `selectedOptionIds[]`, `answeredAtSeconds?` (sessiya boshidan soniya, oxirgi tanlov), `score?` (imtihon natijasi uchun, qisman), `isFullyCorrect?`, `sourceAttemptQuestionId?` (Shadow uchun) | Savol nashrdan keyin o'zgarmagani uchun `questionId` yetarli; variantlar tartibi saqlanadi. Ko'p javobli savol uchun bir nechta tanlov. Shadow shu yozuvlardan foydalanadi |
 
-| **AllQuestionsProgress** | `userId`, `subjectId`, `lastPosition`, `updatedAt` | All Questions'da to'xtagan joy, har fan uchun bitta (D39, D90) |
+| **AllQuestionsProgress** | `userId`, `subjectId`, `lastPosition`, `updatedAt` | ~~All Questions'da to'xtagan joy~~ — rejim olib tashlandi (D97); jadval eski yozuvlar uchun hozircha qoladi, ishlatilmaydi |
 
 `TestAttempt` da Endless uchun qo'shimcha: `bestStreak`. Practice urinishida `isSample` belgisi (bepul namuna urinishi).
 

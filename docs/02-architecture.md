@@ -54,7 +54,7 @@ Har modul o'z ma'lumotlariga egalik qiladi. Boshqa modul ma'lumotiga to'g'ridan-
 | QuestionImport | Excel shablonni yuklash, tekshirish, dublikatlar | 3 |
 | Purchases | Click to'lovlari, qo'lda xarid, faollashtirish kodlari | 4 |
 | SubjectAccess | "Bu talaba bu fanga kira oladimi?" — yagona manba | 4 |
-| Testing | All Questions, Practice, Endless rejimlari | 5 |
+| Testing | Practice, Endless rejimlari (All Questions olib tashlandi, D97) | 5 |
 | Exam | Exam Simulation, natijalar, tarix | 6 |
 | Testing → Shadow | Practice ichida: oldingi Practice urinishini qayta ishlash | 5–6 |
 | Points / Rankings | `points_awarded` yig'indilari (D54), universitet reytingi, profildagi fanlar bo'yicha ballar | 6–7 |

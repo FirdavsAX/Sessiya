@@ -26,7 +26,7 @@ Misollar:
 |----------|-------:|
 | Exam Simulation (faqat o'tgan, ≥70%) | imtihon bali (savol ≤ 1.2, qisman ball bilan) |
 | Duel (keyin) — faqat g'olib | 2.4 |
-| Practice, Shadow, Endless, All Questions, bepul namuna | 0 — points bermaydi |
+| Practice, Shadow, Endless, bepul namuna | 0 — points bermaydi |
 
 - Savol ko'pi bilan 1.2; ko'p javobli savolda 1.2 to'g'ri javoblar soniga teng bo'linadi, topilgan ulushlar qo'shiladi. Kasrlar saqlanadi, yaxlitlanmaydi (D83).
 - Duel (keyin): faqat **g'olib** har to'liq to'g'ri javobi uchun 2.4 oladi; yutqazgan 0. Durang qoidasi Duel hujjatida kelishiladi.
