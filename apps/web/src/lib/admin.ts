@@ -135,7 +135,7 @@ export const subjectsHref = (q: {
   term: string;
 }) => `/admin/subjects?${new URLSearchParams(q).toString()}`;
 
-export type Role = "STUDENT" | "ADMIN" | "SUPER_ADMIN";
+export type Role = "STUDENT" | "AGENT" | "ADMIN" | "SUPER_ADMIN";
 export type AdminUser = {
   id: string;
   displayName: string;
@@ -181,6 +181,8 @@ export type AdminActionType =
   | "REVOKE_ACCESS"
   | "REFUND"
   | "CREATE_CODES"
+  | "REVOKE_CODES"
+  | "EXTEND_CODE"
   | "CHANGE_ROLE"
   | "BLOCK_USER"
   | "UNBLOCK_USER"
@@ -235,6 +237,7 @@ export function formatDate(iso: string, withTime = false): string {
 }
 export const ROLE_LABEL: Record<Role, string> = {
   STUDENT: "Talaba",
+  AGENT: "Agent",
   ADMIN: "Admin",
   SUPER_ADMIN: "Super admin",
 };

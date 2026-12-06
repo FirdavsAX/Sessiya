@@ -39,9 +39,9 @@ Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, `t.me` havolasin
 
 Telegram webhook `localhost` ga yetib kelmaydi. Faqat `NODE_ENV=development` va `AUTH_DEV_LOGIN_ENABLED=true` bo'lganda ishlaydigan test login bo'ladi. Production'da kod darajasida o'chirilgan.
 
-## 4. Rollar ✅ (D20)
+## 4. Rollar ✅ (D20, D104)
 
-`STUDENT`, `ADMIN`, `SUPER_ADMIN`. Endpoint'lar rol bilan himoyalanadi; `SUPER_ADMIN` hamma narsaga kira oladi. Birinchi `SUPER_ADMIN` (Firdavs) server buyrug'i orqali tayinlanadi, keyingi adminlarni panelning "Foydalanuvchilar" sahifasida tayinlash mumkin: har qanday admin talabani admin qiladi, adminlikdan olishni faqat `SUPER_ADMIN` qiladi (D67).
+`STUDENT`, `AGENT`, `ADMIN`, `SUPER_ADMIN`. `AGENT`: sotuv vakili, admin emas: admin panelga kira olmaydi, o'z paneli `/agent` (D104). Har qanday admin talabani agent qiladi va agentlikdan oladi. Endpoint'lar rol bilan himoyalanadi; `SUPER_ADMIN` hamma narsaga kira oladi. Birinchi `SUPER_ADMIN` (Firdavs) server buyrug'i orqali tayinlanadi, keyingi adminlarni panelning "Foydalanuvchilar" sahifasida tayinlash mumkin: har qanday admin talabani admin qiladi, adminlikdan olishni faqat `SUPER_ADMIN` qiladi (D67).
 
 ## 5. Talaba profili ✅ (D33, D34)
 

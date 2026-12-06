@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { adminApi, type AdminUserRow } from "@/lib/admin";
+import { adminApi, ROLE_LABEL, type AdminUserRow } from "@/lib/admin";
 import { Chips, ListRow, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
 
-type Filter = "all" | "blocked" | "admins";
+type Filter = "all" | "blocked" | "admins" | "agents";
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "Hammasi" },
   { value: "blocked", label: "Bloklangan" },
   { value: "admins", label: "Adminlar" },
+  { value: "agents", label: "Agentlar" },
 ];
 
 /** Figma A·11: search by name, @username or Telegram id; a row opens the user card. */
@@ -25,6 +26,7 @@ export default function UsersAdmin() {
     if (q.trim()) params.set("q", q.trim());
     if (filter === "blocked") params.set("status", "BLOCKED");
     if (filter === "admins") params.set("role", "ADMIN");
+    if (filter === "agents") params.set("role", "AGENT");
     const t = setTimeout(() => {
       void adminApi<AdminUserRow[]>(`/users?${params.toString()}`).then((r) => {
         if (!active) return;
@@ -77,7 +79,7 @@ export default function UsersAdmin() {
                 u.status === "BLOCKED" ? (
                   <Pill tone="danger">Bloklangan</Pill>
                 ) : u.role !== "STUDENT" ? (
-                  <Pill tone="accent">{u.role === "SUPER_ADMIN" ? "Super admin" : "Admin"}</Pill>
+                  <Pill tone="accent">{ROLE_LABEL[u.role]}</Pill>
                 ) : (
                   <Pill tone="on">Faol</Pill>
                 )

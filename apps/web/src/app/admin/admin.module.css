@@ -1054,3 +1054,10 @@ a.menuItem:hover,
 .codeRow > .listText {
   flex-basis: 220px;
 }
+
+/* User card: role change buttons side by side */
+.roleButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

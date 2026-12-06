@@ -46,6 +46,28 @@ describe.skipIf(!url)('UsersAdminService (database)', () => {
     expect((await users.list({ q: tag, role: 'ADMIN' })).map((u) => u.id)).toEqual([admin.id]);
   });
 
+  it('lets any admin make a student an agent and back; agents list on their own (D104)', async () => {
+    const admin = await make('ADMIN', 'A4');
+    const superAdmin = await make('SUPER_ADMIN', 'S4');
+    const student = await make('STUDENT', 'St4');
+
+    expect(await users.setRole(admin, student.id, { role: 'AGENT' })).toMatchObject({ role: 'AGENT' });
+    expect((await users.list({ q: tag, role: 'AGENT' })).map((u) => u.id)).toEqual([student.id]);
+    expect(await users.setRole(admin, student.id, { role: 'STUDENT' })).toMatchObject({ role: 'STUDENT' });
+    expect(await users.setRole(admin, student.id, { role: 'AGENT' })).toMatchObject({ role: 'AGENT' });
+    // An agent can become an admin; taking admin away, also to agent, is the super admin's.
+    expect(await users.setRole(admin, student.id, { role: 'ADMIN' })).toMatchObject({ role: 'ADMIN' });
+    await expect(users.setRole(admin, student.id, { role: 'AGENT' })).rejects.toBeInstanceOf(ForbiddenException);
+    expect(await users.setRole(superAdmin, student.id, { role: 'AGENT' })).toMatchObject({ role: 'AGENT' });
+
+    // Admins first, then agents, then students.
+    await make('STUDENT', 'St5');
+    const rank = { SUPER_ADMIN: 3, ADMIN: 2, AGENT: 1, STUDENT: 0 } as const;
+    const ranks = (await users.list({ q: tag })).map((u) => rank[u.role]);
+    expect(ranks).toEqual([...ranks].sort((x, y) => y - x));
+    expect(ranks).toEqual(expect.arrayContaining([1, 0]));
+  });
+
   it('lets any admin promote a student, but only the super admin demote an admin (D67)', async () => {
     const admin = await make('ADMIN', 'A1');
     const superAdmin = await make('SUPER_ADMIN', 'S1');

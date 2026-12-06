@@ -25,9 +25,14 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
           <Link href="/profil" className={styles.menuItem}>
             Profil
           </Link>
-          {me.role !== 'STUDENT' && (
+          {(me.role === 'ADMIN' || me.role === 'SUPER_ADMIN') && (
             <Link href="/admin" className={styles.menuItem}>
               Admin panel
+            </Link>
+          )}
+          {me.role === 'AGENT' && (
+            <Link href="/agent" className={styles.menuItem}>
+              Agent paneli
             </Link>
           )}
           <LogoutButton className={`${styles.menuItem} ${styles.menuDanger}`} />
