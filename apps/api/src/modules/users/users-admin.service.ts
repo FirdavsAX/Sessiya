@@ -132,6 +132,8 @@ export class UsersAdminService {
           where: { agentId: id, redeemedAt: null, revokedAt: null, sales: { none: { cancelledAt: null } } },
         });
         if (held) throw new ConflictException(`The agent still holds ${held} unsold codes; take them back first`);
+        // Question rights go with the role; a new agent role starts with none (D108).
+        await tx.agentSubject.deleteMany({ where: { agentId: id } });
       }
       const user = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
       await logAdminAction(tx, {

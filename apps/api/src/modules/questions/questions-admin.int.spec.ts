@@ -2,11 +2,13 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
 import { loadEnv } from "../../config/env.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { SubjectsAdminService } from "../academic/subjects-admin.service.js";
+import { AgentSubjectsService } from "./agent-subjects.service.js";
 import { QuestionImportService } from "./question-import.service.js";
 import { QuestionsAdminService } from "./questions-admin.service.js";
 
@@ -37,8 +39,12 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
   let importer: QuestionImportService;
   let questions: QuestionsAdminService;
   let subjects: SubjectsAdminService;
+  let agentSubjects: AgentSubjectsService;
   let universityId: string;
   let subjectId: string;
+  let adminId: string;
+  let agentId: string;
+  const admin = () => ({ id: adminId, agent: false });
 
   beforeAll(async () => {
     prisma = new PrismaService(
@@ -47,7 +53,18 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     importer = new QuestionImportService(prisma);
     questions = new QuestionsAdminService(prisma);
     subjects = new SubjectsAdminService(prisma);
+    agentSubjects = new AgentSubjectsService(prisma);
     const tag = `q${Date.now()}`;
+    adminId = (
+      await prisma.user.create({
+        data: { displayName: "Admin", role: "ADMIN" },
+      })
+    ).id;
+    agentId = (
+      await prisma.user.create({
+        data: { displayName: "Agent", role: "AGENT" },
+      })
+    ).id;
     universityId = (
       await prisma.university.create({
         data: { slug: tag, name: tag, city: "Termiz" },
@@ -72,6 +89,7 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     await prisma.question.updateMany({ where, data: { replacesId: null } });
     await prisma.question.deleteMany({ where });
     await prisma.topic.deleteMany({ where });
+    await prisma.agentSubject.deleteMany({ where: { agentId } });
     await prisma.subject.deleteMany({
       where: { programTerm: { program: { universityId } } },
     });
@@ -80,6 +98,8 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     });
     await prisma.program.deleteMany({ where: { universityId } });
     await prisma.university.delete({ where: { id: universityId } });
+    await prisma.adminAction.deleteMany({ where: { adminId } });
+    await prisma.user.deleteMany({ where: { id: { in: [adminId, agentId] } } });
     await prisma.$disconnect();
   });
 
@@ -107,6 +127,7 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
       subjectId,
       file(`${textFile(30)}\n## Broken\n+a`),
       [],
+      adminId,
     );
     expect(result).toEqual({
       created: 30,
@@ -132,7 +153,7 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
       select: { id: true },
     });
     expect(samples).toHaveLength(10);
-    await importer.commit(subjectId, file(textFile(5, 30)), []);
+    await importer.commit(subjectId, file(textFile(5, 30)), [], adminId);
     const after = await prisma.question.findMany({
       where: { subjectId, isSample: true },
       select: { id: true },
@@ -149,7 +170,9 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
       { at: 2, firstAt: null },
       { at: 6, firstAt: null },
     ]);
-    expect(await importer.commit(subjectId, file(content), [6])).toMatchObject({
+    expect(
+      await importer.commit(subjectId, file(content), [6], adminId),
+    ).toMatchObject({
       created: 2,
       skippedDuplicates: 1,
       firstNumber: 36,
@@ -173,20 +196,25 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
 
   it("fixes a published question by copy, keeping its number and sample mark (D53)", async () => {
     const [old] = (await questions.list(subjectId, { q: "5" })).items;
-    const fixed = await questions.fix(old!.id, {
-      text: "Savol 5 (tuzatilgan)?",
-      explanation: "Izoh",
-      options: [
-        { text: "A", correct: true },
-        { text: "B", correct: true },
-        { text: "C", correct: false },
-      ],
-    });
+    const fixed = await questions.fix(
+      old!.id,
+      {
+        text: "Savol 5 (tuzatilgan)?",
+        explanation: "Izoh",
+        options: [
+          { text: "A", correct: true },
+          { text: "B", correct: true },
+          { text: "C", correct: false },
+        ],
+      },
+      admin(),
+    );
     expect(fixed).toMatchObject({
       position: 5,
       status: "PUBLISHED",
       type: "MULTIPLE_CHOICE",
       replacesId: old!.id,
+      createdBy: { id: adminId, role: "ADMIN" },
     });
     expect(fixed.isSample).toBe(old!.isSample);
     expect(await questions.get(old!.id)).toMatchObject({
@@ -200,23 +228,95 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     ).toEqual([fixed.id]);
 
     await expect(
-      questions.fix(old!.id, {
-        text: "x",
-        options: fixed.options.map((o) => ({
-          text: o.text,
-          correct: o.isCorrect,
-        })),
-      }),
+      questions.fix(
+        old!.id,
+        {
+          text: "x",
+          options: fixed.options.map((o) => ({
+            text: o.text,
+            correct: o.isCorrect,
+          })),
+        },
+        admin(),
+      ),
     ).rejects.toBeInstanceOf(ConflictException);
     await expect(
-      questions.fix(fixed.id, {
-        text: "x",
-        options: [
-          { text: "a", correct: false },
-          { text: "b", correct: false },
-        ],
-      }),
+      questions.fix(
+        fixed.id,
+        {
+          text: "x",
+          options: [
+            { text: "a", correct: false },
+            { text: "b", correct: false },
+          ],
+        },
+        admin(),
+      ),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it("lets an agent fix questions only in an assigned subject, at once, as its author (D108)", async () => {
+    const [old] = (await questions.list(subjectId, { q: "7" })).items;
+    const input = {
+      text: "Savol 7 (agent tuzatdi)?",
+      options: old!.options.map((o) => ({
+        text: o.text,
+        correct: o.isCorrect,
+      })),
+    };
+    const agent = { id: agentId, agent: true };
+    await expect(questions.fix(old!.id, input, agent)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    await expect(
+      questions.listForAgent(agentId, subjectId, {}),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      questions.getForAgent(agentId, old!.id),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(
+      agentSubjects.assign(adminId, adminId, subjectId),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(
+      (await agentSubjects.assign(adminId, agentId, subjectId)).map(
+        (r) => r.subject.id,
+      ),
+    ).toEqual([subjectId]);
+    await agentSubjects.assign(adminId, agentId, subjectId); // twice: no second row, no second journal entry
+    expect(
+      await prisma.adminAction.count({
+        where: { adminId, action: "ASSIGN_AGENT_SUBJECT" },
+      }),
+    ).toBe(1);
+    expect(
+      (await questions.listForAgent(agentId, subjectId, { q: "7" })).items,
+    ).toHaveLength(1);
+
+    const fixed = await questions.fix(old!.id, input, agent);
+    expect(fixed).toMatchObject({
+      position: 7,
+      status: "PUBLISHED",
+      replacesId: old!.id,
+      isSample: old!.isSample,
+      createdBy: { id: agentId, role: "AGENT" },
+    });
+    expect(await questions.get(old!.id)).toMatchObject({
+      status: "ARCHIVED",
+      text: old!.text,
+    });
+
+    expect(await agentSubjects.unassign(adminId, agentId, subjectId)).toEqual(
+      [],
+    );
+    await expect(questions.fix(fixed.id, input, agent)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(
+      await prisma.adminAction.count({
+        where: { adminId, action: "UNASSIGN_AGENT_SUBJECT" },
+      }),
+    ).toBe(1);
   });
 
   it("archives a sample and draws another one; never archives twice", async () => {
@@ -262,7 +362,7 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
-      importer.commit(subjectId, file("{", "a.json"), []),
+      importer.commit(subjectId, file("{", "a.json"), [], adminId),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

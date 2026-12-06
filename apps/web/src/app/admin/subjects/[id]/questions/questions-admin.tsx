@@ -4,7 +4,10 @@ import { use, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   adminApi,
+  agentApi,
+  formatDate,
   type AdminQuestion,
+  type AgentSubjectRow,
   type QuestionPage,
   type QuestionStatus,
   type SubjectDetail,
@@ -18,17 +21,23 @@ const STATUS_LABEL: Record<QuestionStatus, string> = {
   ARCHIVED: "Arxiv",
 };
 
+type Panel = "admin" | "agent";
+
 /**
  * Questions of a subject (D70): find one by its permanent number or text, then
- * fix it (a copy replaces it and keeps the number) or archive it.
+ * fix it (a copy replaces it and keeps the number) or archive it. The agent
+ * panel uses the same screen (D108): its own API, fix only, no import or archive.
  */
 export default function QuestionsAdmin({
   params,
+  panel = "admin",
 }: {
   params: Promise<{ id: string }>;
+  panel?: Panel;
 }) {
   const { id } = use(params);
-  const [subject, setSubject] = useState<SubjectDetail | null>(null);
+  const api = panel === "agent" ? agentApi : adminApi;
+  const [subject, setSubject] = useState<{ name: string } | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | QuestionStatus>("PUBLISHED");
   const [page, setPage] = useState(1);
@@ -37,11 +46,20 @@ export default function QuestionsAdmin({
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
+    if (panel === "agent") {
+      void agentApi<AgentSubjectRow[]>("/subjects").then((r) => {
+        if (!r.ok) return setError(r.error);
+        const row = r.data.find((x) => x.subject.id === id);
+        if (row) setSubject(row.subject);
+        else setError("Bu fan sizga biriktirilmagan");
+      });
+      return;
+    }
     void adminApi<SubjectDetail>(`/subjects/${id}`).then((r) => {
       if (r.ok) setSubject(r.data);
       else setError(r.error);
     });
-  }, [id]);
+  }, [id, panel]);
 
   useEffect(() => {
     let active = true;
@@ -49,7 +67,7 @@ export default function QuestionsAdmin({
       const p = new URLSearchParams({ page: String(page) });
       if (q.trim()) p.set("q", q.trim());
       if (status) p.set("status", status);
-      void adminApi<QuestionPage>(
+      void api<QuestionPage>(
         `/subjects/${id}/questions?${p.toString()}`,
       ).then((r) => {
         if (!active) return;
@@ -63,7 +81,7 @@ export default function QuestionsAdmin({
       active = false;
       clearTimeout(timer);
     };
-  }, [id, q, status, page, reload]);
+  }, [api, id, q, status, page, reload]);
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   const filter =
@@ -76,10 +94,15 @@ export default function QuestionsAdmin({
   return (
     <>
       <div className={styles.header}>
-        <Link href={`/admin/subjects/${id}`} className={styles.back}>
-          ← {subject?.name ?? "Fan"}
+        <Link
+          href={panel === "agent" ? "/agent/savollar" : `/admin/subjects/${id}`}
+          className={styles.back}
+        >
+          ← {panel === "agent" ? "Fanlarim" : (subject?.name ?? "Fan")}
         </Link>
-        <h1 className={styles.title}>Savollar</h1>
+        <h1 className={styles.title}>
+          {panel === "agent" && subject ? subject.name : "Savollar"}
+        </h1>
         <p className={styles.muted}>
           Har savolning doimiy raqami bor. Tuzatilgan savol o&apos;sha raqamni
           saqlaydi, eskisi arxivga o&apos;tadi.
@@ -117,7 +140,7 @@ export default function QuestionsAdmin({
         <section className={styles.card}>
           <p className={styles.muted}>
             {data.total} ta savol
-            {data.total === 0 && (
+            {data.total === 0 && panel === "admin" && (
               <>
                 {" "}
                 ·{" "}
@@ -131,6 +154,7 @@ export default function QuestionsAdmin({
             <QuestionItem
               key={item.id}
               question={item}
+              panel={panel}
               onChange={() => setReload((n) => n + 1)}
             />
           ))}
@@ -163,9 +187,11 @@ export default function QuestionsAdmin({
 
 function QuestionItem({
   question: x,
+  panel,
   onChange,
 }: {
   question: AdminQuestion;
+  panel: Panel;
   onChange: () => void;
 }) {
   const [mode, setMode] = useState<"view" | "fix" | "archive">("view");
@@ -199,6 +225,7 @@ function QuestionItem({
       {mode === "fix" ? (
         <FixForm
           question={x}
+          panel={panel}
           onCancel={() => setMode("view")}
           onDone={() => {
             setMode("view");
@@ -217,6 +244,13 @@ function QuestionItem({
           {x.explanation && (
             <p className={`${styles.muted} ${styles.options}`}>
               Izoh: {x.explanation}
+            </p>
+          )}
+          {x.replacesId && (
+            <p className={`${styles.hint} ${styles.options}`}>
+              Tuzatilgan {formatDate(x.createdAt, true)}
+              {x.createdBy &&
+                ` · ${x.createdBy.displayName}${x.createdBy.role === "AGENT" ? " (agent)" : ""}`}
             </p>
           )}
           {x.status === "PUBLISHED" && (
@@ -248,12 +282,14 @@ function QuestionItem({
                   >
                     Tuzatish
                   </button>
-                  <button
-                    className={styles.ghost}
-                    onClick={() => setMode("archive")}
-                  >
-                    Arxivga
-                  </button>
+                  {panel === "admin" && (
+                    <button
+                      className={styles.ghost}
+                      onClick={() => setMode("archive")}
+                    >
+                      Arxivga
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -267,10 +303,12 @@ function QuestionItem({
 
 function FixForm({
   question: x,
+  panel,
   onCancel,
   onDone,
 }: {
   question: AdminQuestion;
+  panel: Panel;
   onCancel: () => void;
   onDone: () => void;
 }) {
@@ -293,7 +331,8 @@ function FixForm({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const r = await adminApi<AdminQuestion>(`/questions/${x.id}/fix`, "POST", {
+    const api = panel === "agent" ? agentApi : adminApi;
+    const r = await api<AdminQuestion>(`/questions/${x.id}/fix`, "POST", {
       text,
       explanation: explanation.trim() || null,
       options,
@@ -303,7 +342,11 @@ function FixForm({
       return setError(
         r.status === 400
           ? "Savolni tekshiring: kamida 2 variant va 1 to'g'ri javob kerak"
-          : r.error,
+          : r.status === 403
+            ? "Bu fan sizga endi biriktirilmagan"
+            : r.status === 409
+              ? "Savolni kimdir hozirgina tuzatdi. Sahifani yangilang"
+              : r.error,
       );
     onDone();
   }

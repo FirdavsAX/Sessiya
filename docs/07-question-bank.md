@@ -121,6 +121,7 @@ DRAFT → PUBLISHED → ARCHIVED
 - `DRAFT` holatida savol va variantlar erkin tahrirlanadi.
 - `PUBLISHED` savol va uning variantlari o'zgarmaydi va o'chirilmaydi (D53).
 - **Nusxa olib tuzatish:** admin nashr qilingan savoldagi xatoni tuzatadi; tizim bitta tranzaksiyada yangi savol yaratadi (o'sha mavzu, o'rin va `isSample`, `replacesId` eski savolga) va eskisini `ARCHIVED` qiladi. Tarixiy urinishlar va Shadow eski savolni ko'rsatishda davom etadi.
+- **Agent tuzatishi (D108):** admin agentga fan biriktirsa, agent o'sha fan savollarini xuddi shu "nusxa olib tuzatish" bilan tuzatadi; tuzatish darhol nashr qilinadi. Har versiyada kim yaratgani (`createdById`) va vaqti saqlanadi, `replacesId` zanjiri tarixni beradi. Agent import qilmaydi va arxivlamaydi.
 - **Raqam:** har savolning fan ichida doimiy raqami bor (import tartibida); nusxa eski raqamni oladi. Admin savolni raqam yoki matn bo'yicha topadi (D70).
 - Keraksiz savol o'chirilmaydi, `ARCHIVED` qilinadi; adminlarga "Arxiv" belgisi bilan ko'rinib turadi.
 - Fan kamida `examQuestionCount` ta `PUBLISHED` savol bo'lgandagina nashr qilinadi: imtihon har urinishda barcha savollardan tasodifiy shuncha savol oladi.

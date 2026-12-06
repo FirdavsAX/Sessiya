@@ -32,6 +32,8 @@ const ACTION_LABEL: Record<AdminActionType, string> = {
   CANCEL_SALE: "Sotuv bekor qilindi",
   RECORD_HANDOVER: "Agentdan pul qabul qilindi",
   REVERSE_HANDOVER: "Pul qabul qilish bekor qilindi",
+  ASSIGN_AGENT_SUBJECT: "Agentga savol fani berildi",
+  UNASSIGN_AGENT_SUBJECT: "Agentdan savol fani olindi",
   CHANGE_ROLE: "Rol o'zgardi",
   BLOCK_USER: "Bloklandi",
   UNBLOCK_USER: "Blokdan chiqarildi",
