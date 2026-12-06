@@ -59,7 +59,6 @@ function Screen({ attempt, original }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const started = useMemo(() => new Date(attempt.startedAt).getTime(), [attempt.startedAt]);
   const deadline = attempt.deadlineAt ? new Date(attempt.deadlineAt).getTime() : null;
   // How far the browser clock is behind the server. Only a slow clock is corrected:
   // it would send the answers after the deadline and the grace (D80). A fast clock
@@ -96,7 +95,7 @@ function Screen({ attempt, original }: Props) {
         body: JSON.stringify({
           answers: Object.entries(answers)
             .filter(([, a]) => a.selected.length > 0)
-            .map(([questionId, a]) => ({ questionId, selectedOptionIds: a.selected, answeredAtSeconds: a.at })),
+            .map(([questionId, a]) => ({ questionId, selectedOptionIds: a.selected })),
         }),
       });
       // 409: a newer Practice replaced this one (ABANDONED, D98); its answers are not counted
@@ -154,9 +153,8 @@ function Screen({ attempt, original }: Props) {
   const learning = attempt.mode === 'PRACTICE' || attempt.mode === 'SHADOW';
   const last = index === questions.length - 1;
 
-  function toggle(optionId: string, clickedAt: number) {
+  function toggle(optionId: string) {
     if (checked) return;
-    const at = Math.max(0, Math.floor((clickedAt - started) / 1000));
     setAnswers((prev) => {
       const cur = prev[q.questionId]?.selected ?? [];
       let next: string[];
@@ -164,7 +162,7 @@ function Screen({ attempt, original }: Props) {
       else if (cur.includes(optionId)) next = cur.filter((id) => id !== optionId);
       else if (cur.length >= q.correctCount) return prev; // never more than the correct count (D27)
       else next = [...cur, optionId];
-      return { ...prev, [q.questionId]: { selected: next, at } };
+      return { ...prev, [q.questionId]: { selected: next } };
     });
   }
 
@@ -241,7 +239,7 @@ function Screen({ attempt, original }: Props) {
                 aria-checked={on}
                 disabled={!!checked}
                 className={`${styles.option} ${tone}`}
-                onClick={() => toggle(o.id, Date.now())}
+                onClick={() => toggle(o.id)}
               >
                 <span className={styles.key}>{LETTERS[i]}</span>
                 <span className={styles.optionText}>{o.text}</span>

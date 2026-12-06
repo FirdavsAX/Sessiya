@@ -61,7 +61,7 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
   it('scores partial credit once and returns the same result on repeat', async () => {
     const { user, id, single, multi, ids } = await setup();
     const answers = [
-      { questionId: single.id, selectedOptionIds: ids(single), answeredAtSeconds: 3 },
+      { questionId: single.id, selectedOptionIds: ids(single) },
       { questionId: multi.id, selectedOptionIds: [ids(multi)[0]!] },
     ];
     const r = await svc.finish(user.id, id, { answers });
@@ -78,16 +78,16 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
     const { id } = await svc.start({ userId: user.id, subjectId: subject.id, mode: 'PRACTICE', questionIds: qs.map((q) => q.id), config: { totalPoints: 72 } });
     const correct = (q: (typeof qs)[number]) => q.options.filter((o) => o.isCorrect).map((o) => o.id);
     // Answer the first 40: odd ones fully, even ones half; leave 20 unanswered
-    const answers = qs.slice(0, 40).map((q, i) => ({ questionId: q.id, selectedOptionIds: i % 2 === 0 ? correct(q) : [correct(q)[0]!], answeredAtSeconds: 0 })); // capped to the elapsed time anyway
+    const answers = qs.slice(0, 40).map((q, i) => ({ questionId: q.id, selectedOptionIds: i % 2 === 0 ? correct(q) : [correct(q)[0]!] }));
     const r = await svc.finish(user.id, id, { answers });
     expect(r.score).toBe(20 * 1.2 + 20 * 0.6);
     const rows = await db.prisma.attemptQuestion.findMany({ where: { attemptId: id }, orderBy: { position: 'asc' } });
     expect(rows).toHaveLength(60);
-    expect(rows[0]).toMatchObject({ selectedOptionIds: correct(qs[0]!), answeredAtSeconds: 0, isFullyCorrect: true });
+    expect(rows[0]).toMatchObject({ selectedOptionIds: correct(qs[0]!), isFullyCorrect: true });
     expect(Number(rows[0]!.score)).toBe(1.2);
-    expect(rows[1]).toMatchObject({ selectedOptionIds: [correct(qs[1]!)[0]], answeredAtSeconds: 0, isFullyCorrect: false });
+    expect(rows[1]).toMatchObject({ selectedOptionIds: [correct(qs[1]!)[0]], isFullyCorrect: false });
     expect(Number(rows[1]!.score)).toBe(0.6);
-    expect(rows[59]).toMatchObject({ selectedOptionIds: [], answeredAtSeconds: null, isFullyCorrect: false });
+    expect(rows[59]).toMatchObject({ selectedOptionIds: [], isFullyCorrect: false });
     expect(Number(rows[59]!.score)).toBe(0);
   });
 
@@ -119,7 +119,7 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
     const r = await svc.finish(user.id, id, { answers: [{ questionId: single.id, selectedOptionIds: ids(single) }] });
     expect(r).toMatchObject({ status: 'EXPIRED', score: null, scorePercent: null, passed: null, pointsAwarded: 0 });
     const rows = await db.prisma.attemptQuestion.findMany({ where: { attemptId: id } });
-    for (const row of rows) expect(row).toMatchObject({ selectedOptionIds: [], answeredAtSeconds: null, score: null, isFullyCorrect: null });
+    for (const row of rows) expect(row).toMatchObject({ selectedOptionIds: [], score: null, isFullyCorrect: null });
   });
 
   it('sends the key in practice, never in an exam (D96)', async () => {

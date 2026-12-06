@@ -88,29 +88,4 @@ describe.skipIf(!url)('EndlessService (database)', () => {
     expect(await db.prisma.attemptQuestion.count({ where: { attemptId: id } })).toBe(0);
     expect((await attempts.view(user.id, id)).questions).toEqual([]);
   });
-
-  it('still shows the statistics of a run started before D99', async () => {
-    const { user, subject, qs } = await setup(true);
-    const old = await db.prisma.testAttempt.create({
-      data: {
-        userId: user.id,
-        subjectId: subject.id,
-        mode: 'ENDLESS',
-        status: 'COMPLETED',
-        configSnapshot: { totalPoints: 2.4 },
-        totalQuestions: 2,
-        maxScore: 2.4,
-        bestStreak: 1,
-        finishedAt: new Date(),
-        questions: {
-          create: [
-            { position: 1, questionId: qs[0]!.id, optionOrder: qs[0]!.options.map((o) => o.id), selectedOptionIds: [qs[0]!.options[0]!.id], isFullyCorrect: true, score: 1.2 },
-            { position: 2, questionId: qs[1]!.id, optionOrder: qs[1]!.options.map((o) => o.id), isFullyCorrect: false, score: 0 },
-          ],
-        },
-      },
-    });
-    expect((await attempts.getResult(user.id, old.id)).endless).toEqual({ answered: 1, correct: 1, bestStreak: 1 });
-    expect((await service.overview(user.id, subject.id)).history.find((h) => h.id === old.id)).toMatchObject({ answered: 1, correct: 1 });
-  });
 });

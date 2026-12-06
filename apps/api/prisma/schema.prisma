@@ -43,20 +43,19 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime   @updatedAt @map("updated_at")
 
-  sessions             Session[]
-  profile              StudentProfile?
-  telegramLogins       TelegramLoginRequest[]
-  purchases            Purchase[]             @relation("PurchaseUser")
-  subjectAccess        SubjectAccess[]
-  adminActions         AdminAction[]          @relation("AdminActionAdmin")
-  actionsAbout         AdminAction[]          @relation("AdminActionTargetUser")
-  codesCreated         ActivationCode[]       @relation("CodeCreatedBy")
-  codesRedeemed        ActivationCode[]       @relation("CodeRedeemedBy")
-  purchasesMade        Purchase[]             @relation("PurchaseCreatedBy")
-  refunds              Purchase[]             @relation("PurchaseRefundedBy")
-  attempts             TestAttempt[]
-  allQuestionsProgress AllQuestionsProgress[]
-  practiceSummaries    PracticeSummary[]
+  sessions          Session[]
+  profile           StudentProfile?
+  telegramLogins    TelegramLoginRequest[]
+  purchases         Purchase[]             @relation("PurchaseUser")
+  subjectAccess     SubjectAccess[]
+  adminActions      AdminAction[]          @relation("AdminActionAdmin")
+  actionsAbout      AdminAction[]          @relation("AdminActionTargetUser")
+  codesCreated      ActivationCode[]       @relation("CodeCreatedBy")
+  codesRedeemed     ActivationCode[]       @relation("CodeRedeemedBy")
+  purchasesMade     Purchase[]             @relation("PurchaseCreatedBy")
+  refunds           Purchase[]             @relation("PurchaseRefundedBy")
+  attempts          TestAttempt[]
+  practiceSummaries PracticeSummary[]
 
   @@map("users")
 }
@@ -192,15 +191,14 @@ model Subject {
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
 
-  programTerm          ProgramTerm            @relation(fields: [programTermId], references: [id], onDelete: Restrict)
-  topics               Topic[]
-  questions            Question[]
-  purchases            Purchase[]
-  access               SubjectAccess[]
-  codes                ActivationCode[]
-  attempts             TestAttempt[]
-  allQuestionsProgress AllQuestionsProgress[]
-  practiceSummaries    PracticeSummary[]
+  programTerm       ProgramTerm       @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  topics            Topic[]
+  questions         Question[]
+  purchases         Purchase[]
+  access            SubjectAccess[]
+  codes             ActivationCode[]
+  attempts          TestAttempt[]
+  practiceSummaries PracticeSummary[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -434,6 +432,7 @@ model AdminAction {
 // ─────────────────────────────── Attempts (M7) ─────────────────────────────
 
 enum AttemptMode {
+  /// All Questions was removed (D97); the value stays so the enum is not recreated (D101)
   ALL_QUESTIONS
   PRACTICE
   SHADOW
@@ -498,8 +497,6 @@ model AttemptQuestion {
   /// Question option ids in the order shown to this student
   optionOrder       String[] @map("option_order") @db.Uuid
   selectedOptionIds String[] @default([]) @map("selected_option_ids") @db.Uuid
-  /// Seconds from the attempt start to the last choice
-  answeredAtSeconds Int?     @map("answered_at_seconds")
   /// Exam result, partial credit (not points)
   score             Decimal? @db.Decimal(6, 2)
   isFullyCorrect    Boolean? @map("is_fully_correct")
@@ -530,22 +527,4 @@ model PracticeSummary {
 
   @@id([userId, subjectId])
   @@map("practice_summaries")
-}
-
-// ─────────────────────────────── All Questions (M11) ───────────────────────
-
-/// Where the student stopped in a subject (D39, D90: no topics in the MVP): the
-/// permanent number of the last viewed question. Overwritten, one row per
-/// student and subject.
-model AllQuestionsProgress {
-  userId       String   @map("user_id") @db.Uuid
-  subjectId    String   @map("subject_id") @db.Uuid
-  lastPosition Int      @map("last_position")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
-
-  @@id([userId, subjectId])
-  @@map("all_questions_progress")
 }

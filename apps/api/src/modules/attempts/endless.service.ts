@@ -66,32 +66,14 @@ export class EndlessService {
       take: 50,
       select: { id: true, startedAt: true, finishedAt: true, bestStreak: true, endlessAnswered: true, endlessCorrect: true },
     });
-    // Runs before D99 have no stored statistics: count them from their question rows
-    const legacy = rows.filter((r) => r.endlessAnswered === null).map((r) => r.id);
-    const counts = legacy.length
-      ? await this.prisma.attemptQuestion.groupBy({
-          by: ['attemptId', 'isFullyCorrect'],
-          where: { attemptId: { in: legacy }, isFullyCorrect: { not: null }, selectedOptionIds: { isEmpty: false } },
-          _count: { _all: true },
-        })
-      : [];
-    const stats = new Map<string, { answered: number; correct: number }>(
-      rows.filter((r) => r.endlessAnswered !== null).map((r) => [r.id, { answered: r.endlessAnswered!, correct: r.endlessCorrect ?? 0 }]),
-    );
-    for (const c of counts) {
-      const s = stats.get(c.attemptId) ?? { answered: 0, correct: 0 };
-      s.answered += c._count._all;
-      if (c.isFullyCorrect) s.correct += c._count._all;
-      stats.set(c.attemptId, s);
-    }
     return {
       active: await this.findOpen(userId, subjectId),
       history: rows.map((r) => ({
         id: r.id,
         startedAt: r.startedAt,
         finishedAt: r.finishedAt,
-        answered: stats.get(r.id)?.answered ?? 0,
-        correct: stats.get(r.id)?.correct ?? 0,
+        answered: r.endlessAnswered ?? 0,
+        correct: r.endlessCorrect ?? 0,
         bestStreak: r.bestStreak ?? 0,
       })),
     };
