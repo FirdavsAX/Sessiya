@@ -73,7 +73,7 @@ Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bil
 | Jadval | Asosiy maydonlar | Izoh |
 |--------|------------------|------|
 | **Purchase** | `userId`, `subjectId`, `amount`, `source` (MANUAL/ACTIVATION_CODE), `status` (PAID/REFUNDED), `paidAt`, `createdById?`, `note?`, `refundedAt?`, `refundedById?`, `refundReason?` | Narx xarid paytidagi qiymatda saqlanadi. Qaytarish shu qatorda (D38, alohida jadval yo'q). Click qo'shilganda maydonlari o'sha vazifada qo'shiladi |
-| **ActivationCode** | `subjectId`, `code` (noyob), `createdById`, `redeemedById?`, `redeemedAt?`, `expiresAt?` | Bir martalik kod (P8) |
+| **ActivationCode** | `subjectId`, `code` (noyob), `createdById`, `priceAmount` (yaratilgan paytdagi narx), `redeemedById?`, `redeemedAt?`, `purchaseId?`, `expiresAt?`, `revokedAt?`, `revokedById?`, `revokeReason?` | Bir martalik kod (P8). Faqat o'z fanini ochadi; bekor qilingan yoki muddati o'tgan kod ishlamaydi (D103) |
 | **AdminAction** | `adminId`, `action` (GRANT_ACCESS/REVOKE_ACCESS/REFUND/CREATE_CODES/DELETE_USER/...), `targetType`, `targetId`, `note`, `createdAt` | Admin amallari jurnali, o'zgarmaydi (D38) |
 | **SubjectAccess** | `userId`, `subjectId`, `source` (PURCHASE/ADMIN_GRANT/ACTIVATION_CODE), `purchaseId?`, `grantedAt`, `expiresAt` (hozir bo'sh = muddatsiz), `revokedAt?` | "Bu talaba bu fanga kira oladimi?" ning **yagona** manbai. `(userId, subjectId)` noyob (D16) |
 

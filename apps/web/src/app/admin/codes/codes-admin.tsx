@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { adminApi, formatDate, type AdminCode, type SubjectOption } from "@/lib/admin";
+import { adminApi, formatDate, formatPrice, type AdminCode, type SubjectOption } from "@/lib/admin";
+import { Sheet } from "../sheet";
 import { Field } from "../universities/universities-admin";
 import { Chips, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
@@ -14,9 +15,13 @@ const EXPIRY = [
   { days: 365, label: "1 yil" },
 ];
 
-type Tab = "unused" | "used";
+type Tab = "unused" | "used" | "revoked";
+type Dialog = { kind: "revoke" | "expiry"; code: AdminCode } | null;
 
-/** Figma A·15: make N one-time codes for a subject (D72) and see which were used. */
+/**
+ * Figma A·15: make N one-time codes for a subject (D72) and see which were used.
+ * An unused code can be revoked, and its end date moved (D103).
+ */
 export default function CodesAdmin() {
   const [subjects, setSubjects] = useState<SubjectOption[] | null>(null);
   const [subjectId, setSubjectId] = useState("");
@@ -24,6 +29,7 @@ export default function CodesAdmin() {
   const [tab, setTab] = useState<Tab>("unused");
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<Dialog>(null);
 
   useEffect(() => {
     let active = true;
@@ -52,9 +58,17 @@ export default function CodesAdmin() {
 
   const subject = subjects?.find((s) => s.id === subjectId);
   const all = codes?.for === subjectId ? codes.list : null;
-  const unused = all?.filter((c) => !c.redeemedAt) ?? [];
+  const unused = all?.filter((c) => !c.redeemedAt && !c.revokedAt) ?? [];
   const used = all?.filter((c) => c.redeemedAt) ?? [];
-  const shown = tab === "unused" ? unused : used;
+  const revoked = all?.filter((c) => c.revokedAt) ?? [];
+  const shown = tab === "unused" ? unused : tab === "used" ? used : revoked;
+
+  /** Puts the changed codes in place of the old ones. */
+  function replace(changed: AdminCode[]) {
+    const byId = new Map(changed.map((c) => [c.id, c]));
+    setCodes((c) => c && { for: c.for, list: c.list.map((x) => byId.get(x.id) ?? x) });
+    setDialog(null);
+  }
 
   async function copy(text: string, key: string) {
     await navigator.clipboard.writeText(text);
@@ -65,12 +79,14 @@ export default function CodesAdmin() {
   function downloadCsv() {
     if (!all || !subject) return;
     const rows = [
-      ["code", "subject", "created", "expires", "used_at", "used_by"],
+      ["code", "subject", "price", "created", "expires", "revoked_at", "used_at", "used_by"],
       ...all.map((c) => [
         c.code,
         subject.name,
+        String(c.priceAmount),
         c.createdAt,
         c.expiresAt ?? "",
+        c.revokedAt ?? "",
         c.redeemedAt ?? "",
         c.redeemedBy ? (c.redeemedBy.telegramUsername ? `@${c.redeemedBy.telegramUsername}` : c.redeemedBy.displayName) : "",
       ]),
@@ -111,25 +127,31 @@ export default function CodesAdmin() {
             options={[
               { value: "unused", label: `Ishlatilmagan · ${unused.length}` },
               { value: "used", label: `Ishlatilgan · ${used.length}` },
+              ...(revoked.length ? [{ value: "revoked" as const, label: `Bekor qilingan · ${revoked.length}` }] : []),
             ]}
             onChange={setTab}
           />
           {shown.length === 0 ? (
-            <p className={styles.muted}>{tab === "unused" ? "Bo'sh kod yo'q." : "Hali hech kim kod ishlatmagan."}</p>
+            <p className={styles.muted}>
+              {tab === "unused" ? "Bo'sh kod yo'q." : tab === "used" ? "Hali hech kim kod ishlatmagan." : "Bekor qilingan kod yo'q."}
+            </p>
           ) : (
             <div className={styles.listRows}>
               {shown.map((c) => {
-                const expired = !c.redeemedAt && c.expiresAt && new Date(c.expiresAt) <= new Date();
+                const open = !c.redeemedAt && !c.revokedAt;
+                const expired = open && c.expiresAt && new Date(c.expiresAt) <= new Date();
                 return (
-                  <div key={c.id} className={styles.listRow}>
+                  <div key={c.id} className={`${styles.listRow} ${styles.codeRow}`}>
                     <span className={styles.listText}>
                       <span className={`${styles.listTitle} ${styles.code}`}>{c.code}</span>
                       <span className={styles.listMeta}>
                         {[
                           subject?.name,
+                          formatPrice(c.priceAmount),
                           formatDate(c.createdAt),
                           c.expiresAt && `${formatDate(c.expiresAt)} gacha`,
                           c.redeemedAt && `ishlatildi ${formatDate(c.redeemedAt, true)}`,
+                          c.revokedAt && `bekor qilindi ${formatDate(c.revokedAt)}${c.revokeReason ? `: ${c.revokeReason}` : ""}`,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
@@ -139,14 +161,26 @@ export default function CodesAdmin() {
                       <Pill tone="on">
                         {c.redeemedBy.telegramUsername ? `@${c.redeemedBy.telegramUsername}` : c.redeemedBy.displayName}
                       </Pill>
+                    ) : c.revokedAt ? (
+                      <Pill tone="danger">Bekor qilingan</Pill>
                     ) : expired ? (
                       <Pill tone="danger">Muddati o&apos;tgan</Pill>
                     ) : (
                       <Pill tone="off">Bo&apos;sh</Pill>
                     )}
-                    {!c.redeemedAt && (
+                    {open && !expired && (
                       <button type="button" className={styles.ghost} onClick={() => copy(c.code, c.id)}>
                         {copied === c.id ? "Nusxalandi" : "Nusxa"}
+                      </button>
+                    )}
+                    {open && (
+                      <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "expiry", code: c })}>
+                        Muddat
+                      </button>
+                    )}
+                    {open && (
+                      <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "revoke", code: c })}>
+                        Bekor qilish
                       </button>
                     )}
                   </div>
@@ -170,7 +204,84 @@ export default function CodesAdmin() {
           </div>
         </>
       )}
+
+      <Sheet open={dialog?.kind === "revoke"} title="Kodni bekor qilish" onClose={() => setDialog(null)}>
+        {dialog?.kind === "revoke" && <RevokeForm code={dialog.code} onDone={replace} />}
+      </Sheet>
+      <Sheet open={dialog?.kind === "expiry"} title="Kod muddati" onClose={() => setDialog(null)}>
+        {dialog?.kind === "expiry" && <ExpiryForm code={dialog.code} onDone={replace} />}
+      </Sheet>
     </>
+  );
+}
+
+/** Revoking needs a reason; the code then never opens the subject. */
+function RevokeForm({ code, onDone }: { code: AdminCode; onDone: (changed: AdminCode[]) => void }) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const r = await adminApi("/activation-codes/revoke", "POST", { codeIds: [code.id], reason: reason.trim() });
+    setBusy(false);
+    if (!r.ok) return setError(r.status === 409 ? "Kod allaqachon ishlatilgan yoki bekor qilingan" : r.error);
+    onDone([{ ...code, revokedAt: new Date().toISOString(), revokeReason: reason.trim() }]);
+  }
+
+  return (
+    <form className={styles.sheetForm} onSubmit={submit}>
+      <p className={styles.noticeDanger}>
+        <span className={styles.code}>{code.code}</span> endi hech qachon fanni ochmaydi. Buni ortga qaytarib bo&apos;lmaydi.
+      </p>
+      <Field label="Sabab">
+        <input className={styles.input} maxLength={500} placeholder="Kod yo'qoldi" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Field>
+      <button type="submit" className={styles.buttonDanger} disabled={busy || !reason.trim()}>
+        Bekor qilish
+      </button>
+      {error && <p className={styles.error}>{error}</p>}
+    </form>
+  );
+}
+
+/** A new end date counted from today, or no end. */
+function ExpiryForm({ code, onDone }: { code: AdminCode; onDone: (changed: AdminCode[]) => void }) {
+  const [days, setDays] = useState(30);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const expiresAt = days ? new Date(Date.now() + days * 86_400_000).toISOString() : null;
+    const r = await adminApi<AdminCode>(`/activation-codes/${code.id}/expiry`, "PATCH", { expiresAt });
+    setBusy(false);
+    if (!r.ok) return setError(r.status === 409 ? "Kod allaqachon ishlatilgan yoki bekor qilingan" : r.error);
+    onDone([r.data]);
+  }
+
+  return (
+    <form className={styles.sheetForm} onSubmit={submit}>
+      <p className={styles.notice}>
+        <span className={styles.code}>{code.code}</span>:{" "}
+        {code.expiresAt ? `hozir ${formatDate(code.expiresAt)} gacha` : "hozir muddatsiz"}.
+      </p>
+      <Field label="Yangi muddat (bugundan)">
+        <select className={styles.input} value={days} onChange={(e) => setDays(Number(e.target.value))}>
+          {EXPIRY.map((x) => (
+            <option key={x.days} value={x.days}>
+              {x.label}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <button type="submit" className={styles.button} disabled={busy}>
+        Saqlash
+      </button>
+      {error && <p className={styles.error}>{error}</p>}
+    </form>
   );
 }
 

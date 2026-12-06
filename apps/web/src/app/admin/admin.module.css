@@ -1045,3 +1045,12 @@ a.menuItem:hover,
   font-size: 15px;
   letter-spacing: 0.5px;
 }
+
+/* Activation code row: the action buttons move under the code on a phone */
+.codeRow {
+  flex-wrap: wrap;
+}
+
+.codeRow > .listText {
+  flex-basis: 220px;
+}
