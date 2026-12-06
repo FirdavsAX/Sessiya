@@ -143,10 +143,11 @@ a.menuItem:hover,
 }
 
 .logout {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: none;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--color-error-border);
+  border-radius: 10px;
+  background: #fff;
   color: var(--color-error-text);
   font-size: 14px;
   font-weight: 600;
@@ -164,7 +165,11 @@ a.menuItem:hover,
 
 @media (max-width: 720px) {
   .shell {
-    grid-template-columns: 1fr;
+    /* minmax(0, …): a long select option or row must not widen the page */
+    grid-template-columns: minmax(0, 1fr);
+    /* The top bar keeps its height; a short page must not stretch it */
+    grid-template-rows: auto 1fr;
+    align-content: start;
   }
 
   .sidebar {
@@ -179,6 +184,7 @@ a.menuItem:hover,
     position: fixed;
     inset: 0;
     height: 100dvh;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
     overflow-y: auto;
   }
 
@@ -270,6 +276,12 @@ a.menuItem:hover,
 
 .field.small {
   flex: 0 0 110px;
+}
+
+/* A field stacked in a column: its 180px basis is a width, never a height */
+.card > .field,
+.sheetForm > .field {
+  flex: none;
 }
 
 .label {
@@ -1046,13 +1058,63 @@ a.menuItem:hover,
   letter-spacing: 0.5px;
 }
 
-/* Activation code row: the action buttons move under the code on a phone */
+/* Activation code row (A·15): code, status and actions; on a phone the actions go under the code */
 .codeRow {
   flex-wrap: wrap;
 }
 
 .codeRow > .listText {
   flex-basis: 220px;
+}
+
+.codeRow .listMeta {
+  overflow-wrap: anywhere;
+}
+
+.codeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.codeActions:empty {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .codeRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 8px 12px;
+  }
+
+  .codeActions {
+    grid-column: 1 / -1;
+  }
+
+  .codeActions > .ghost {
+    flex: 1 1 auto;
+  }
+
+  .codeRow .code {
+    overflow-wrap: anywhere;
+  }
+
+  /* A long Telegram username is cut, not squeezing the code */
+  .codeRow > .pill {
+    max-width: 45vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .codeButtons {
+    flex-direction: column;
+  }
+
+  .codeButtons > * {
+    flex: none;
+  }
 }
 
 /* User card: role change buttons side by side */

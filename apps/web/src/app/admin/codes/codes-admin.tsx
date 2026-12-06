@@ -190,37 +190,39 @@ export default function CodesAdmin() {
                     ) : (
                       <Pill tone="off">Bo&apos;sh</Pill>
                     )}
-                    {open && !expired && (
-                      <button type="button" className={styles.ghost} onClick={() => copy(c.code, c.id)}>
-                        {copied === c.id ? "Nusxalandi" : "Nusxa"}
-                      </button>
-                    )}
-                    {open && (
-                      <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "expiry", code: c })}>
-                        Muddat
-                      </button>
-                    )}
-                    {open && sale && (
-                      <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "cancelSale", code: c })}>
-                        Sotuvni bekor qilish
-                      </button>
-                    )}
-                    {open && !sale && c.agent && (
-                      <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "unassign", code: c })}>
-                        Qaytarib olish
-                      </button>
-                    )}
-                    {open && !sale && (
-                      <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "revoke", code: c })}>
-                        Bekor qilish
-                      </button>
-                    )}
+                    <div className={styles.codeActions}>
+                      {open && !expired && (
+                        <button type="button" className={styles.ghost} onClick={() => copy(c.code, c.id)}>
+                          {copied === c.id ? "Nusxalandi" : "Nusxa"}
+                        </button>
+                      )}
+                      {open && (
+                        <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "expiry", code: c })}>
+                          Muddat
+                        </button>
+                      )}
+                      {open && sale && (
+                        <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "cancelSale", code: c })}>
+                          Sotuvni bekor qilish
+                        </button>
+                      )}
+                      {open && !sale && c.agent && (
+                        <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "unassign", code: c })}>
+                          Qaytarib olish
+                        </button>
+                      )}
+                      {open && !sale && (
+                        <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "revoke", code: c })}>
+                          Bekor qilish
+                        </button>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
           )}
-          <div className={styles.cardButtons}>
+          <div className={`${styles.cardButtons} ${styles.codeButtons}`}>
             {tab === "unused" && free.length > 0 && (
               <button type="button" className={styles.ghostWide} onClick={() => setDialog({ kind: "assign" })}>
                 Agentga berish
