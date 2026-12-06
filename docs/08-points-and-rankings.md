@@ -25,11 +25,11 @@ Misollar:
 | Faoliyat | Points |
 |----------|-------:|
 | Exam Simulation (faqat o'tgan, ≥70%) | imtihon bali (savol ≤ 1.2, qisman ball bilan) |
-| Duel (keyin) — faqat g'olib | 2.4 |
+| Duel — faqat g'olib (D93) | har to'g'ri javob uchun 2.4 |
 | Practice, Shadow, Endless, bepul namuna | 0 — points bermaydi |
 
 - Savol ko'pi bilan 1.2; ko'p javobli savolda 1.2 to'g'ri javoblar soniga teng bo'linadi, topilgan ulushlar qo'shiladi. Kasrlar saqlanadi, yaxlitlanmaydi (D83).
-- Duel (keyin): faqat **g'olib** har to'liq to'g'ri javobi uchun 2.4 oladi; yutqazgan 0. Durang qoidasi Duel hujjatida kelishiladi.
+- Duel (D93): faqat **g'olib** har to'liq to'g'ri javobi uchun 2.4 oladi (texnik g'alabada ham); yutqazgan va durang 0, bekor qilingan duel 0. Ball `duels.winner_points` da, yakunlanganda bir marta yoziladi. Reyting va profil: imtihon ballari + duel ballari.
 - Takroriy imtihonlar ham ball beradi; urinishlar soniga chegara yo'q (MVP, D45). Kuzatib boramiz.
 - Ball imtihon **yakunlanganda** bir marta beriladi (imtihon davomida javob o'zgartirilishi mumkin, D29), faqat imtihon o'tgan bo'lsa. Vaqti tugaganda talaba sahifada bo'lib avtomatik yuborilgan imtihon ham shu qoida bo'yicha; talaba qaytmagan (EXPIRED) imtihon hisoblanmaydi va points bermaydi (D80).
 - O'tmagan imtihonda `pointsAwarded = 0`; natijasi `TestAttempt` da saqlanadi.

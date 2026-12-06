@@ -33,8 +33,8 @@ interface RawRow {
 }
 
 /**
- * University ranking (D91): SUM(points_awarded) per ACTIVE student over the
- * caller's own profile university. Only students with points > 0 are listed.
+ * University ranking (D91): points of passed exams plus Duels won (D93) per
+ * ACTIVE student over the caller's own profile university. Only students with points > 0 are listed.
  * Order: points desc, then who reached their score first (finish time of their
  * last points-awarding attempt), then user id, so positions are unique and stable.
  */
@@ -50,14 +50,21 @@ export class RankingService {
     if (!profile) return { items: [], total: 0, page, limit, me: null };
 
     const ranked = (extra: string) => `
-      WITH totals AS (
-        SELECT a.user_id, SUM(a.points_awarded) AS points, MAX(a.finished_at) AS reached_at
+      WITH earned AS (
+        SELECT a.user_id, a.points_awarded AS points, a.finished_at
         FROM test_attempts a
-        JOIN student_profiles p ON p.user_id = a.user_id
-        JOIN users u ON u.id = a.user_id
+        WHERE a.mode = 'EXAM_SIMULATION' AND a.status = 'COMPLETED' AND a.points_awarded > 0
+        UNION ALL
+        SELECT d.winner_id, d.winner_points, d.finished_at
+        FROM duels d
+        WHERE d.status = 'COMPLETED' AND d.winner_points > 0
+      ), totals AS (
+        SELECT e.user_id, SUM(e.points) AS points, MAX(e.finished_at) AS reached_at
+        FROM earned e
+        JOIN student_profiles p ON p.user_id = e.user_id
+        JOIN users u ON u.id = e.user_id
         WHERE p.university_id = $1::uuid AND u.status = 'ACTIVE'
-          AND a.mode = 'EXAM_SIMULATION' AND a.status = 'COMPLETED' AND a.points_awarded > 0
-        GROUP BY a.user_id
+        GROUP BY e.user_id
       ), ranked AS (
         SELECT ROW_NUMBER() OVER (ORDER BY t.points DESC, t.reached_at ASC, t.user_id ASC) AS position,
                t.user_id, u.display_name AS name, u.avatar_url AS photo, t.points::text AS points

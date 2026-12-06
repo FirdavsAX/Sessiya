@@ -3,12 +3,13 @@ import { Reflector } from '@nestjs/core';
 import { AuthGuard } from './auth.guard.js';
 import type { AuthContext, SessionsService } from './sessions.service.js';
 
-function contextFor(cookie: string | undefined, isPublic = false, roles?: string[]): { ctx: ExecutionContext; req: Record<string, unknown> } {
+function contextFor(cookie: string | undefined, isPublic = false, roles?: string[], type = 'http'): { ctx: ExecutionContext; req: Record<string, unknown> } {
   const req: Record<string, unknown> = { headers: { cookie } };
   const handler = (): void => undefined;
   if (isPublic) Reflect.defineMetadata('isPublic', true, handler);
   if (roles) Reflect.defineMetadata('roles', roles, handler);
   const ctx = {
+    getType: () => type,
     getHandler: () => handler,
     getClass: () => class {},
     switchToHttp: () => ({ getRequest: () => req }),
@@ -31,6 +32,10 @@ describe('AuthGuard', () => {
   it('rejects a missing or invalid session with 401', async () => {
     await expect(guard.canActivate(contextFor(undefined).ctx)).rejects.toBeInstanceOf(UnauthorizedException);
     await expect(guard.canActivate(contextFor('__Host-sid=bad').ctx)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('leaves Socket.IO handlers to the gateway, which checks a ws-ticket per connection', async () => {
+    await expect(guard.canActivate(contextFor(undefined, false, undefined, 'ws').ctx)).resolves.toBe(true);
   });
 
   it('attaches the session to the request', async () => {

@@ -28,3 +28,6 @@ export function readCookie(header: string | undefined, name: string): string | u
   }
   return undefined;
 }
+
+/** A Duel ws-ticket lives this long and works once (D52). */
+export const WS_TICKET_TTL_MS = 30 * 1000;

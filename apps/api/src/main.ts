@@ -1,6 +1,7 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ENV, type Env } from './config/env.js';
+import { DuelIoAdapter } from './modules/duel/duel-io.adapter.js';
 
 // Local development reads apps/api/.env; on Render the variables come from
 // the environment and there is no file.
@@ -21,6 +22,11 @@ async function bootstrap(): Promise<void> {
   // Validates every parameter declared with `{ schema }` (Zod).
   app.useGlobalPipes(new StandardSchemaValidationPipe());
   app.enableShutdownHooks();
-  await app.listen(app.get<Env>(ENV).PORT);
+  const env = app.get<Env>(ENV);
+  // Duel's Socket.IO goes straight to the API (not through the rewrite), so
+  // the web origin must be allowed there (D52, docs/10).
+  const origins = env.WEB_URL ? [new URL(env.WEB_URL).origin] : env.NODE_ENV === 'development' ? ['http://localhost:3000', 'http://localhost:3001'] : [];
+  app.useWebSocketAdapter(new DuelIoAdapter(app, origins));
+  await app.listen(env.PORT);
 }
 await bootstrap();

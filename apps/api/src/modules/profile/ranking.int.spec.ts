@@ -45,6 +45,19 @@ describe.skipIf(!url)('RankingService (database)', () => {
     expect(p2.items.map((x) => x.position)).toEqual([3, 4]);
   });
 
+  it('adds Duel winner points; reached_at is the Duel finish time', async () => {
+    const s = await db.subject();
+    const [winner, loser, examOnly] = await Promise.all([db.user('STUDENT', 'W'), db.user('STUDENT', 'L'), db.user('STUDENT', 'E')]);
+    for (const u of [winner, loser, examOnly]) await db.profile(u.id);
+    await award(examOnly.id, s.id, 3.6, new Date('2026-02-01'));
+    await award(winner.id, s.id, 1.2, new Date('2026-01-01'));
+    await db.duelResult(s.id, winner.id, loser.id, winner.id, 2.4, new Date('2026-01-10'));
+    const r = await ranking.forUser(loser.id, { page: 1, limit: 50 });
+    const mine = r.items.filter((x) => [winner, examOnly].some((u) => x.name.endsWith(u.displayName.split(' ')[1]!)));
+    expect(mine.map((x) => [x.name.split(' ')[1], x.points])).toEqual([['W', 3.6], ['E', 3.6]]);
+    expect(r.me).toBeNull();
+  });
+
   it('shows only the own university; no points means me is null', async () => {
     const [x, y] = await Promise.all([db.user(), db.user()]);
     await db.profile(x.id);

@@ -43,4 +43,21 @@ describe.skipIf(!url)('PointsService (database)', () => {
     expect(r.total).toBe(2.4);
     expect(r.subjects).toEqual([{ subjectId: a.id, name: a.name, code: a.code, points: 2.4, passedExams: 2 }]);
   });
+
+  it('adds Duels won (D93); lost, drawn and cancelled Duels add nothing', async () => {
+    const [user, rival, a, b] = await Promise.all([db.user(), db.user(), db.subject(), db.subject()]);
+    await db.grant(user.id, a.id);
+    await finished(user.id, a.id, 'EXAM_SIMULATION', true);
+    await db.duelResult(a.id, user.id, rival.id, user.id, 40.8);
+    await db.duelResult(b.id, rival.id, user.id, user.id, 2.4);
+    await db.duelResult(b.id, user.id, rival.id, rival.id, 24);
+    await db.duelResult(b.id, user.id, rival.id, null, 0);
+    await db.duelResult(b.id, user.id, rival.id, user.id, 9, new Date(), 'CANCELLED');
+    const r = await points.forUser(user.id);
+    expect(r.total).toBe(44.4);
+    expect(r.subjects).toEqual([
+      { subjectId: a.id, name: a.name, code: a.code, points: 42, passedExams: 1 },
+      { subjectId: b.id, name: b.name, code: b.code, points: 2.4, passedExams: 0 },
+    ]);
+  });
 });

@@ -4,6 +4,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { CurrentAuth } from './auth.guard.js';
 import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from './session-token.js';
 import { SessionsService, type AuthContext } from './sessions.service.js';
+import { WsTicketsService } from './ws-tickets.service.js';
 
 export function requestMeta(req: Request): { userAgent?: string; ipAddress?: string } {
   const forwarded = req.headers['x-forwarded-for'];
@@ -25,7 +26,16 @@ export class AuthController {
   constructor(
     private readonly sessions: SessionsService,
     private readonly prisma: PrismaService,
+    private readonly wsTickets: WsTicketsService,
   ) {}
+
+  /** One-time ticket for the Duel Socket.IO handshake, valid for 30 seconds (D52). */
+  @Post('auth/ws-ticket')
+  @HttpCode(201)
+  async wsTicket(@CurrentAuth() auth: AuthContext): Promise<{ ticket: string; expiresAt: string }> {
+    const { ticket, expiresAt } = await this.wsTickets.issue(auth.sessionId);
+    return { ticket, expiresAt: expiresAt.toISOString() };
+  }
 
   @Post('auth/logout')
   @HttpCode(204)

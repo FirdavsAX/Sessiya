@@ -59,7 +59,7 @@ async function Profile() {
           <p className={styles.pointsValue}>
             {num(points.total)} <span>ball</span>
           </p>
-          <p className={styles.rowMeta}>Faqat o&apos;tgan imtihonlardan</p>
+          <p className={styles.rowMeta}>O&apos;tgan imtihonlar va yutilgan duellardan</p>
           {ranking.me && (
             <p className={styles.rowMeta}>
               Universitet reytingida <Link href="/reyting" className={styles.textLink}>{ranking.me.position}-o&apos;rin</Link>
