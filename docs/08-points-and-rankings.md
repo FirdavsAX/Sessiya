@@ -26,7 +26,7 @@ Misollar:
 |----------|-------:|
 | Exam Simulation (faqat o'tgan, ≥70%) | imtihon bali (savol ≤ 1.2, qisman ball bilan) |
 | Duel — faqat g'olib (D93) | har to'g'ri javob uchun 2.4 |
-| Practice, Shadow, Endless, All Questions, bepul namuna | 0 — points bermaydi |
+| Practice, Shadow, Endless, bepul namuna | 0 — points bermaydi |
 
 - Savol ko'pi bilan 1.2; ko'p javobli savolda 1.2 to'g'ri javoblar soniga teng bo'linadi, topilgan ulushlar qo'shiladi. Kasrlar saqlanadi, yaxlitlanmaydi (D83).
 - Duel (D93): faqat **g'olib** har to'liq to'g'ri javobi uchun 2.4 oladi (texnik g'alabada ham); yutqazgan va durang 0, bekor qilingan duel 0. Ball `duels.winner_points` da, yakunlanganda bir marta yoziladi. Reyting va profil: imtihon ballari + duel ballari.

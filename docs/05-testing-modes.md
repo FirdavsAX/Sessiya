@@ -65,34 +65,33 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 
 | Rejim | Qoidalar |
 |-------|----------|
-| **All Questions** (D39, D90) | Fandagi barcha nashr qilingan savollar raqam tartibida (MVP'da mavzu yo'q). Talabaning oxirgi joyi (har fan bo'yicha) saqlanadi, keyingi safar shu joydan davom etadi. Vaqt chegarasi yo'q |
-| **Practice → Yangi mashq** (D40, D70) | Talaba mavzu(lar)ni va 10 / 20 / 30 savolni tanlaydi, yoki **raqam oralig'ini** (masalan 26–50, standart 25 ta) — oraliqdagi savollar raqam tartibida, "Tasodifiy" tanlansa aralash. Oraliq tanlanmasa butun fandan tasodifiy. "To'g'ri javobni darhol ko'rsatish" talaba yoqadigan sozlama (D22). Oxirida sessiya natijasi ko'rsatiladi va saqlanadi. Tugatmasdan chiqib ketilsa, urinish avtomatik yakunlanadi (D58) |
-| **Endless** (D41) | Fandan tasodifiy savollar ketma-ket, talaba o'zi tugatguncha; **vaqt chegarasi yo'q** (D59). Har javobdan keyin **darhol** to'g'ri javob va talaba javobining to'g'ri/noto'g'riligi ko'rsatiladi; joriy va eng yaxshi streak. Bir urinishda savol takrorlanmaydi. Chiqib ketilsa urinish saqlanadi va keyin davom ettiriladi (D59). Oxirida statistika: javoblar soni, to'g'rilar, eng yaxshi streak |
+| ~~**All Questions**~~ (D97) | Olib tashlandi; imkoniyatlari Practice'ga birlashtiriladi (D98) |
+| **Practice → Yangi mashq** (D40, D70) | Talaba mavzu(lar)ni va 10 / 20 / 30 savolni tanlaydi, yoki **raqam oralig'ini** (masalan 26–50, standart 25 ta) — oraliqdagi savollar raqam tartibida, "Tasodifiy" tanlansa aralash. Oraliq tanlanmasa butun fandan tasodifiy. "To'g'ri javobni darhol ko'rsatish" talaba yoqadigan sozlama (D22). Oxirida sessiya natijasi ko'rsatiladi va saqlanadi. Tugatmasdan chiqib ketilsa, urinish avtomatik yakunlanadi (D58) — ~~D58~~ D77: javoblar brauzerda qoladi, yakunlanmaydi. **Yangilangan qoidalar: D98** (oraliq + son, ≤ 200 savol, ketma-ket yoki aralash tartib, frontendda tekshirish, ABANDONED) |
+| **Endless** (D41) | Fandan tasodifiy savollar ketma-ket, talaba o'zi tugatguncha; **vaqt chegarasi yo'q** (D59). Har javobdan keyin **darhol** to'g'ri javob va talaba javobining to'g'ri/noto'g'riligi ko'rsatiladi; joriy va eng yaxshi streak. ~~Bir urinishda savol takrorlanmaydi~~ → D99: noto'g'ri javob berilgan savol navbat oxiriga qaytadi; hammasi to'g'ri yechilganda avtomatik tugaydi; faqat yakuniy statistika saqlanadi. Chiqib ketilsa urinish saqlanadi va keyin davom ettiriladi (D59). Oxirida statistika: javoblar soni, to'g'rilar, eng yaxshi streak |
 | **Practice → Oldingi urinishni qayta ishlash (Shadow)** (D44) | Pastdagi bo'limga qarang |
 | **Duel** | Keyinroq. Pastki menyuda Arena tabi "Tez kunda" sahifasi bilan (D61) |
 
 
-### Practice → Oldingi urinishni qayta ishlash (Shadow) ✅ (D44, D57)
+### Practice → Oldingi urinishni qayta ishlash (Shadow) ✅ (D44, D57, D100)
 
 Shadow **faqat Practice bo'limida** mavjud. Practice ikki tugmadan iborat: **"Yangi mashq"** va **"Oldingi urinishni qayta ishlash"**. Eski "Shadow Battle" (Duel mexanikasi bilan) g'oyasi bekor qilingan.
 
 Oqim:
-1. Manba — talabaning shu fandagi **eng so'nggi yakunlangan Practice** (Yangi mashq) urinishi; tanlab bo'lmaydi (D57). Exam, Endless, All Questions, Duel va Shadow urinishlari manba bo'la olmaydi; bu rejimlarda Shadow tugmasi yo'q.
-2. Tizim aynan o'sha savollarni, o'sha tartibda va variantlar tartibi bilan qayta chiqaradi. Savol keyin ARCHIVED bo'lgan bo'lsa ham Shadow'da ko'rsatiladi (D53).
-3. Asl urinishda tanlangan javob(lar) oldindan belgilangan bo'ladi.
-4. Har savol yonida asl javob sessiya boshlanganidan necha soniyadan keyin tanlangani ko'rsatiladi.
-5. Talaba asl javobni qoldiradi yoki boshqasini tanlaydi.
-6. Oxirida yangi natija ko'rsatiladi, asl natija bilan solishtiriladi.
-7. Shadow natijasi alohida saqlanadi va asl Practice urinishiga bog'lanadi; asl urinish hech qachon o'chirilmaydi va o'zgartirilmaydi.
-8. **Har fan Practice'i uchun bitta Shadow natijasi saqlanadi** (D57): yangi Shadow oldingisini almashtiradi. Almashtirish faqat yangi Shadow yakunlanganda; tugallanmagan Shadow eski natijani o'chirmaydi (D49).
+1. Manba — talabaning shu fandagi **oxirgi yakunlangan urinishi** (Practice yoki uning Shadow'i); tanlab bo'lmaydi (D57, D100). Exam, Endless va Duel urinishlari manba bo'la olmaydi.
+2. Tizim o'sha Practice savollarini, o'sha tartibda va variantlar tartibi bilan qayta chiqaradi. Savol keyin ARCHIVED bo'lgan bo'lsa ham Shadow'da ko'rsatiladi (D53).
+3. Hech qanday javob oldindan tanlanmaydi, oldingi vaqt ko'rsatilmaydi: talaba har savolga qaytadan javob beradi (D100).
+4. Har savolda oldingi urinishdagi tanlov ixcham eslatma sifatida ko'rsatiladi: "Oldingi urinishda siz B variantini tanlagansiz." Javob berilmagan bo'lsa eslatma yo'q.
+5. Shadow'da darhol tekshirish yo'q (Practice sozlamasiga bog'liq emas); to'g'rilik yakunlangandan keyin natijada ko'rsatiladi.
+6. "Yakunlash" — Practice kabi: javoblar bitta so'rovda, backend hisoblaydi va saqlaydi, natija ekrani ochiladi va oldingi natija bilan solishtiriladi.
+7. Shadow natijasi alohida tarix emas: u Practice natijasini almashtiradi (pastda).
+
+Practice natijasi (D100) — har talaba+fan uchun xulosa: yakunlangan Practice va Shadow urinishlari soni, ularning ballari yig'indisi va oxirgi urinish statistikasi. Yangi urinish yakunlanganda soni +1, umumiy ballga qo'shiladi, oxirgi urinish almashtiriladi; eski natijalar o'chiriladi — bazada fan bo'yicha faqat bitta yakunlangan natija qoladi. Solishtirish uchun oldingi natija bali Shadow boshlanganda uning ichiga ko'chiriladi. Har savol bo'yicha xatolar soni kabi tarix saqlanmaydi. Tugallanmagan Practice yoki Shadow eski natijani o'zgartirmaydi (D49).
 
 Texnik qoidalar:
-- Har urinish savolida saqlanadi: tanlangan variant(lar), tanlash vaqti (sessiya boshidan soniya), savol, o'rni.
-- Savol matni ko'chirilmaydi: Shadow urinishi asl urinish savollari va o'zgarmas (nashr qilingan) savollarga havola qiladi.
-- Javob o'zgartirilgan bo'lsa, oxirgi tanlov va uning vaqti saqlanadi.
-- 💡 Vaqt chegarasi yo'q; o'tgan vaqt ko'rsatiladi.
-- Har doim **asl Practice** urinishidagi javoblar va vaqtlar ko'rsatiladi (oldingi Shadow'niki emas).
-- Bepul namuna Practice urinishidan ham Shadow mumkin (o'sha 10 savol).
+- Oxirgi urinish savollarida tanlangan variant(lar) saqlanadi: keyingi Shadow eslatmasi shulardan.
+- Savol matni ko'chirilmaydi: Shadow urinishi manba urinish savollari va o'zgarmas (nashr qilingan) savollarga havola qiladi.
+- Vaqt chegarasi yo'q.
+- Bepul namuna Practice urinishidan ham Shadow mumkin (o'sha namuna savollar).
 - Fanga kirish yopilgan bo'lsa (masalan, qaytarish), shu fan Practice urinishlaridan Shadow yaratib bo'lmaydi.
 
 ### Bepul namuna savollar ✅ (D37)

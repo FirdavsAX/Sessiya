@@ -3,16 +3,13 @@ import { CurrentAuth } from '../auth/auth.guard.js';
 import type { AuthContext } from '../auth/sessions.service.js';
 import {
   AttemptsService,
-  checkSchema,
   finishSchema,
   type AttemptResult,
   type AttemptView,
-  type Check,
-  type Checked,
   type Finish,
 } from './attempts.service.js';
 
-/** Common attempt endpoints for every mode. Modes start their own attempts (Practice, Exam, ...). */
+/** Common attempt endpoints for every mode. Modes start their own attempts (Practice, Exam, ...). Answers are checked in the browser (D96) or at finish; there is no per-answer endpoint. */
 @Controller('attempts')
 export class AttemptsController {
   constructor(private readonly attempts: AttemptsService) {}
@@ -25,15 +22,6 @@ export class AttemptsController {
   @Get(':id/result')
   result(@CurrentAuth() { user }: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<AttemptResult> {
     return this.attempts.getResult(user.id, id);
-  }
-
-  @Post(':id/check')
-  check(
-    @CurrentAuth() { user }: AuthContext,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body({ schema: checkSchema }) body: Check,
-  ): Promise<Checked> {
-    return this.attempts.check(user.id, id, body);
   }
 
   @Post(':id/finish')

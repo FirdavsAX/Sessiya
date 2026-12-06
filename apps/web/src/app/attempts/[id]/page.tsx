@@ -2,6 +2,8 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getAttempt, getMe } from '@/lib/api';
+import EndlessScreen from './endless-screen';
+import Gone from './gone';
 import QuestionScreen from './question-screen';
 
 export const metadata: Metadata = { title: 'Test · Sessiya' };
@@ -21,11 +23,10 @@ async function Attempt({ params }: { params: Promise<{ id: string }> }) {
   const attempt = await getAttempt(id);
   if (!attempt) notFound();
   // A finished attempt has no questions to answer; its result screen comes with M8/M9.
-  if (attempt.status !== 'IN_PROGRESS') redirect(`/fanlar/${attempt.subjectId}`);
-  // Shadow: the answers of the source Practice, shown beside each question (D84)
+  if (attempt.status !== 'IN_PROGRESS') return <Gone id={attempt.id} subjectId={attempt.subjectId} />;
+  if (attempt.mode === 'ENDLESS') return <EndlessScreen attempt={attempt} />;
+  // Shadow: what was chosen last time, a reminder above the options; nothing is preselected (D100)
   const original =
-    attempt.mode === 'SHADOW'
-      ? Object.fromEntries(attempt.questions.map((q) => [q.questionId, { selected: q.original?.selectedOptionIds ?? [], at: q.original?.answeredAtSeconds ?? 0 }]))
-      : undefined;
+    attempt.mode === 'SHADOW' ? Object.fromEntries(attempt.questions.map((q) => [q.questionId, q.original?.selectedOptionIds ?? []])) : undefined;
   return <QuestionScreen attempt={attempt} original={original} />;
 }

@@ -34,7 +34,7 @@
 2. Universitet, akademik tuzilma va fan boshqaruvi
 3. Savollar bazasini import qilish va boshqarish
 4. Fanni alohida sotib olish va kirish nazorati
-5. All Questions va Practice rejimlari
+5. Practice rejimi (All Questions olib tashlandi, D97)
 6. Exam Simulation, urinishlar tarixi va natijalar
 7. Competitive points va universitet reytingi
 8. Duel

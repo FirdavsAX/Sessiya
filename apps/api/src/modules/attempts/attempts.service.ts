@@ -17,15 +17,12 @@ export const finishSchema = z.object({
       z.object({
         questionId: z.uuid(),
         selectedOptionIds: z.array(z.uuid()).max(10),
-        /** Seconds from the start to the last choice; counted by the browser, not trusted */
-        answeredAtSeconds: z.int().min(0).max(86_400).optional(),
       }),
     )
-    .max(1000),
+    // Endless sends every answer in order, repeats included (D99)
+    .max(10_000),
 });
-export const checkSchema = z.object({ questionId: z.uuid(), selectedOptionIds: z.array(z.uuid()).max(10) });
 export type Finish = z.infer<typeof finishSchema>;
-export type Check = z.infer<typeof checkSchema>;
 
 /** Copy of the settings at start; later subject changes never touch it. */
 export interface AttemptConfig {
@@ -34,12 +31,14 @@ export interface AttemptConfig {
   timeLimitMinutes?: number;
   /** Practice: show right/wrong and the explanation after each answer (D79) */
   instantFeedback?: boolean;
+  /** Shadow: the result it repeats, copied at start for the comparison; that attempt is deleted when this one finishes (D100) */
+  previous?: { id: string; startedAt: string; score: number; maxScore: number; scorePercent: number };
 }
 
 export interface StartAttempt {
   userId: string;
   subjectId: string;
-  mode: 'ALL_QUESTIONS' | 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
+  mode: 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
   /** Published questions of this subject, in the order they are shown */
   questionIds: string[];
   config: AttemptConfig;
@@ -60,8 +59,11 @@ export interface AttemptQuestionView {
   correctCount: number;
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
-  /** Shadow only: what the student chose in the source Practice and when (seconds from its start) */
-  original?: { selectedOptionIds: string[]; answeredAtSeconds: number | null };
+  /** Shadow only: what the student chose in the attempt it repeats; a reminder, never preselected (D100) */
+  original?: { selectedOptionIds: string[] };
+  /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98). Never in an exam or a Shadow (D100) */
+  correctOptionIds?: string[];
+  explanation?: string | null;
 }
 
 export interface AttemptView {
@@ -72,11 +74,11 @@ export interface AttemptView {
   status: 'IN_PROGRESS' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED';
   startedAt: Date;
   deadlineAt: Date | null;
+  /** Lets the browser correct a slow clock before counting down to `deadlineAt` */
+  serverTime: Date;
   totalQuestions: number;
-  /** Whether /check may be used for this attempt */
+  /** Right/wrong after each answer, checked in the browser (D96) */
   instantFeedback: boolean;
-  /** Index of the question to open first (All Questions: the saved place) */
-  startIndex: number;
   questions: AttemptQuestionView[];
 }
 
@@ -108,12 +110,6 @@ export interface AttemptResult {
   }[];
 }
 
-export interface Checked {
-  correctOptionIds: string[];
-  isFullyCorrect: boolean;
-  explanation: string | null;
-}
-
 export const shuffle = <T>(items: T[]): T[] => {
   const a = [...items];
   for (let i = a.length - 1; i > 0; i--) {
@@ -130,11 +126,11 @@ const attemptInclude = {
   },
   subject: { select: { name: true } },
 } satisfies Prisma.TestAttemptInclude;
-type AttemptRow = Prisma.TestAttemptGetPayload<{ include: typeof attemptInclude }>;
+type AttemptRow = Omit<Prisma.TestAttemptGetPayload<{ include: typeof attemptInclude }>, 'mode'> & { mode: StartAttempt['mode'] };
 
-/** Feedback after each answer: Practice unless the student turned it off (D79), Endless and All Questions always. Other modes decide later. */
+/** Feedback after each answer: Practice unless the student turned it off (D79), Endless always. Never in a Shadow (D100). */
 function feedbackAllowed(a: { mode: StartAttempt['mode']; configSnapshot: unknown }): boolean {
-  if (a.mode === 'ENDLESS' || a.mode === 'ALL_QUESTIONS') return true;
+  if (a.mode === 'ENDLESS') return true;
   if (a.mode === 'PRACTICE') return (a.configSnapshot as AttemptConfig).instantFeedback !== false;
   return false;
 }
@@ -177,6 +173,20 @@ export class AttemptsService {
   }
 
   private async create(db: Prisma.TransactionClient, input: StartAttempt): Promise<{ id: string }> {
+    // Endless keeps no question rows: its queue lives in the browser and only the final statistics are stored (D99)
+    if (input.mode === 'ENDLESS') {
+      return db.testAttempt.create({
+        data: {
+          userId: input.userId,
+          subjectId: input.subjectId,
+          mode: 'ENDLESS',
+          configSnapshot: input.config as unknown as Prisma.InputJsonObject,
+          totalQuestions: input.questionIds.length,
+          maxScore: input.config.totalPoints,
+        },
+        select: { id: true },
+      });
+    }
     if (input.questionIds.length === 0) throw new BadRequestException('No questions');
     const questions = await db.question.findMany({
       // A Shadow repeats its source as it was: questions archived since are still shown (D53)
@@ -203,12 +213,15 @@ export class AttemptsService {
         maxScore: input.config.totalPoints,
         startedAt: now,
         deadlineAt: timeLimitMinutes ? new Date(now.getTime() + timeLimitMinutes * 60_000) : null,
+        // One INSERT for all questions
         questions: {
-          create: input.questionIds.map((questionId, i) => ({
-            position: i + 1,
-            questionId,
-            optionOrder: input.optionOrders?.get(questionId) ?? shuffle(byId.get(questionId)!.options.map((o) => o.id)),
-          })),
+          createMany: {
+            data: input.questionIds.map((questionId, i) => ({
+              position: i + 1,
+              questionId,
+              optionOrder: input.optionOrders?.get(questionId) ?? shuffle(byId.get(questionId)!.options.map((o) => o.id)),
+            })),
+          },
         },
       },
       select: { id: true },
@@ -217,20 +230,21 @@ export class AttemptsService {
 
   private async load(userId: string, attemptId: string): Promise<AttemptRow> {
     const attempt = await this.prisma.testAttempt.findFirst({
-      where: { id: attemptId, userId },
+      // All Questions was removed (D95); its old attempts are no longer served
+      where: { id: attemptId, userId, mode: { not: 'ALL_QUESTIONS' } },
       include: attemptInclude,
     });
     if (!attempt) throw new NotFoundException('Attempt not found');
-    return attempt;
+    return attempt as AttemptRow;
   }
 
   /**
    * An unfinished attempt goes on only while the subject is open to the student
    * (docs/06): after a refund or a closed access its questions, the answers
-   * (/check) and the points of finishing are not given. Free samples need no
+   * and the points of finishing are not given. Free samples need no
    * access (D37). Finished results stay readable.
    */
-  private async assertCanContinue(a: AttemptRow): Promise<void> {
+  private async assertCanContinue(a: Pick<AttemptRow, 'status' | 'isSample' | 'userId' | 'subjectId'>): Promise<void> {
     if (a.status !== 'IN_PROGRESS' || a.isSample) return;
     const row = await this.prisma.subjectAccess.findUnique({
       where: { userId_subjectId: { userId: a.userId, subjectId: a.subjectId } },
@@ -243,9 +257,11 @@ export class AttemptsService {
   async view(userId: string, attemptId: string): Promise<AttemptView> {
     const a = await this.load(userId, attemptId);
     await this.assertCanContinue(a);
+    if (a.mode === 'ENDLESS') return this.endlessView(a);
     const source = await this.sourceAnswers(a);
+    // The key goes to the browser only in Practice with instant feedback (D96, D98); a Shadow shows it in the result (D100)
+    const withKey = a.mode === 'PRACTICE' && a.status === 'IN_PROGRESS' && feedbackAllowed(a);
     return {
-      startIndex: await this.startIndex(a),
       id: a.id,
       subjectId: a.subjectId,
       subjectName: a.subject.name,
@@ -253,6 +269,7 @@ export class AttemptsService {
       status: a.status,
       startedAt: a.startedAt,
       deadlineAt: a.deadlineAt,
+      serverTime: new Date(),
       totalQuestions: a.totalQuestions,
       instantFeedback: feedbackAllowed(a),
       questions: a.questions.map((aq) => {
@@ -265,57 +282,113 @@ export class AttemptsService {
           text: aq.question.text,
           correctCount: aq.question.options.filter((o) => o.isCorrect).length,
           options: aq.optionOrder.map((id) => ({ id, text: options.get(id)!.text })),
-          // An unfinished Shadow starts from the original answers; the student may change them
-          selectedOptionIds: source && a.status === 'IN_PROGRESS' ? (source.get(aq.questionId)?.selectedOptionIds ?? []) : aq.selectedOptionIds,
-          ...(source
-            ? {
-                original: {
-                  selectedOptionIds: source.get(aq.questionId)?.selectedOptionIds ?? [],
-                  answeredAtSeconds: source.get(aq.questionId)?.answeredAtSeconds ?? null,
-                },
-              }
+          // A Shadow starts with nothing chosen, like a Practice (D100)
+          selectedOptionIds: aq.selectedOptionIds,
+          ...(withKey
+            ? { correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id), explanation: aq.question.explanation }
             : {}),
+          ...(source ? { original: { selectedOptionIds: source.get(aq.questionId) ?? [] } } : {}),
         };
       }),
     };
   }
 
-  /** Shadow: the source attempt's answers by question. The source is only read (D84). */
-  private async sourceAnswers(a: AttemptRow): Promise<Map<string, { selectedOptionIds: string[]; answeredAtSeconds: number | null }> | null> {
-    if (a.mode !== 'SHADOW' || !a.sourceAttemptId) return null;
+  /**
+   * Endless (D99): every published question of the subject with its key, at
+   * once (no pagination); the browser builds and keeps the queue. A finished
+   * Endless has no questions to show.
+   */
+  private async endlessView(a: AttemptRow): Promise<AttemptView> {
+    const questions =
+      a.status === 'IN_PROGRESS'
+        ? await this.prisma.question.findMany({
+            where: { subjectId: a.subjectId, status: 'PUBLISHED' },
+            orderBy: { position: 'asc' },
+            select: { id: true, position: true, type: true, text: true, explanation: true, options: { select: { id: true, text: true, isCorrect: true } } },
+          })
+        : [];
+    return {
+      id: a.id,
+      subjectId: a.subjectId,
+      subjectName: a.subject.name,
+      mode: a.mode,
+      status: a.status,
+      startedAt: a.startedAt,
+      deadlineAt: a.deadlineAt,
+      serverTime: new Date(),
+      totalQuestions: questions.length,
+      instantFeedback: true,
+      questions: questions.map((q, i) => ({
+        position: i + 1,
+        questionId: q.id,
+        number: q.position,
+        type: q.type,
+        text: q.text,
+        correctCount: q.options.filter((o) => o.isCorrect).length,
+        options: shuffle(q.options).map((o) => ({ id: o.id, text: o.text })),
+        selectedOptionIds: [],
+        correctOptionIds: q.options.filter((o) => o.isCorrect).map((o) => o.id),
+        explanation: q.explanation,
+      })),
+    };
+  }
+
+  /**
+   * Endless finish (D99): the answers in the order given, repeats included.
+   * Each one is checked against the key; a question already answered correctly
+   * may not come again. Only the statistics are written: all answers, correct
+   * ones and the longest run of correct answers. No points (D83).
+   */
+  private async finishEndless(a: AttemptRow, input: Finish): Promise<void> {
+    const ids = [...new Set(input.answers.map((x) => x.questionId))];
+    const keys = await this.prisma.question.findMany({
+      where: { id: { in: ids }, subjectId: a.subjectId, status: { in: ['PUBLISHED', 'ARCHIVED'] } },
+      select: { id: true, options: { select: { id: true, isCorrect: true } } },
+    });
+    const byId = new Map(keys.map((q) => [q.id, q]));
+    const solved = new Set<string>();
+    const results: boolean[] = [];
+    for (const ans of input.answers) {
+      const q = byId.get(ans.questionId);
+      if (!q) throw new BadRequestException('Question is not in this subject');
+      if (solved.has(q.id)) throw new BadRequestException('A correctly answered question came again');
+      const shown = new Set(q.options.map((o) => o.id));
+      const correct = new Set(q.options.filter((o) => o.isCorrect).map((o) => o.id));
+      const sel = ans.selectedOptionIds;
+      if (sel.length === 0 || new Set(sel).size !== sel.length || sel.some((id) => !shown.has(id))) {
+        throw new BadRequestException('Invalid options');
+      }
+      if (sel.length > correct.size) throw new BadRequestException('Too many options selected');
+      const ok = sel.length === correct.size && sel.every((id) => correct.has(id));
+      if (ok) solved.add(q.id);
+      results.push(ok);
+    }
+    await this.prisma.testAttempt.updateMany({
+      where: { id: a.id, status: 'IN_PROGRESS' },
+      data: {
+        status: 'COMPLETED',
+        finishedAt: new Date(),
+        endlessAnswered: results.length,
+        endlessCorrect: results.filter(Boolean).length,
+        bestStreak: bestStreak(results),
+        pointsAwarded: 0,
+      },
+    });
+  }
+
+  /** Shadow: what was chosen in the attempt it repeats, by question. Only read; no times (D100). */
+  private async sourceAnswers(a: AttemptRow): Promise<Map<string, string[]> | null> {
+    if (a.mode !== 'SHADOW') return null;
+    if (!a.sourceAttemptId) return new Map();
     const rows = await this.prisma.attemptQuestion.findMany({
       where: { attemptId: a.sourceAttemptId },
-      select: { questionId: true, selectedOptionIds: true, answeredAtSeconds: true },
+      select: { questionId: true, selectedOptionIds: true },
     });
-    return new Map(rows.map((r) => [r.questionId, r]));
-  }
-
-  /** All Questions opens at the saved place: the first question numbered at or after it. */
-  private async startIndex(a: AttemptRow): Promise<number> {
-    if (a.mode !== 'ALL_QUESTIONS') return 0;
-    const saved = await this.prisma.allQuestionsProgress.findUnique({
-      where: { userId_subjectId: { userId: a.userId, subjectId: a.subjectId } },
-    });
-    if (!saved) return 0;
-    const i = a.questions.findIndex((aq) => aq.question.position >= saved.lastPosition);
-    return i === -1 ? a.questions.length - 1 : i;
-  }
-
-  /** Practice-style feedback for one answer. Nothing is saved. Never in an exam. */
-  async check(userId: string, attemptId: string, input: Check): Promise<Checked> {
-    const a = await this.load(userId, attemptId);
-    if (a.status !== 'IN_PROGRESS') throw new ConflictException('Attempt is finished');
-    if (!feedbackAllowed(a)) throw new ForbiddenException('No feedback in this attempt');
-    await this.assertCanContinue(a);
-    const aq = a.questions.find((q) => q.questionId === input.questionId);
-    if (!aq) throw new NotFoundException('Question is not in this attempt');
-    const found = this.validate(aq, input.selectedOptionIds);
-    const correct = aq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
-    return { correctOptionIds: correct, isFullyCorrect: found === correct.length, explanation: aq.question.explanation };
+    return new Map(rows.map((r) => [r.questionId, r.selectedOptionIds]));
   }
 
   /** Number of correct options picked. Rejects foreign options, duplicates and picks above the correct count (D27). */
-  private validate(aq: AttemptRow['questions'][number], selected: string[]): number {
+  private validate(aq: Pick<AttemptRow['questions'][number], 'optionOrder' | 'question'>, selected: string[]): number {
     const shown = new Set(aq.optionOrder);
     const unique = new Set(selected);
     const correct = aq.question.options.filter((o) => o.isCorrect);
@@ -336,10 +409,13 @@ export class AttemptsService {
     const a = await this.load(userId, attemptId);
     if (a.status !== 'IN_PROGRESS') return this.result(a);
     await this.assertCanContinue(a);
+    if (a.mode === 'ENDLESS') {
+      await this.finishEndless(a, input);
+      return this.result(await this.load(userId, attemptId));
+    }
     const now = new Date();
     const late = a.deadlineAt !== null && now.getTime() > a.deadlineAt.getTime() + GRACE_SECONDS * 1000;
     const config = a.configSnapshot as unknown as AttemptConfig;
-    const elapsed = Math.floor((now.getTime() - a.startedAt.getTime()) / 1000);
 
     const given = new Map<string, Finish['answers'][number]>();
     for (const ans of late ? [] : input.answers) {
@@ -378,52 +454,66 @@ export class AttemptsService {
           passed: scored ? (scored.passed ?? null) : null,
           // Competitive points (D83): only a passed exam adds its whole score, fractions kept
           pointsAwarded: scored?.passed ? scored.score : 0,
-          // Endless: longest run of fully correct answers in the order shown (unanswered breaks it)
-          ...(a.mode === 'ENDLESS' && scored
-            ? { bestStreak: bestStreak(scored.questions.map((q) => q.isFullyCorrect)) }
-            : {}),
         },
       });
       if (done.count === 0) return; // another request finished it first
-      // One Shadow per subject, always of the latest finished Practice (D84): a finished
-      // Practice or Shadow replaces the old Shadow(s); nothing of them is kept.
-      if (!late && (a.mode === 'PRACTICE' || a.mode === 'SHADOW')) {
-        await tx.testAttempt.deleteMany({
-          where: { userId: a.userId, subjectId: a.subjectId, mode: 'SHADOW', id: { not: a.id } },
-        });
-      }
-      for (const [i, aq] of a.questions.entries()) {
+      if (!late && scored && (a.mode === 'PRACTICE' || a.mode === 'SHADOW')) await this.replacePracticeResult(tx, a, scored.score);
+      // Every question of the attempt in one statement (it used to be one UPDATE per question)
+      const rows = a.questions.map((aq, i) => {
         const ans = given.get(aq.questionId);
-        await tx.attemptQuestion.update({
-          where: { id: aq.id },
-          data: {
-            selectedOptionIds: ans?.selectedOptionIds ?? [],
-            answeredAtSeconds: ans && ans.selectedOptionIds.length > 0 ? Math.min(ans.answeredAtSeconds ?? elapsed, elapsed) : null,
-            score: scored?.questions[i]!.score ?? null,
-            isFullyCorrect: scored?.questions[i]!.isFullyCorrect ?? null,
-          },
-        });
-      }
-    });
+        return {
+          id: aq.id,
+          sel: ans?.selectedOptionIds ?? [],
+          score: scored?.questions[i]!.score ?? null,
+          ok: scored?.questions[i]!.isFullyCorrect ?? null,
+        };
+      });
+      await tx.$executeRaw`
+        UPDATE attempt_questions aq SET
+          selected_option_ids = ARRAY(SELECT jsonb_array_elements_text(r.sel))::uuid[],
+          score = r.score,
+          is_fully_correct = r.ok
+        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, sel jsonb, score numeric, ok boolean)
+        WHERE aq.id = r.id AND aq.attempt_id = ${a.id}::uuid`;
+    }, { timeout: 15_000 });
     return this.result(await this.load(userId, attemptId));
+  }
+
+  /**
+   * Practice keeps a summary, not a history (D100): a finished Practice or
+   * Shadow adds 1 to the attempts and its score to the total, and becomes the
+   * one stored result of the subject. Every other finished Practice or Shadow
+   * of the subject is deleted with its answers, the one a Shadow repeats too
+   * (its result was copied into the Shadow at start, for the comparison). An
+   * unfinished Shadow of an older result goes too. Unfinished and abandoned
+   * Practices are left alone.
+   */
+  private async replacePracticeResult(tx: Prisma.TransactionClient, a: AttemptRow, score: number): Promise<void> {
+    const { userId, subjectId } = a;
+    const lock = `practice-summary:${userId}:${subjectId}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
+    await tx.practiceSummary.upsert({
+      where: { userId_subjectId: { userId, subjectId } },
+      create: { userId, subjectId, attemptsCount: 1, totalScore: score, lastAttemptId: a.id },
+      update: { attemptsCount: { increment: 1 }, totalScore: { increment: score }, lastAttemptId: a.id },
+    });
+    await tx.testAttempt.deleteMany({
+      where: {
+        userId,
+        subjectId,
+        id: { not: a.id },
+        OR: [{ mode: { in: ['PRACTICE', 'SHADOW'] }, status: 'COMPLETED' }, { mode: 'SHADOW', status: 'IN_PROGRESS' }],
+      },
+    });
   }
 
   private async result(a: AttemptRow): Promise<AttemptResult> {
     if (a.status !== 'COMPLETED' && a.status !== 'EXPIRED') throw new ConflictException('Attempt is not finished');
-    const src = a.mode === 'SHADOW' && a.sourceAttemptId ? await this.prisma.testAttempt.findUnique({ where: { id: a.sourceAttemptId } }) : null;
     return {
       id: a.id,
       mode: a.mode,
       status: a.status,
-      source: src
-        ? {
-            id: src.id,
-            startedAt: src.startedAt,
-            score: Number(src.score ?? 0),
-            maxScore: Number(src.maxScore),
-            scorePercent: Number(src.scorePercent ?? 0),
-          }
-        : null,
+      source: a.mode === 'SHADOW' ? await this.shadowSource(a) : null,
       score: a.score === null ? null : Number(a.score),
       maxScore: Number(a.maxScore),
       scorePercent: a.scorePercent === null ? null : Number(a.scorePercent),
@@ -431,13 +521,7 @@ export class AttemptsService {
       pointsAwarded: Number(a.pointsAwarded),
       passPercent: (a.configSnapshot as unknown as AttemptConfig).passPercent ?? null,
       endless:
-        a.mode === 'ENDLESS'
-          ? {
-              answered: a.questions.filter((aq) => aq.selectedOptionIds.length > 0).length,
-              correct: a.questions.filter((aq) => aq.selectedOptionIds.length > 0 && aq.isFullyCorrect).length,
-              bestStreak: a.bestStreak ?? 0,
-            }
-          : null,
+        a.mode === 'ENDLESS' ? { answered: a.endlessAnswered ?? 0, correct: a.endlessCorrect ?? 0, bestStreak: a.bestStreak ?? 0 } : null,
       questions: a.questions.map((aq) => ({
         position: aq.position,
         questionId: aq.questionId,
@@ -449,6 +533,17 @@ export class AttemptsService {
         explanation: aq.question.explanation,
       })),
     };
+  }
+
+  /** What a Shadow is compared with: the copy made at start (D100), or for older Shadows the attempt itself if it still exists. */
+  private async shadowSource(a: AttemptRow): Promise<AttemptResult['source']> {
+    const prev = (a.configSnapshot as unknown as AttemptConfig).previous;
+    if (prev) return { ...prev, startedAt: new Date(prev.startedAt) };
+    if (!a.sourceAttemptId) return null;
+    const src = await this.prisma.testAttempt.findUnique({ where: { id: a.sourceAttemptId } });
+    return src
+      ? { id: src.id, startedAt: src.startedAt, score: Number(src.score ?? 0), maxScore: Number(src.maxScore), scorePercent: Number(src.scorePercent ?? 0) }
+      : null;
   }
 
   /** Result of a finished attempt (history, result screen). */

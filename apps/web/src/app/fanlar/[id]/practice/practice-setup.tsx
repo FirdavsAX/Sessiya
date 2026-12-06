@@ -3,12 +3,16 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { PracticeHistoryItem, ShadowOverview } from '@/lib/attempts';
+import type { PracticeSummary, ShadowOverview } from '@/lib/attempts';
 import type { SubjectView } from '@/lib/subjects';
 import ShadowButton from './shadow-button';
 import styles from './practice.module.css';
 
 const COUNTS = [10, 20, 30] as const;
+/** Most questions in one Practice (D98) */
+const MAX = 200;
+
+const num = (n: number) => String(Math.round(n * 100) / 100);
 
 export const dateLabel = (iso: string) => {
   const d = new Date(iso);
@@ -17,12 +21,17 @@ export const dateLabel = (iso: string) => {
   return d.toLocaleDateString('uz-UZ', { day: 'numeric', month: 'short' });
 };
 
-/** Figma S·10: question count and the "show the right answer at once" switch (D70, D79). */
-export default function PracticeSetup({ subject, history, shadow }: { subject: SubjectView; history: PracticeHistoryItem[]; shadow: ShadowOverview }) {
+/**
+ * Figma S·10, with D98: a number range (optional) and a question count (optional)
+ * work together, at most 200 questions; the order is by number unless shuffled.
+ * The only element added to the design is the optional count field. Below it the
+ * Practice summary (D100): attempts, total score and the latest result.
+ */
+export default function PracticeSetup({ subject, summary, shadow }: { subject: SubjectView; summary: PracticeSummary; shadow: ShadowOverview }) {
   const router = useRouter();
   const sample = !subject.hasAccess; // without access only the free samples are used (D37)
-  const [count, setCount] = useState<(typeof COUNTS)[number]>(20);
-  const [pick, setPick] = useState<'random' | 'range'>('random');
+  const [count, setCount] = useState('20');
+  const [pick, setPick] = useState<'all' | 'range'>('all');
   const [from, setFrom] = useState('1');
   const [to, setTo] = useState('25');
   const [shuffled, setShuffled] = useState(false);
@@ -32,7 +41,13 @@ export default function PracticeSetup({ subject, history, shadow }: { subject: S
 
   const f = Number(from);
   const t = Number(to);
-  const rangeOk = Number.isInteger(f) && Number.isInteger(t) && f >= 1 && f <= t && t - f < 100;
+  const rangeOk = pick === 'all' || (Number.isInteger(f) && Number.isInteger(t) && f >= 1 && f <= t);
+  const n = count === '' ? null : Number(count);
+  const countOk = n === null || (Number.isInteger(n) && n >= 1 && n <= MAX);
+  // Questions the range can hold (numbers may have gaps; the server counts exactly)
+  const available = pick === 'range' ? Math.max(0, Math.min(t, subject.questionCount) - f + 1) : subject.questionCount;
+  const tooMany = n === null && available > MAX;
+  const ready = rangeOk && countOk && !tooMany;
   async function start() {
     setBusy(true);
     setError(null);
@@ -44,7 +59,9 @@ export default function PracticeSetup({ subject, history, shadow }: { subject: S
           ...(sample
             ? {}
             : {
-                ...(pick === 'range' ? { range: { from: f, to: t }, random: shuffled } : { count }),
+                ...(pick === 'range' ? { range: { from: f, to: t } } : {}),
+                ...(n !== null ? { count: n } : {}),
+                random: shuffled,
               }),
           instantFeedback: instant,
         }),
@@ -53,7 +70,7 @@ export default function PracticeSetup({ subject, history, shadow }: { subject: S
       const { id } = (await res.json()) as { id: string };
       router.push(`/attempts/${id}`);
     } catch (e) {
-      setError(e instanceof Error && e.message === '400' ? "Savollar topilmadi." : "Boshlab bo'lmadi. Qayta urinib ko'ring.");
+      setError(e instanceof Error && e.message === '400' ? "Savollar topilmadi yoki 200 tadan ko'p." : "Boshlab bo'lmadi. Qayta urinib ko'ring.");
       setBusy(false);
     }
   }
@@ -67,45 +84,56 @@ export default function PracticeSetup({ subject, history, shadow }: { subject: S
               <h2>Savollar</h2>
             </div>
             <div className={styles.segmented} role="radiogroup" aria-label="Savollarni tanlash">
-              <button type="button" role="radio" aria-checked={pick === 'random'} className={styles.segment} onClick={() => setPick('random')}>
-                Tasodifiy
+              <button type="button" role="radio" aria-checked={pick === 'all'} className={styles.segment} onClick={() => setPick('all')}>
+                Butun fan
               </button>
               <button type="button" role="radio" aria-checked={pick === 'range'} className={styles.segment} onClick={() => setPick('range')}>
                 Raqam oralig&apos;i
               </button>
             </div>
-            {pick === 'random' ? (
-              <div className={styles.segmented} role="radiogroup" aria-label="Savollar soni">
-                {COUNTS.map((c) => (
-                  <button key={c} type="button" role="radio" aria-checked={count === c} className={styles.segment} onClick={() => setCount(c)}>
-                    {c}
-                  </button>
-                ))}
+            {pick === 'range' && (
+              <div className={styles.rangeRow}>
+                <label>
+                  <span>Dan</span>
+                  <input className={styles.rangeInput} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
+                </label>
+                <label>
+                  <span>Gacha</span>
+                  <input className={styles.rangeInput} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
+                </label>
               </div>
-            ) : (
-              <>
-                <div className={styles.rangeRow}>
-                  <label>
-                    <span>Dan</span>
-                    <input className={styles.rangeInput} inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
-                  </label>
-                  <label>
-                    <span>Gacha</span>
-                    <input className={styles.rangeInput} inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value.replace(/\D/g, ''))} aria-invalid={!rangeOk} />
-                  </label>
-                </div>
-                <p className={rangeOk ? styles.rangeHint : styles.error}>
-                  {rangeOk ? `${t - f + 1} ta savol, raqam tartibida. Fanda jami ${subject.questionCount} ta.` : "Oraliq 1 dan boshlanib, ko'pi bilan 100 ta savol bo'lishi kerak."}
-                </p>
-                <div className={styles.switchRow}>
-                  <span>
-                    <b>Aralashtirish</b>
-                    <small>Oraliqdagi savollar tasodifiy tartibda</small>
-                  </span>
-                  <button type="button" role="switch" aria-checked={shuffled} aria-label="Aralashtirish" className={`${styles.switch} ${shuffled ? styles.switchOn : ''}`} onClick={() => setShuffled(!shuffled)} />
-                </div>
-              </>
             )}
+            <div className={styles.segmented} role="radiogroup" aria-label="Savollar soni">
+              {COUNTS.map((c) => (
+                <button key={c} type="button" role="radio" aria-checked={count === String(c)} className={styles.segment} onClick={() => setCount(String(c))}>
+                  {c}
+                </button>
+              ))}
+            </div>
+            <div className={styles.rangeRow}>
+              <label>
+                <span>Soni (ixtiyoriy)</span>
+                <input className={styles.rangeInput} inputMode="numeric" value={count} placeholder="Hammasi" onChange={(e) => setCount(e.target.value.replace(/\D/g, ''))} aria-invalid={!countOk || tooMany} />
+              </label>
+            </div>
+            <p className={ready ? styles.rangeHint : styles.error}>
+              {!rangeOk
+                ? "Oraliq 1 dan boshlanadi, «Dan» «Gacha» dan katta bo'lmaydi."
+                : !countOk
+                  ? `Soni 1 dan ${MAX} gacha bo'ladi.`
+                  : tooMany
+                    ? `Bu yerda ${MAX} tadan ko'p savol bor: ${MAX} yoki undan kam son kiriting.`
+                    : n === null
+                      ? `Barcha ${available} ta savol. Fanda jami ${subject.questionCount} ta.`
+                      : `${n} ta savol tasodifiy tanlanadi${pick === 'range' ? ` (${f}–${t} oralig'idan)` : ''}. Fanda jami ${subject.questionCount} ta.`}
+            </p>
+            <div className={styles.switchRow}>
+              <span>
+                <b>Aralashtirish</b>
+                <small>{shuffled ? 'Savollar tasodifiy tartibda' : "Savollar raqam tartibida, asl raqami bilan"}</small>
+              </span>
+              <button type="button" role="switch" aria-checked={shuffled} aria-label="Aralashtirish" className={`${styles.switch} ${shuffled ? styles.switchOn : ''}`} onClick={() => setShuffled(!shuffled)} />
+            </div>
           </>
         )}
         {sample && <p className={styles.sampleNote}>Bepul namuna: {subject.sampleCount} ta savol.</p>}
@@ -118,59 +146,48 @@ export default function PracticeSetup({ subject, history, shadow }: { subject: S
           <button type="button" role="switch" aria-checked={instant} aria-label="Darhol ko'rsatish" className={`${styles.switch} ${instant ? styles.switchOn : ''}`} onClick={() => setInstant(!instant)} />
         </div>
 
-        <div className={styles.notice}>Practice ball bermaydi. Natija tarixda saqlanadi va keyin qayta ishlash mumkin.</div>
+        <div className={styles.notice}>Practice reyting balli bermaydi. Oxirgi natija saqlanadi va keyin uni qayta ishlash mumkin.</div>
         {error && <p className={styles.error}>{error}</p>}
 
-        {shadow.result && (
+        {summary.last && (
           <>
             <div className={styles.head}>
-              <h2>Qayta ishlash natijasi</h2>
+              <h2>Natijalar</h2>
+              <span>{summary.attempts} ta urinish</span>
             </div>
             <ul className={styles.history}>
               <li>
-                <Link href={`/attempts/${shadow.result.id}/natija`} className={styles.historyRow}>
+                <div className={styles.historyRow}>
+                  <span>
+                    <b>Umumiy ball: {num(summary.totalScore)}</b>
+                    <small>Barcha urinishlar, qayta ishlash bilan</small>
+                  </span>
+                </div>
+              </li>
+              <li>
+                <Link href={`/attempts/${summary.last.id}/natija`} className={styles.historyRow}>
                   <span>
                     <b>
-                      {shadow.result.score} / {shadow.result.maxScore} · {Math.round(shadow.result.scorePercent)}%
+                      Oxirgi urinish: {num(summary.last.score)} / {num(summary.last.maxScore)} · {Math.round(summary.last.scorePercent)}%
                     </b>
-                    <small>Oxirgi mashqni qayta ishlash{shadow.result.finishedAt ? ` · ${dateLabel(shadow.result.finishedAt)}` : ''}</small>
+                    <small>
+                      {summary.last.mode === 'SHADOW' ? 'Qayta ishlash' : 'Practice'} · {summary.last.totalQuestions} savol
+                      {summary.last.finishedAt ? ` · ${dateLabel(summary.last.finishedAt)}` : ''}
+                      {summary.last.isSample ? ' · namuna' : ''}
+                    </small>
+                    <small>
+                      {summary.last.fullyCorrect} to&apos;g&apos;ri · {summary.last.partial} qisman · {summary.last.wrong} noto&apos;g&apos;ri
+                    </small>
                   </span>
                 </Link>
               </li>
             </ul>
           </>
         )}
-
-        {history.length > 0 && (
-          <>
-            <div className={styles.head}>
-              <h2>Oldingi urinishlar</h2>
-              <span>{history.length} ta</span>
-            </div>
-            <ul className={styles.history}>
-              {history.map((h) => (
-                <li key={h.id}>
-                  <Link href={`/attempts/${h.id}/natija`} className={styles.historyRow}>
-                    <span>
-                      <b>
-                        {h.score} / {h.maxScore} · {Math.round(h.scorePercent)}%
-                      </b>
-                      <small>
-                        {h.totalQuestions} savol · {dateLabel(h.startedAt)}
-                        {h.isSample ? ' · namuna' : ''}
-                        {h.id === shadow.source?.id ? ' · qayta ishlash mumkin' : ''}
-                      </small>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
       </main>
       <footer className={styles.bottom}>
         {shadow.source && <ShadowButton subjectId={subject.id} />}
-        <button type="button" className={styles.primary} disabled={busy || (!sample && pick === 'range' && !rangeOk)} onClick={() => void start()}>
+        <button type="button" className={styles.primary} disabled={busy || (!sample && !ready)} onClick={() => void start()}>
           Mashqni boshlash
         </button>
       </footer>

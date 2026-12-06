@@ -1,4 +1,4 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { Public } from '../auth/public.decorator.js';
 
@@ -6,15 +6,26 @@ import { Public } from '../auth/public.decorator.js';
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Liveness + database check, used by Render and the keep-awake ping. */
+  /**
+   * Liveness for Render's health check: the process answers, nothing else.
+   * It never touches the database, so a check or a keep-awake ping does not
+   * keep the Neon compute awake (Neon Free: 100 CU-hours a month, D101).
+   */
   @Public()
   @Get()
-  async check(): Promise<{ status: 'ok'; db: 'ok' | 'down' }> {
+  live(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
+
+  /** Readiness, for a manual check only: 503 when the database does not answer. Render must not point at it. */
+  @Public()
+  @Get('db')
+  async db(): Promise<{ status: 'ok'; db: 'ok' }> {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
-      return { status: 'ok', db: 'ok' };
     } catch {
-      return { status: 'ok', db: 'down' };
+      throw new ServiceUnavailableException({ status: 'error', db: 'down' });
     }
+    return { status: 'ok', db: 'ok' };
   }
 }

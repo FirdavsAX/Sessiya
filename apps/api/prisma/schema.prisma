@@ -43,22 +43,22 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime   @updatedAt @map("updated_at")
 
-  sessions             Session[]
-  profile              StudentProfile?
-  telegramLogins       TelegramLoginRequest[]
-  purchases            Purchase[]             @relation("PurchaseUser")
-  subjectAccess        SubjectAccess[]
-  adminActions         AdminAction[]          @relation("AdminActionAdmin")
-  actionsAbout         AdminAction[]          @relation("AdminActionTargetUser")
-  codesCreated         ActivationCode[]       @relation("CodeCreatedBy")
-  codesRedeemed        ActivationCode[]       @relation("CodeRedeemedBy")
-  purchasesMade        Purchase[]             @relation("PurchaseCreatedBy")
-  refunds              Purchase[]             @relation("PurchaseRefundedBy")
-  attempts             TestAttempt[]
-  allQuestionsProgress AllQuestionsProgress[]
-  duelsCreated         Duel[]                 @relation("DuelCreator")
-  duelsJoined          Duel[]                 @relation("DuelOpponent")
-  duelAnswers          DuelAnswer[]
+  sessions          Session[]
+  profile           StudentProfile?
+  telegramLogins    TelegramLoginRequest[]
+  purchases         Purchase[]             @relation("PurchaseUser")
+  subjectAccess     SubjectAccess[]
+  adminActions      AdminAction[]          @relation("AdminActionAdmin")
+  actionsAbout      AdminAction[]          @relation("AdminActionTargetUser")
+  codesCreated      ActivationCode[]       @relation("CodeCreatedBy")
+  codesRedeemed     ActivationCode[]       @relation("CodeRedeemedBy")
+  purchasesMade     Purchase[]             @relation("PurchaseCreatedBy")
+  refunds           Purchase[]             @relation("PurchaseRefundedBy")
+  attempts          TestAttempt[]
+  practiceSummaries PracticeSummary[]
+  duelsCreated      Duel[]                 @relation("DuelCreator")
+  duelsJoined       Duel[]                 @relation("DuelOpponent")
+  duelAnswers       DuelAnswer[]
 
   @@map("users")
 }
@@ -212,15 +212,15 @@ model Subject {
   createdAt             DateTime @default(now()) @map("created_at")
   updatedAt             DateTime @updatedAt @map("updated_at")
 
-  programTerm          ProgramTerm            @relation(fields: [programTermId], references: [id], onDelete: Restrict)
-  topics               Topic[]
-  questions            Question[]
-  purchases            Purchase[]
-  access               SubjectAccess[]
-  codes                ActivationCode[]
-  attempts             TestAttempt[]
-  allQuestionsProgress AllQuestionsProgress[]
-  duels                Duel[]
+  programTerm       ProgramTerm       @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  topics            Topic[]
+  questions         Question[]
+  purchases         Purchase[]
+  access            SubjectAccess[]
+  codes             ActivationCode[]
+  attempts          TestAttempt[]
+  practiceSummaries PracticeSummary[]
+  duels             Duel[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -455,6 +455,7 @@ model AdminAction {
 // ─────────────────────────────── Attempts (M7) ─────────────────────────────
 
 enum AttemptMode {
+  /// All Questions was removed (D97); the value stays so the enum is not recreated (D101)
   ALL_QUESTIONS
   PRACTICE
   SHADOW
@@ -477,7 +478,7 @@ model TestAttempt {
   userId          String        @map("user_id") @db.Uuid
   subjectId       String        @map("subject_id") @db.Uuid
   mode            AttemptMode
-  /// Shadow only: the Practice attempt it repeats
+  /// Shadow only: the Practice or Shadow it repeats (D100); cleared when that one is deleted
   sourceAttemptId String?       @map("source_attempt_id") @db.Uuid
   status          AttemptStatus @default(IN_PROGRESS)
   configSnapshot  Json          @map("config_snapshot")
@@ -489,17 +490,22 @@ model TestAttempt {
   pointsAwarded   Decimal       @default(0) @map("points_awarded") @db.Decimal(6, 2)
   /// Endless only
   bestStreak      Int?          @map("best_streak")
+  /// Endless only (D99): every answer, repeats included; null on attempts before D99
+  endlessAnswered Int?          @map("endless_answered")
+  /// Endless only (D99): correct answers among them
+  endlessCorrect  Int?          @map("endless_correct")
   /// Practice only: the free sample attempt
   isSample        Boolean       @default(false) @map("is_sample")
   startedAt       DateTime      @default(now()) @map("started_at")
   deadlineAt      DateTime?     @map("deadline_at")
   finishedAt      DateTime?     @map("finished_at")
 
-  user          User              @relation(fields: [userId], references: [id], onDelete: Restrict)
-  subject       Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  sourceAttempt TestAttempt?      @relation("ShadowSource", fields: [sourceAttemptId], references: [id], onDelete: Restrict)
-  shadows       TestAttempt[]     @relation("ShadowSource")
-  questions     AttemptQuestion[]
+  user            User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subject         Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  sourceAttempt   TestAttempt?      @relation("ShadowSource", fields: [sourceAttemptId], references: [id], onDelete: SetNull)
+  shadows         TestAttempt[]     @relation("ShadowSource")
+  questions       AttemptQuestion[]
+  practiceSummary PracticeSummary?
 
   @@index([userId, subjectId, mode, status])
   @@index([sourceAttemptId])
@@ -514,8 +520,6 @@ model AttemptQuestion {
   /// Question option ids in the order shown to this student
   optionOrder       String[] @map("option_order") @db.Uuid
   selectedOptionIds String[] @default([]) @map("selected_option_ids") @db.Uuid
-  /// Seconds from the attempt start to the last choice
-  answeredAtSeconds Int?     @map("answered_at_seconds")
   /// Exam result, partial credit (not points)
   score             Decimal? @db.Decimal(6, 2)
   isFullyCorrect    Boolean? @map("is_fully_correct")
@@ -528,22 +532,24 @@ model AttemptQuestion {
   @@map("attempt_questions")
 }
 
-// ─────────────────────────────── All Questions (M11) ───────────────────────
+/// Practice of one student in one subject (D100): how many Practice and Shadow
+/// attempts were finished, their scores added up, and the latest one. Only the
+/// latest finished attempt is kept; the others are deleted.
+model PracticeSummary {
+  userId        String   @map("user_id") @db.Uuid
+  subjectId     String   @map("subject_id") @db.Uuid
+  attemptsCount Int      @map("attempts_count")
+  totalScore    Decimal  @map("total_score") @db.Decimal(12, 2)
+  /// The latest finished Practice or Shadow: its statistics, and the source of the next Shadow
+  lastAttemptId String   @unique @map("last_attempt_id") @db.Uuid
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
-/// Where the student stopped in a subject (D39, D90: no topics in the MVP): the
-/// permanent number of the last viewed question. Overwritten, one row per
-/// student and subject.
-model AllQuestionsProgress {
-  userId       String   @map("user_id") @db.Uuid
-  subjectId    String   @map("subject_id") @db.Uuid
-  lastPosition Int      @map("last_position")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subject     Subject     @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  lastAttempt TestAttempt @relation(fields: [lastAttemptId], references: [id], onDelete: Restrict)
 
   @@id([userId, subjectId])
-  @@map("all_questions_progress")
+  @@map("practice_summaries")
 }
 
 // ─────────────────────────────── Duel (#63, docs/10) ───────────────────────

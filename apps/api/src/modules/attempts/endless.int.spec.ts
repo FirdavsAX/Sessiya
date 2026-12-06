@@ -1,5 +1,5 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { DbFixture } from '../../test/db-fixtures.js';
 import { AccessService } from '../access/access.service.js';
 import { AttemptsService } from './attempts.service.js';
@@ -61,5 +61,31 @@ describe.skipIf(!url)('EndlessService (database)', () => {
     expect(o.active).toBeNull();
     expect(o.history[0]).toMatchObject({ id, answered: 4, correct: 3, bestStreak: 2 });
     expect((await service.start(user.id, subject.id)).id).not.toBe(id);
+  });
+
+  it('keeps no question rows and sends the key with every question (D99)', async () => {
+    const { user, subject, qs } = await setup(true);
+    const { id } = await service.start(user.id, subject.id);
+    expect(await db.prisma.attemptQuestion.count({ where: { attemptId: id } })).toBe(0);
+    const view = await attempts.view(user.id, id);
+    expect(view.questions).toHaveLength(5);
+    for (const q of view.questions) {
+      const src = qs.find((x) => x.id === q.questionId)!;
+      expect(q.correctOptionIds).toEqual(src.options.filter((o) => o.isCorrect).map((o) => o.id));
+      expect(q.number).toBe(src.position);
+    }
+  });
+
+  it('counts repeated wrong answers and refuses a solved question again (D99)', async () => {
+    const { user, subject, qs } = await setup(true);
+    const { id } = await service.start(user.id, subject.id);
+    const ans = (i: number, right: boolean) => ({ questionId: qs[i]!.id, selectedOptionIds: [qs[i]!.options.find((o) => o.isCorrect === right)!.id] });
+    await expect(attempts.finish(user.id, id, { answers: [ans(0, true), ans(0, true)] })).rejects.toThrow(BadRequestException);
+    // q0 wrong, q1 right, q0 wrong again, q0 right, q2 right, q3 right
+    const r = await attempts.finish(user.id, id, { answers: [ans(0, false), ans(1, true), ans(0, false), ans(0, true), ans(2, true), ans(3, true)] });
+    expect(r.endless).toEqual({ answered: 6, correct: 4, bestStreak: 3 });
+    expect(r.questions).toEqual([]);
+    expect(await db.prisma.attemptQuestion.count({ where: { attemptId: id } })).toBe(0);
+    expect((await attempts.view(user.id, id)).questions).toEqual([]);
   });
 });
