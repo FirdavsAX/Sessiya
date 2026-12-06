@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getAttempt, getMe } from '@/lib/api';
+import EndlessScreen from './endless-screen';
 import Gone from './gone';
 import QuestionScreen from './question-screen';
 
@@ -23,6 +24,7 @@ async function Attempt({ params }: { params: Promise<{ id: string }> }) {
   if (!attempt) notFound();
   // A finished attempt has no questions to answer; its result screen comes with M8/M9.
   if (attempt.status !== 'IN_PROGRESS') return <Gone id={attempt.id} subjectId={attempt.subjectId} />;
+  if (attempt.mode === 'ENDLESS') return <EndlessScreen attempt={attempt} />;
   // Shadow: the answers of the source Practice, shown beside each question (D84)
   const original =
     attempt.mode === 'SHADOW'
