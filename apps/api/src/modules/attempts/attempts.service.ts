@@ -201,12 +201,15 @@ export class AttemptsService {
         maxScore: input.config.totalPoints,
         startedAt: now,
         deadlineAt: timeLimitMinutes ? new Date(now.getTime() + timeLimitMinutes * 60_000) : null,
+        // One INSERT for all questions
         questions: {
-          create: input.questionIds.map((questionId, i) => ({
-            position: i + 1,
-            questionId,
-            optionOrder: input.optionOrders?.get(questionId) ?? shuffle(byId.get(questionId)!.options.map((o) => o.id)),
-          })),
+          createMany: {
+            data: input.questionIds.map((questionId, i) => ({
+              position: i + 1,
+              questionId,
+              optionOrder: input.optionOrders?.get(questionId) ?? shuffle(byId.get(questionId)!.options.map((o) => o.id)),
+            })),
+          },
         },
       },
       select: { id: true },
@@ -229,7 +232,7 @@ export class AttemptsService {
    * (/check) and the points of finishing are not given. Free samples need no
    * access (D37). Finished results stay readable.
    */
-  private async assertCanContinue(a: AttemptRow): Promise<void> {
+  private async assertCanContinue(a: Pick<AttemptRow, 'status' | 'isSample' | 'userId' | 'subjectId'>): Promise<void> {
     if (a.status !== 'IN_PROGRESS' || a.isSample) return;
     const row = await this.prisma.subjectAccess.findUnique({
       where: { userId_subjectId: { userId: a.userId, subjectId: a.subjectId } },
@@ -290,11 +293,25 @@ export class AttemptsService {
 
   /** Practice-style feedback for one answer. Nothing is saved. Never in an exam. */
   async check(userId: string, attemptId: string, input: Check): Promise<Checked> {
-    const a = await this.load(userId, attemptId);
+    // Only the asked question is loaded, not the whole attempt
+    const row = await this.prisma.testAttempt.findFirst({
+      where: { id: attemptId, userId, mode: { not: 'ALL_QUESTIONS' } },
+      select: {
+        status: true,
+        mode: true,
+        configSnapshot: true,
+        isSample: true,
+        userId: true,
+        subjectId: true,
+        questions: { where: { questionId: input.questionId }, include: attemptInclude.questions.include },
+      },
+    });
+    if (!row) throw new NotFoundException('Attempt not found');
+    const a = row as typeof row & { mode: StartAttempt['mode'] };
     if (a.status !== 'IN_PROGRESS') throw new ConflictException('Attempt is finished');
     if (!feedbackAllowed(a)) throw new ForbiddenException('No feedback in this attempt');
     await this.assertCanContinue(a);
-    const aq = a.questions.find((q) => q.questionId === input.questionId);
+    const aq = a.questions[0];
     if (!aq) throw new NotFoundException('Question is not in this attempt');
     const found = this.validate(aq, input.selectedOptionIds);
     const correct = aq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
@@ -302,7 +319,7 @@ export class AttemptsService {
   }
 
   /** Number of correct options picked. Rejects foreign options, duplicates and picks above the correct count (D27). */
-  private validate(aq: AttemptRow['questions'][number], selected: string[]): number {
+  private validate(aq: Pick<AttemptRow['questions'][number], 'optionOrder' | 'question'>, selected: string[]): number {
     const shown = new Set(aq.optionOrder);
     const unique = new Set(selected);
     const correct = aq.question.options.filter((o) => o.isCorrect);
@@ -379,19 +396,26 @@ export class AttemptsService {
           where: { userId: a.userId, subjectId: a.subjectId, mode: 'SHADOW', id: { not: a.id } },
         });
       }
-      for (const [i, aq] of a.questions.entries()) {
+      // Every question of the attempt in one statement (it used to be one UPDATE per question)
+      const rows = a.questions.map((aq, i) => {
         const ans = given.get(aq.questionId);
-        await tx.attemptQuestion.update({
-          where: { id: aq.id },
-          data: {
-            selectedOptionIds: ans?.selectedOptionIds ?? [],
-            answeredAtSeconds: ans && ans.selectedOptionIds.length > 0 ? Math.min(ans.answeredAtSeconds ?? elapsed, elapsed) : null,
-            score: scored?.questions[i]!.score ?? null,
-            isFullyCorrect: scored?.questions[i]!.isFullyCorrect ?? null,
-          },
-        });
-      }
-    });
+        return {
+          id: aq.id,
+          sel: ans?.selectedOptionIds ?? [],
+          at: ans && ans.selectedOptionIds.length > 0 ? Math.min(ans.answeredAtSeconds ?? elapsed, elapsed) : null,
+          score: scored?.questions[i]!.score ?? null,
+          ok: scored?.questions[i]!.isFullyCorrect ?? null,
+        };
+      });
+      await tx.$executeRaw`
+        UPDATE attempt_questions aq SET
+          selected_option_ids = ARRAY(SELECT jsonb_array_elements_text(r.sel))::uuid[],
+          answered_at_seconds = r.at,
+          score = r.score,
+          is_fully_correct = r.ok
+        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, sel jsonb, at int, score numeric, ok boolean)
+        WHERE aq.id = r.id AND aq.attempt_id = ${a.id}::uuid`;
+    }, { timeout: 15_000 });
     return this.result(await this.load(userId, attemptId));
   }
 
