@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { adminApi, formatDate, formatPrice, type AdminCode, type AgentOption, type SubjectOption } from "@/lib/admin";
+import { adminApi, formatDate, formatPrice, type AdminCode, type AgentRow, type SubjectOption } from "@/lib/admin";
 import { Sheet } from "../sheet";
 import { Field } from "../universities/universities-admin";
 import { Chips, PageHeader, Pill } from "../ui";
@@ -421,7 +421,7 @@ function CreateCodes({
 
 /** Gives the oldest N free codes of the subject to an agent. */
 function AssignForm({ subjectId, free, onDone }: { subjectId: string; free: number; onDone: () => void }) {
-  const [agents, setAgents] = useState<AgentOption[] | null>(null);
+  const [agents, setAgents] = useState<AgentRow[] | null>(null);
   const [agentId, setAgentId] = useState("");
   const [count, setCount] = useState(String(Math.min(10, free)));
   const [error, setError] = useState<string | null>(null);
@@ -430,9 +430,9 @@ function AssignForm({ subjectId, free, onDone }: { subjectId: string; free: numb
 
   useEffect(() => {
     let active = true;
-    void adminApi<AgentOption[]>("/agents").then((r) => {
+    void adminApi<AgentRow[]>("/agents").then((r) => {
       if (!active) return;
-      if (r.ok) setAgents(r.data);
+      if (r.ok) setAgents(r.data.filter((a) => a.active));
       else setError(r.error);
     });
     return () => {
@@ -479,16 +479,20 @@ function AssignForm({ subjectId, free, onDone }: { subjectId: string; free: numb
 }
 
 /** One confirm step, with a required reason when asked. */
-function ConfirmForm({
+/** A sheet that asks once, optionally for a reason, then POSTs to the admin API. */
+export function ConfirmForm({
   text,
   button,
   path,
   body = {},
   reason: withReason,
   danger,
+  conflict = "Kod holati o'zgargan. Sahifani yangilang",
   onDone,
 }: {
   text: string;
+  /** Shown on 409 */
+  conflict?: string;
   button: string;
   path: string;
   body?: Record<string, unknown>;
@@ -505,7 +509,7 @@ function ConfirmForm({
     setBusy(true);
     const r = await adminApi(path, "POST", withReason ? { ...body, reason: reason.trim() } : body);
     setBusy(false);
-    if (!r.ok) return setError(r.status === 409 ? "Kod holati o'zgargan. Sahifani yangilang" : r.error);
+    if (!r.ok) return setError(r.status === 409 ? conflict : r.error);
     onDone();
   }
 

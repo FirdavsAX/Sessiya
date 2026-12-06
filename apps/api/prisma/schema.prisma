@@ -60,6 +60,8 @@ model User {
   agentSales        AgentSale[]            @relation("SaleAgent")
   purchasedSales    AgentSale[]            @relation("SaleCustomer")
   salesCancelled    AgentSale[]            @relation("SaleCancelledBy")
+  handovers         AgentHandover[]        @relation("HandoverAgent")
+  handoversReceived AgentHandover[]        @relation("HandoverReceivedBy")
   purchasesMade     Purchase[]             @relation("PurchaseCreatedBy")
   refunds           Purchase[]             @relation("PurchaseRefundedBy")
   attempts          TestAttempt[]
@@ -488,6 +490,29 @@ model AgentSale {
   @@map("agent_sales")
 }
 
+/// Cash an agent handed over to an admin (D107). Insert only: a mistake is
+/// undone by a reversing row (negative amount, reverses_id = the original),
+/// at most one per original (unique reverses_id).
+model AgentHandover {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  agentId      String   @map("agent_id") @db.Uuid
+  /// Whole so'm; > 0, or < 0 on a reversing row
+  amount       Int
+  receivedById String   @map("received_by_id") @db.Uuid
+  receivedAt   DateTime @default(now()) @map("received_at")
+  note         String?
+  reversesId   String?  @unique @map("reverses_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  agent      User           @relation("HandoverAgent", fields: [agentId], references: [id], onDelete: Restrict)
+  receivedBy User           @relation("HandoverReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  reverses   AgentHandover? @relation("HandoverReversal", fields: [reversesId], references: [id], onDelete: Restrict)
+  reversedBy AgentHandover? @relation("HandoverReversal")
+
+  @@index([agentId, receivedAt])
+  @@map("agent_handovers")
+}
+
 enum AdminActionType {
   GRANT_ACCESS
   REVOKE_ACCESS
@@ -498,6 +523,8 @@ enum AdminActionType {
   ASSIGN_CODES
   UNASSIGN_CODES
   CANCEL_SALE
+  RECORD_HANDOVER
+  REVERSE_HANDOVER
   CHANGE_ROLE
   BLOCK_USER
   UNBLOCK_USER

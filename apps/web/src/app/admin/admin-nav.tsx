@@ -13,6 +13,7 @@ const ADMIN_MENU: NavItem[] = [
   { href: '/admin/subjects', label: 'Fanlar', hint: 'Sozlamalar va savollar' },
   { href: '/admin/users', label: 'Foydalanuvchilar', hint: 'Kirish, bloklash va rollar' },
   { href: '/admin/codes', label: 'Faollashtirish kodlari', hint: 'Fan uchun bir martalik kodlar' },
+  { href: '/admin/agents', label: 'Agentlar', hint: 'Kodlar, sotuvlar va pul' },
 ];
 
 /**
@@ -66,7 +67,7 @@ export default function AdminNav({
             key={item.href}
             href={item.href}
             className={styles.menuItem}
-            aria-current={pathname.startsWith(item.href) ? 'page' : undefined}
+            aria-current={pathname === item.href || (item.href !== home && pathname.startsWith(`${item.href}/`)) ? 'page' : undefined}
             onClick={() => setOpen(false)}
           >
             <span>

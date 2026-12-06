@@ -4,6 +4,7 @@ import { DbFixture } from '../../test/db-fixtures.js';
 import { UsersAdminService } from '../users/users-admin.service.js';
 import { AccessService } from './access.service.js';
 import { AgentCodesService } from './agent-codes.service.js';
+import { AgentFinanceService } from './agent-finance.service.js';
 import { CodesService } from './codes.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -45,7 +46,7 @@ describe.skipIf(!url)('AgentCodesService (database)', () => {
     const mine = await agentCodes.list(agent.id, { state: 'all' });
     expect(mine.map((c) => c.state)).toEqual(['ASSIGNED', 'ASSIGNED']);
     expect(mine.every((c) => made.some((m) => m.code === c.code))).toBe(true);
-    expect((await agentCodes.agents()).find((a) => a.id === agent.id)?.unsold).toBe(2);
+    expect((await new AgentFinanceService(db.prisma).agents()).find((a) => a.id === agent.id)?.unsold).toBe(2);
 
     const log = await db.prisma.adminAction.findMany({ where: { adminId: admin.id, action: 'ASSIGN_CODES' } });
     expect(log).toHaveLength(1);
