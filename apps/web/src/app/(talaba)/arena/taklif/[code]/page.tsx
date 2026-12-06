@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getDuelInvitation } from '@/lib/api';
+import { getDuel, getDuelInvitation } from '@/lib/api';
 import JoinDuel from './join-duel';
 import styles from '../../../../student.module.css';
 
@@ -19,6 +19,11 @@ async function Invitation({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const invite = await getDuelInvitation(code);
   if (!invite) notFound();
+  // A player of this Duel (the creator, or the opponent coming back after closing
+  // the browser) goes to the Duel itself: the API shows it only to its players,
+  // so nobody else gets in this way. Expired, finished and cancelled Duels open
+  // there too, with their own screen.
+  if (await getDuel(invite.duelId)) redirect(`/arena/duel/${invite.duelId}`);
   return (
     <>
       <div className={styles.titleBlock}>

@@ -4,6 +4,8 @@ export const DUEL_QUESTION_COUNT = 25;
 export const INVITE_TTL_MS = 10 * 60 * 1000;
 export const READY_TTL_MS = 2 * 60 * 1000;
 export const QUESTION_TIME_MS = 30 * 1000;
+/** After both answers (or the deadline) the question's result is shown this long before the next one starts. */
+export const REVEAL_MS = 5 * 1000;
 /** Competitive points per correct answer, for the winner only (docs/08, D93). */
 export const DUEL_POINTS_PER_CORRECT = 2.4;
 
@@ -36,15 +38,18 @@ export function tally(answers: { isCorrect: boolean; responseMs: number }[]): Pl
 
 /**
  * Checks a submission against the question shown. Returns the error text, or
- * null when the selection is valid: at least one option, no repeats, every id
- * one of the question's shown options, and exactly one for a single-choice question.
+ * null when the selection is valid: no repeats, every id one of the question's
+ * shown options, and exactly as many options as the question has correct ones
+ * (`required`; 1 for a single-choice question). Both players see `required`
+ * as the question's `correctCount`, so the rule is the same for both.
  */
-export function selectionError(selected: string[], shown: string[], type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE'): string | null {
+export function selectionError(selected: string[], shown: string[], type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE', required: number): string | null {
   if (selected.length === 0) return 'Choose an answer';
   if (new Set(selected).size !== selected.length) return 'An option is repeated';
   const allowed = new Set(shown);
   if (!selected.every((id) => allowed.has(id))) return 'The option does not belong to this question';
-  if (type === 'SINGLE_CHOICE' && selected.length !== 1) return 'Choose exactly one option';
+  const want = type === 'SINGLE_CHOICE' ? 1 : required;
+  if (selected.length !== want) return want === 1 ? 'Choose exactly one option' : `Choose exactly ${want} options`;
   return null;
 }
 

@@ -2,7 +2,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, GoneException, NotFoundException } from '@nestjs/common';
 import { DbFixture } from '../../test/db-fixtures.js';
 import { AccessService } from '../access/access.service.js';
-import { INVITE_TTL_MS, QUESTION_TIME_MS, READY_TTL_MS } from './duel-rules.js';
+import { INVITE_TTL_MS, QUESTION_TIME_MS, READY_TTL_MS, REVEAL_MS } from './duel-rules.js';
 import { DuelService, type DuelView } from './duel.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -27,11 +27,16 @@ describe.skipIf(!url)('DuelService (database)', () => {
 
   const at = (base: Date, ms: number) => new Date(base.getTime() + ms);
 
-  /** A listed subject with `count` published questions (every 5th multiple-choice). */
+  /**
+   * A listed subject with `count` published questions: every 5th has 2 correct
+   * options of 4, every 7th 3 correct of 5, the rest are single-choice.
+   */
   async function subjectWith(count = 25) {
     const subject = await db.subject('Duel', 50_000, true);
     for (let i = 1; i <= count; i++) {
-      await db.question(subject.id, i, i % 5 === 0 ? [true, true, false, false] : [true, false, false, false]);
+      const correct =
+        i % 5 === 0 ? [true, true, false, false] : i % 7 === 0 ? [true, false, true, false, true] : [true, false, false, false];
+      await db.question(subject.id, i, correct);
     }
     return subject;
   }
@@ -52,6 +57,13 @@ describe.skipIf(!url)('DuelService (database)', () => {
     return { subject, a, b, t0, duelId: created.id, code: created.inviteCode };
   }
 
+  /** Both players answer the current question correctly at `t`; returns the state in the reveal stage. */
+  async function bothRight(m: { a: { id: string }; b: { id: string }; duelId: string }, view: DuelView, t: Date) {
+    const right = await correctOf(view);
+    await svc.answer(m.a.id, m.duelId, { position: view.current!.position, optionIds: right }, t);
+    return svc.answer(m.b.id, m.duelId, { position: view.current!.position, optionIds: right }, t);
+  }
+
   async function startedMatch() {
     const m = await readyMatch();
     const start = at(m.t0, 2000);
@@ -66,9 +78,11 @@ describe.skipIf(!url)('DuelService (database)', () => {
     const rows = await db.prisma.questionOption.findMany({ where: { id: { in: ids }, isCorrect: true }, select: { id: true } });
     return rows.map((r) => r.id);
   }
+  /** A wrong answer of the right size: one wrong option plus all but one of the correct ones. */
   const wrongOf = async (view: DuelView) => {
-    const correct = new Set(await correctOf(view));
-    return [view.current!.options.find((o) => !correct.has(o.id))!.id];
+    const right = await correctOf(view);
+    const correct = new Set(right);
+    return [view.current!.options.find((o) => !correct.has(o.id))!.id, ...right.slice(1)];
   };
 
   // ─────────────────────────── Invitation ───────────────────────────
@@ -214,7 +228,32 @@ describe.skipIf(!url)('DuelService (database)', () => {
       expect(va.current).toEqual(vb.current);
       expect(JSON.stringify(va)).not.toContain('isCorrect');
       expect(va.current).not.toHaveProperty('correctOptionIds');
+      expect(va.current!.correctCount).toBeGreaterThanOrEqual(1);
     });
+
+    it('tells both players how many options to pick: 1, 2 or 3, matching the correct options', async () => {
+      const m = await startedMatch();
+      const rows = await db.prisma.duelQuestion.findMany({
+        where: { duelId: m.duelId },
+        orderBy: { position: 'asc' },
+        include: { question: { select: { options: { select: { isCorrect: true } } } } },
+      });
+      const expected = rows.map((r) => r.question.options.filter((o) => o.isCorrect).length);
+      expect(new Set(expected)).toEqual(new Set([1, 2, 3]));
+      // Play through to the end and compare each question's count, as both players see it.
+      let t = m.start;
+      let view = m.view;
+      for (let p = 1; p <= 25; p++) {
+        const vb = await svc.view(m.b.id, m.duelId, t);
+        expect(view.current!.correctCount).toBe(expected[p - 1]);
+        expect(vb.current).toEqual(view.current);
+        expect(view.current!.type).toBe(expected[p - 1]! > 1 ? 'MULTIPLE_CHOICE' : 'SINGLE_CHOICE');
+        await bothRight(m, view, t);
+        t = at(t, REVEAL_MS);
+        view = await svc.view(m.a.id, m.duelId, t);
+      }
+      expect(view.status).toBe('COMPLETED');
+    }, PLAY_TIMEOUT);
   });
 
   // ─────────────────────────── Answers ───────────────────────────
@@ -242,6 +281,51 @@ describe.skipIf(!url)('DuelService (database)', () => {
       expect(await db.prisma.duelAnswer.count({ where: { duelId, userId: a.id } })).toBe(1);
     });
 
+    it('a multiple-choice answer must have exactly as many options as correct ones; a wrong-size answer is not stored', async () => {
+      const m = await startedMatch();
+      let view = m.view;
+      let t = m.start;
+      // Move to the first question with 2 and then 3 correct options.
+      for (const want of [2, 3]) {
+        while (view.current!.correctCount !== want) {
+          await bothRight(m, view, t);
+          t = at(t, REVEAL_MS);
+          view = await svc.view(m.a.id, m.duelId, t);
+        }
+        const cur = view.current!;
+        const right = await correctOf(view);
+        const wrong = cur.options.map((o) => o.id).filter((id) => !right.includes(id));
+        // Too few, too many (all options), and a single option are all rejected.
+        await expect(svc.answer(m.a.id, m.duelId, { position: cur.position, optionIds: right.slice(0, want - 1) }, t)).rejects.toBeInstanceOf(BadRequestException);
+        await expect(svc.answer(m.a.id, m.duelId, { position: cur.position, optionIds: cur.options.map((o) => o.id) }, t)).rejects.toBeInstanceOf(BadRequestException);
+        expect(await db.prisma.duelAnswer.count({ where: { duelId: m.duelId, position: cur.position } })).toBe(0);
+        // The right count with a wrong option is accepted and incorrect; the exact set is correct.
+        const mixed = [...right.slice(0, want - 1), wrong[0]!];
+        await svc.answer(m.a.id, m.duelId, { position: cur.position, optionIds: mixed }, t);
+        const res = await svc.answer(m.b.id, m.duelId, { position: cur.position, optionIds: right }, t);
+        expect(res.revealed.at(-1)).toMatchObject({ position: cur.position, you: { isCorrect: true }, opponent: { isCorrect: false } });
+        t = at(t, REVEAL_MS);
+        view = await svc.view(m.a.id, m.duelId, t);
+      }
+    }, PLAY_TIMEOUT);
+
+    it('a single-choice answer takes exactly one option', async () => {
+      const m = await startedMatch();
+      let view = m.view;
+      let t = m.start;
+      while (view.current!.correctCount !== 1) {
+        await bothRight(m, view, t);
+        t = at(t, REVEAL_MS);
+        view = await svc.view(m.a.id, m.duelId, t);
+      }
+      expect(view.current!.type).toBe('SINGLE_CHOICE');
+      const p = view.current!.position;
+      const ids = view.current!.options.map((o) => o.id);
+      await expect(svc.answer(m.a.id, m.duelId, { position: p, optionIds: ids.slice(0, 2) }, t)).rejects.toBeInstanceOf(BadRequestException);
+      await expect(svc.answer(m.a.id, m.duelId, { position: p, optionIds: [ids[0]!, ids[0]!] }, t)).rejects.toBeInstanceOf(BadRequestException);
+      await svc.answer(m.a.id, m.duelId, { position: p, optionIds: [ids[0]!] }, t);
+    });
+
     it('rejects a late answer, a foreign option, another question and a non-player', async () => {
       const { a, b, duelId, start, view } = await startedMatch();
       const outsider = await db.user();
@@ -252,20 +336,38 @@ describe.skipIf(!url)('DuelService (database)', () => {
       // At the deadline the answer is late; the same call closes the question.
       await expect(svc.answer(b.id, duelId, { position: 1, optionIds: await correctOf(view) }, at(start, QUESTION_TIME_MS))).rejects.toBeInstanceOf(ConflictException);
       const after = await svc.view(b.id, duelId, at(start, QUESTION_TIME_MS));
-      expect(after.current!.position).toBe(2);
+      expect(after.current).toBeNull();
+      expect(after.revealing).toEqual({ position: 1, nextAt: at(start, QUESTION_TIME_MS + REVEAL_MS) });
       expect(after.revealed[0]).toMatchObject({ you: null, opponent: null });
+      const next = await svc.view(b.id, duelId, at(start, QUESTION_TIME_MS + REVEAL_MS));
+      expect(next.current!.position).toBe(2);
     });
 
-    it('reveals at once when both answered and starts the next question with a fresh 30 seconds', async () => {
+    it('reveals at once when both answered, shows the result for 5 seconds, then starts the next question with a fresh 30 seconds', async () => {
       const { a, b, duelId, start, view } = await startedMatch();
       const correct = await correctOf(view);
       const wrong = await wrongOf(view);
       await svc.answer(a.id, duelId, { position: 1, optionIds: correct }, at(start, 3000));
       const t = at(start, 7000);
       const res = await svc.answer(b.id, duelId, { position: 1, optionIds: wrong }, t);
-      expect(res.current!.position).toBe(2);
-      expect(res.current!.startedAt).toEqual(t);
-      expect(res.current!.deadlineAt.getTime() - t.getTime()).toBe(QUESTION_TIME_MS);
+      // Reveal stage: the result of question 1, no question 2 yet, the same for both players.
+      expect(res.current).toBeNull();
+      expect(res.revealing).toEqual({ position: 1, nextAt: at(t, REVEAL_MS) });
+      expect(await db.prisma.duel.findUniqueOrThrow({ where: { id: duelId } })).toMatchObject({ currentPosition: 1 });
+      const other = await svc.view(a.id, duelId, at(t, 1000));
+      expect(other.revealing).toEqual(res.revealing);
+      expect(other.revealed.map((r) => r.position)).toEqual([1]);
+      expect(other.revealed[0]!.correctOptionIds).toEqual(res.revealed[0]!.correctOptionIds);
+      // No answer for the next question during the reveal stage.
+      await expect(svc.answer(a.id, duelId, { position: 2, optionIds: correct }, at(t, 1000))).rejects.toBeInstanceOf(ConflictException);
+      await expect(svc.answer(a.id, duelId, { position: 1, optionIds: correct }, at(t, 1000))).rejects.toBeInstanceOf(ConflictException);
+      // Still revealing a moment before the end; then question 2 with a fresh 30 seconds.
+      expect((await svc.view(a.id, duelId, at(t, REVEAL_MS - 1))).current).toBeNull();
+      const next = await svc.view(b.id, duelId, at(t, REVEAL_MS));
+      expect(next.revealing).toBeNull();
+      expect(next.current!.position).toBe(2);
+      expect(next.current!.startedAt).toEqual(at(t, REVEAL_MS));
+      expect(next.current!.deadlineAt.getTime() - at(t, REVEAL_MS).getTime()).toBe(QUESTION_TIME_MS);
       expect(res.revealed[0]).toMatchObject({
         position: 1,
         correctOptionIds: expect.arrayContaining(correct),
@@ -281,11 +383,14 @@ describe.skipIf(!url)('DuelService (database)', () => {
       await svc.tick(duelId, d1);
       const v = await svc.view(b.id, duelId, d1);
       expect(v.revealed[0]).toMatchObject({ you: null, opponent: { isCorrect: true } });
-      expect(v.current!.position).toBe(2);
+      expect(v.revealing!.position).toBe(1);
+      await svc.tick(duelId, at(d1, REVEAL_MS));
+      expect((await svc.view(b.id, duelId, at(d1, REVEAL_MS))).current!.position).toBe(2);
 
-      const d2 = at(d1, QUESTION_TIME_MS);
+      const d2 = at(d1, REVEAL_MS + QUESTION_TIME_MS);
       await svc.tick(duelId, d2);
-      const w = await svc.view(a.id, duelId, d2);
+      await svc.tick(duelId, at(d2, REVEAL_MS));
+      const w = await svc.view(a.id, duelId, at(d2, REVEAL_MS));
       expect(w.revealed[1]).toMatchObject({ you: null, opponent: null });
       expect(w.revealed[1]!.correctOptionIds.length).toBeGreaterThan(0);
       expect(w.current!.position).toBe(3);
@@ -301,15 +406,24 @@ describe.skipIf(!url)('DuelService (database)', () => {
       ]);
       expect(dup.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
 
-      const v2 = await svc.answer(b.id, duelId, { position: 1, optionIds: correct }, t);
+      await svc.answer(b.id, duelId, { position: 1, optionIds: correct }, t);
+      // Many ticks and reads at the end of the reveal stage advance exactly once.
+      const t2 = at(t, REVEAL_MS);
+      await Promise.all([svc.tick(duelId, t2), svc.tick(duelId, t2), svc.view(a.id, duelId, t2), svc.view(b.id, duelId, t2)]);
+      const v2 = await svc.view(a.id, duelId, t2);
+      expect(v2.current!.position).toBe(2);
+      expect(v2.current!.startedAt).toEqual(t2);
       const c2 = await correctOf(v2);
       await Promise.all([
-        svc.answer(a.id, duelId, { position: 2, optionIds: c2 }, at(t, 1000)),
-        svc.answer(b.id, duelId, { position: 2, optionIds: c2 }, at(t, 1000)),
-        svc.tick(duelId, at(t, 1000)),
+        svc.answer(a.id, duelId, { position: 2, optionIds: c2 }, at(t2, 1000)),
+        svc.answer(b.id, duelId, { position: 2, optionIds: c2 }, at(t2, 1000)),
+        svc.tick(duelId, at(t2, 1000)),
       ]);
       const row = await db.prisma.duel.findUniqueOrThrow({ where: { id: duelId } });
-      expect(row.currentPosition).toBe(3);
+      expect(row.currentPosition).toBe(2);
+      expect((await svc.view(a.id, duelId, at(t2, 1000))).revealing!.position).toBe(2);
+      await Promise.all([svc.tick(duelId, at(t2, 1000 + REVEAL_MS)), svc.tick(duelId, at(t2, 1000 + REVEAL_MS))]);
+      expect((await db.prisma.duel.findUniqueOrThrow({ where: { id: duelId } })).currentPosition).toBe(3);
       expect(await db.prisma.duelAnswer.count({ where: { duelId } })).toBe(4);
     });
   });
@@ -322,13 +436,14 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const correct = await correctOf(view);
       await svc.answer(b.id, duelId, { position: 1, optionIds: correct }, at(start, 1000));
       // A is away; nothing happens until the deadline, then the Duel moves on without A.
-      const back = await svc.view(a.id, duelId, at(start, QUESTION_TIME_MS + 5000));
+      await svc.tick(duelId, at(start, QUESTION_TIME_MS));
+      const back = await svc.view(a.id, duelId, at(start, QUESTION_TIME_MS + REVEAL_MS + 1000));
       expect(back.status).toBe('IN_PROGRESS');
       expect(back.current!.position).toBe(2);
       expect(back.revealed[0]).toMatchObject({ you: null, opponent: { isCorrect: true } });
 
       // B answers question 2 and drops; B's answer stays, A cannot see it.
-      const t = at(start, QUESTION_TIME_MS + 6000);
+      const t = at(start, QUESTION_TIME_MS + REVEAL_MS + 2000);
       const c2 = await correctOf(back);
       await svc.answer(b.id, duelId, { position: 2, optionIds: c2 }, t);
       const seenByA = await svc.view(a.id, duelId, t);
@@ -337,6 +452,42 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const bBack = await svc.view(b.id, duelId, at(t, 2000));
       expect(bBack.current).toMatchObject({ position: 2, yourAnswer: c2 });
       expect(bBack.current!.deadlineAt).toEqual(seenByA.current!.deadlineAt);
+    });
+
+    it('after a long outage the overdue question is revealed for the full 5 seconds before the next one', async () => {
+      const { a, duelId, start } = await startedMatch();
+      // No timer ran (server down); A comes back a minute later.
+      const late = at(start, 60_000);
+      const back = await svc.view(a.id, duelId, late);
+      expect(back.current).toBeNull();
+      expect(back.revealing).toEqual({ position: 1, nextAt: at(late, REVEAL_MS) });
+      const next = await svc.view(a.id, duelId, at(late, REVEAL_MS));
+      expect(next.current).toMatchObject({ position: 2, startedAt: at(late, REVEAL_MS) });
+    });
+
+    it('both players reconnecting during the reveal stage get the same question result and the same next-question time', async () => {
+      const m = await startedMatch();
+      const t = at(m.start, 4000);
+      await bothRight(m, m.view, t);
+      const [va, vb] = await Promise.all([svc.view(m.a.id, m.duelId, at(t, 2000)), svc.view(m.b.id, m.duelId, at(t, 2000))]);
+      expect(va.revealing).toEqual({ position: 1, nextAt: at(t, REVEAL_MS) });
+      expect(vb.revealing).toEqual(va.revealing);
+      expect(va.revealed.at(-1)!.position).toBe(1);
+      expect(vb.revealed.at(-1)!.position).toBe(1);
+      expect(va.revealed.at(-1)!.you).toEqual(vb.revealed.at(-1)!.opponent);
+      // And after it both get question 2 with the same options and deadline.
+      const [na, nb] = await Promise.all([svc.view(m.a.id, m.duelId, at(t, REVEAL_MS)), svc.view(m.b.id, m.duelId, at(t, REVEAL_MS))]);
+      expect(na.current).toEqual(nb.current);
+      expect(na.current!.position).toBe(2);
+    });
+
+    it('a player reconnecting during an active question gets the question, the time left and the own answer', async () => {
+      const m = await startedMatch();
+      const right = await correctOf(m.view);
+      await svc.answer(m.a.id, m.duelId, { position: 1, optionIds: right }, at(m.start, 1000));
+      const back = await svc.view(m.a.id, m.duelId, at(m.start, 10_000));
+      expect(back.current).toMatchObject({ position: 1, yourAnswer: right, opponentAnswered: false, deadlineAt: m.view.current!.deadlineAt });
+      expect(back.serverTime).toEqual(at(m.start, 10_000));
     });
   });
 
@@ -368,6 +519,10 @@ describe.skipIf(!url)('DuelService (database)', () => {
         t = at(qStart, QUESTION_TIME_MS);
         await svc.tick(m.duelId, t);
       }
+      // The reveal stage, then the next question (or the result after the last one).
+      expect((await svc.view(m.a.id, m.duelId, t)).revealing!.position).toBe(p);
+      t = at(t, REVEAL_MS);
+      await svc.tick(m.duelId, t);
       view = await svc.view(m.a.id, m.duelId, t);
       if (p < 25) expect(view.status).toBe('IN_PROGRESS');
     }
@@ -387,6 +542,7 @@ describe.skipIf(!url)('DuelService (database)', () => {
       expect(view.players.map((p) => [p.role, p.points])).toEqual([['PLAYER_ONE', 40.8], ['PLAYER_TWO', 0]]);
       expect(view.revealed).toHaveLength(25);
       expect(view.current).toBeNull();
+      expect(view.revealing).toBeNull();
       expect((await svc.view(m.b.id, m.duelId)).outcome).toBe('LOST');
     }, PLAY_TIMEOUT);
 
@@ -432,9 +588,10 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const m = await startedMatch();
       const c1 = await correctOf(m.view);
       await svc.answer(m.a.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 1000));
-      const v2 = await svc.answer(m.b.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 2000));
-      await svc.answer(m.b.id, m.duelId, { position: 2, optionIds: await correctOf(v2) }, at(m.start, 3000));
-      await svc.exit(m.a.id, m.duelId, at(m.start, 4000));
+      await svc.answer(m.b.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 2000));
+      const v2 = await svc.view(m.b.id, m.duelId, at(m.start, 2000 + REVEAL_MS));
+      await svc.answer(m.b.id, m.duelId, { position: 2, optionIds: await correctOf(v2) }, at(m.start, 3000 + REVEAL_MS));
+      await svc.exit(m.a.id, m.duelId, at(m.start, 4000 + REVEAL_MS));
       expect(await svc.view(m.b.id, m.duelId)).toMatchObject({ outcome: 'WON', pointsAwarded: 4.8 });
       expect((await svc.history(m.b.id))[0]).toMatchObject({ pointsAwarded: 4.8 });
     });
