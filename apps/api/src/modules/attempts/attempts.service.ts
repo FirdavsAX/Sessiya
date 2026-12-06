@@ -6,6 +6,15 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
 
+/**
+ * Questions a Shadow may repeat: live ones, and ones a fix replaced since
+ * (D53, the Shadow repeats its source as it was). A question an admin
+ * archived or deleted is out of every new attempt, Shadow included.
+ */
+export const SHADOW_USABLE = {
+  OR: [{ status: 'PUBLISHED' }, { status: 'ARCHIVED', deletedAt: null, replacedBy: { isNot: null } }],
+} satisfies Prisma.QuestionWhereInput;
+
 /** Value of one question outside the exam (docs/05 §3): 10 questions → 12 points. */
 export const QUESTION_VALUE = 1.2;
 /** Late-submit allowance for the network (D76). */
@@ -189,11 +198,10 @@ export class AttemptsService {
     }
     if (input.questionIds.length === 0) throw new BadRequestException('No questions');
     const questions = await db.question.findMany({
-      // A Shadow repeats its source as it was: questions archived since are still shown (D53)
       where: {
         id: { in: input.questionIds },
         subjectId: input.subjectId,
-        status: input.mode === 'SHADOW' ? { in: ['PUBLISHED', 'ARCHIVED'] } : 'PUBLISHED',
+        ...(input.mode === 'SHADOW' ? SHADOW_USABLE : { status: 'PUBLISHED' }),
       },
       select: { id: true, options: { select: { id: true } } },
     });
@@ -248,9 +256,12 @@ export class AttemptsService {
     if (a.status !== 'IN_PROGRESS' || a.isSample) return;
     const row = await this.prisma.subjectAccess.findUnique({
       where: { userId_subjectId: { userId: a.userId, subjectId: a.subjectId } },
-      select: { revokedAt: true, expiresAt: true },
+      select: { revokedAt: true, expiresAt: true, subject: { select: { archivedAt: true, deletedAt: true } } },
     });
-    if (!isActive(row)) throw new ForbiddenException('Access to the subject is closed');
+    // An archived or deleted subject is closed too; finished results stay readable
+    if (!isActive(row) || row?.subject.archivedAt || row?.subject.deletedAt) {
+      throw new ForbiddenException('Access to the subject is closed');
+    }
   }
 
   /** What the student sees: questions in order, options shuffled, no correct answers. */

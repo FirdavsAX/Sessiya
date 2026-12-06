@@ -110,15 +110,20 @@ export default function SubjectsAdmin({
         title="Fanlar"
         subtitle="Har fan alohida sotiladi va o'z sozlamalariga ega. Fan bitta kurs va semestrga tegishli."
         action={
-          term && (
-            <button
-              type="button"
-              className={styles.button}
-              onClick={() => setAdding(true)}
-            >
-              + Fan
-            </button>
-          )
+          <div className={styles.actions}>
+            <Link href="/admin/subjects/archived" className={styles.ghostLink}>
+              Arxiv
+            </Link>
+            {term && (
+              <button
+                type="button"
+                className={styles.button}
+                onClick={() => setAdding(true)}
+              >
+                + Fan
+              </button>
+            )}
+          </div>
         }
       />
 

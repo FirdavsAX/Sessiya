@@ -4,7 +4,7 @@ export interface JournalEntry {
   adminId: string;
   action: AdminActionType;
   /** Table of the row acted on */
-  targetType: 'users' | 'purchases' | 'subject_access' | 'activation_codes' | 'subjects' | 'agent_sales' | 'agent_handovers';
+  targetType: 'users' | 'purchases' | 'subject_access' | 'activation_codes' | 'subjects' | 'questions' | 'agent_sales' | 'agent_handovers';
   targetId: string;
   targetUserId?: string;
   note?: string | null;

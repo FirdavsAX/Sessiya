@@ -209,26 +209,32 @@ model ProgramTerm {
 /// Settings are columns (no settings table); attempts copy them when they start,
 /// so a change affects new attempts only. Ranges are checked in the database.
 model Subject {
-  id                    String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  programTermId         String   @map("program_term_id") @db.Uuid
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  programTermId         String    @map("program_term_id") @db.Uuid
   name                  String
   /// Optional short code, e.g. "ANAT-1"; students see it too (D75)
   code                  String?
   description           String?
   /// Whole so'm, > 0
-  priceAmount           Int      @map("price_amount")
+  priceAmount           Int       @map("price_amount")
   /// New subjects are hidden from the catalog; unpublishing never removes access (D34)
-  isPublished           Boolean  @default(false) @map("is_published")
-  examQuestionCount     Int      @default(25) @map("exam_question_count")
+  isPublished           Boolean   @default(false) @map("is_published")
+  examQuestionCount     Int       @default(25) @map("exam_question_count")
   /// Always examQuestionCount × 1.2 (D85); the backend keeps it in step
-  examTotalPoints       Decimal  @default(30) @map("exam_total_points") @db.Decimal(5, 2)
-  examPassPercent       Int      @default(70) @map("exam_pass_percent")
-  examTimeLimitMinutes  Int      @default(25) @map("exam_time_limit_minutes")
+  examTotalPoints       Decimal   @default(30) @map("exam_total_points") @db.Decimal(5, 2)
+  examPassPercent       Int       @default(70) @map("exam_pass_percent")
+  examTimeLimitMinutes  Int       @default(25) @map("exam_time_limit_minutes")
   /// At most half of examQuestionCount (D26)
-  examMaxMultipleChoice Int      @default(12) @map("exam_max_multiple_choice")
-  freeSampleCount       Int      @default(10) @map("free_sample_count")
-  createdAt             DateTime @default(now()) @map("created_at")
-  updatedAt             DateTime @updatedAt @map("updated_at")
+  examMaxMultipleChoice Int       @default(12) @map("exam_max_multiple_choice")
+  freeSampleCount       Int       @default(10) @map("free_sample_count")
+  /// Archived by an admin: out of the catalog, "my subjects", new attempts, duels,
+  /// codes and grants; purchases and access rows stay, so restoring brings access back
+  archivedAt            DateTime? @map("archived_at")
+  /// Permanently deleted while history points at it (hybrid delete): hidden
+  /// everywhere, never restored. Without history the row is removed instead
+  deletedAt             DateTime? @map("deleted_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
 
   programTerm       ProgramTerm       @relation(fields: [programTermId], references: [id], onDelete: Restrict)
   topics            Topic[]
@@ -298,6 +304,9 @@ model Question {
   replacesId  String?        @unique @map("replaces_id") @db.Uuid
   /// Who made this version: the importing admin, or the admin or agent who fixed it (D108). Older rows: NULL
   createdById String?        @map("created_by_id") @db.Uuid
+  /// Permanently deleted (status ARCHIVED) while attempts or duels point at it:
+  /// hidden everywhere, never restored; history still shows it. Unused rows are removed instead
+  deletedAt   DateTime?      @map("deleted_at")
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
 
@@ -554,6 +563,12 @@ enum AdminActionType {
   BLOCK_USER
   UNBLOCK_USER
   DELETE_USER
+  ARCHIVE_SUBJECT
+  RESTORE_SUBJECT
+  DELETE_SUBJECT
+  ARCHIVE_QUESTION
+  RESTORE_QUESTION
+  DELETE_QUESTION
 }
 
 /// Journal of admin actions (D38): who, when, what, on which row, comment.

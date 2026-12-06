@@ -36,9 +36,13 @@ export interface AgentSubjectRow {
 export class AgentSubjectsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async list(agentId: string): Promise<AgentSubjectRow[]> {
+  /** `openOnly`: the agent's own view, without archived subjects (they cannot be edited). */
+  async list(agentId: string, openOnly = false): Promise<AgentSubjectRow[]> {
     const rows = await this.prisma.agentSubject.findMany({
-      where: { agentId },
+      where: {
+        agentId,
+        subject: { deletedAt: null, ...(openOnly && { archivedAt: null }) },
+      },
       select: { createdAt: true, subject: { select: subjectSelect } },
       orderBy: { subject: { name: "asc" } },
     });
@@ -59,10 +63,12 @@ export class AgentSubjectsService {
         tx.user.findUnique({ where: { id: agentId }, select: { role: true } }),
         tx.subject.findUnique({
           where: { id: subjectId },
-          select: { id: true },
+          select: { id: true, archivedAt: true, deletedAt: true },
         }),
       ]);
-      if (!agent || !subject) throw new NotFoundException();
+      if (!agent || !subject || subject.deletedAt) throw new NotFoundException();
+      if (subject.archivedAt)
+        throw new ConflictException("The subject is archived");
       if (agent.role !== "AGENT")
         throw new ConflictException("The user is not an agent");
       const { count } = await tx.agentSubject.createMany({

@@ -15,6 +15,13 @@ export function isActive(row: Pick<SubjectAccess, 'revokedAt' | 'expiresAt'> | n
   return !!row && !row.revokedAt && (!row.expiresAt || row.expiresAt > now);
 }
 
+/**
+ * A subject an admin has not archived or deleted. Only such a subject is open:
+ * archiving closes it for everyone while purchases and access rows stay, so
+ * restoring opens it again (D109).
+ */
+export const OPEN_SUBJECT = { archivedAt: null, deletedAt: null } as const;
+
 /** Without access a student may only practise the free samples. */
 export function modeAccess(hasAccess: boolean, mode: TestMode): ModeAccess {
   if (hasAccess) return 'FULL';
@@ -32,9 +39,9 @@ export class AccessService {
   async hasAccess(userId: string, subjectId: string, db: Db = this.prisma): Promise<boolean> {
     const row = await db.subjectAccess.findUnique({
       where: { userId_subjectId: { userId, subjectId } },
-      select: { revokedAt: true, expiresAt: true },
+      select: { revokedAt: true, expiresAt: true, subject: { select: { archivedAt: true, deletedAt: true } } },
     });
-    return isActive(row);
+    return isActive(row) && !row?.subject.archivedAt && !row?.subject.deletedAt;
   }
 
   /**
@@ -49,10 +56,10 @@ export class AccessService {
     return access;
   }
 
-  /** Shown in the catalog: published, in an active term of an active program. */
+  /** Shown in the catalog: published, not archived, in an active term of an active program. */
   async isListed(subjectId: string, db: Db = this.prisma): Promise<boolean> {
     const row = await db.subject.findUnique({
-      where: { id: subjectId },
+      where: { id: subjectId, ...OPEN_SUBJECT },
       select: { isPublished: true, programTerm: { select: { isActive: true, program: { select: { isActive: true } } } } },
     });
     return !!row && row.isPublished && row.programTerm.isActive && row.programTerm.program.isActive;
@@ -62,7 +69,7 @@ export class AccessService {
   async subjectIds(userId: string, db: Db = this.prisma): Promise<string[]> {
     const now = new Date();
     const rows = await db.subjectAccess.findMany({
-      where: { userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+      where: { userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], subject: OPEN_SUBJECT },
       select: { subjectId: true },
     });
     return rows.map((r) => r.subjectId);

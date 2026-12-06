@@ -764,6 +764,15 @@ a.menuItem:hover,
     width: 100%;
     justify-content: center;
   }
+
+  /* "Arxiv" + main button side by side; the main button takes the rest */
+  .headerRow > .actions {
+    width: 100%;
+  }
+
+  .headerRow > .actions > .button {
+    flex: 1;
+  }
 }
 
 .pill {

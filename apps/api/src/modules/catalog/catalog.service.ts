@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AccessService } from '../access/access.service.js';
+import { AccessService, OPEN_SUBJECT } from '../access/access.service.js';
 
 /** One row of the catalog or of "my subjects" (Figma S·01, S·02). */
 export interface SubjectCard {
@@ -53,6 +53,7 @@ export class CatalogService {
       // Listed while the subject, its programme and its term are all visible.
       where: {
         isPublished: true,
+        ...OPEN_SUBJECT,
         programTerm: { isActive: true, program: { isActive: true, universityId: profile.universityId } },
       },
       select: cardSelect,
@@ -76,7 +77,8 @@ export class CatalogService {
   /** Visible when listed, or when the student has access to it. */
   async subject(userId: string, subjectId: string): Promise<SubjectView> {
     const row = await this.prisma.subject.findUnique({
-      where: { id: subjectId },
+      // An archived or deleted subject is gone for students, buyers included
+      where: { id: subjectId, ...OPEN_SUBJECT },
       select: {
         ...cardSelect,
         description: true,

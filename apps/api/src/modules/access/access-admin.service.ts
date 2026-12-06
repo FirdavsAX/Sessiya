@@ -32,9 +32,10 @@ export class AccessAdminService {
     return this.prisma.$transaction(async (tx) => {
       const [user, subject] = await Promise.all([
         tx.user.findUnique({ where: { id: userId }, select: { status: true } }),
-        tx.subject.findUnique({ where: { id: subjectId }, select: { priceAmount: true } }),
+        tx.subject.findUnique({ where: { id: subjectId }, select: { priceAmount: true, archivedAt: true, deletedAt: true } }),
       ]);
-      if (!user || !subject) throw new NotFoundException();
+      if (!user || !subject || subject.deletedAt) throw new NotFoundException();
+      if (subject.archivedAt) throw new ConflictException('The subject is archived');
       if (user.status === 'DELETED') throw new ConflictException('The account is deleted');
 
       const purchase = await tx.purchase.create({

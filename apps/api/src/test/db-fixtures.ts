@@ -54,7 +54,7 @@ export class DbFixture {
   }
 
   /** A published question; `correct` marks which of the options are right. */
-  async question(subjectId: string, position: number, correct: boolean[], explanation: string | null = null, extra: { isSample?: boolean; topicId?: string } = {}) {
+  async question(subjectId: string, position: number, correct: boolean[], explanation: string | null = null, extra: { isSample?: boolean; topicId?: string; replacesId?: string } = {}) {
     return this.prisma.question.create({
       data: {
         subjectId,
@@ -121,6 +121,7 @@ export class DbFixture {
       const universityId = this.universityId;
       const subject = { subject: { programTerm: { program: { universityId } } } };
       await p.questionOption.deleteMany({ where: { question: subject } });
+      await p.question.updateMany({ where: { ...subject, replacesId: { not: null } }, data: { replacesId: null } });
       await p.question.deleteMany({ where: subject });
       await p.topic.deleteMany({ where: subject });
       await p.subject.deleteMany({ where: { programTerm: { program: { universityId } } } });

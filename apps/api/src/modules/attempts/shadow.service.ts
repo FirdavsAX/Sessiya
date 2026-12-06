@@ -1,7 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AttemptsService } from './attempts.service.js';
+import { AttemptsService, SHADOW_USABLE } from './attempts.service.js';
+import { questionValue } from './scoring.js';
 
 export interface ShadowOverview {
   /** The latest finished Practice or Shadow of the subject: the only possible source (D84, D100). null when there is none or access is closed */
@@ -74,11 +75,23 @@ export class ShadowService {
           select: { id: true },
         }),
       async () => {
-        const rows = await this.prisma.attemptQuestion.findMany({
+        const all = await this.prisma.attemptQuestion.findMany({
           where: { attemptId: source.id },
           orderBy: { position: 'asc' },
           select: { questionId: true, optionOrder: true },
         });
+        // Questions an admin archived or deleted since are left out; each kept one is worth as much as before
+        const usable = await this.prisma.question.findMany({
+          where: { id: { in: all.map((r) => r.questionId) }, ...SHADOW_USABLE },
+          select: { id: true },
+        });
+        const keep = new Set(usable.map((q) => q.id));
+        const rows = all.filter((r) => keep.has(r.questionId));
+        if (rows.length === 0) throw new BadRequestException('No questions of that result are available any more');
+        const totalPoints =
+          rows.length === all.length
+            ? Number(source.maxScore)
+            : Math.round(questionValue(Number(source.maxScore), all.length) * rows.length * 100) / 100;
         return {
           userId,
           subjectId,
@@ -89,7 +102,7 @@ export class ShadowService {
           isSample: source.isSample,
           // No instant feedback; the result it repeats is copied for the comparison, as that attempt is deleted at finish (D100)
           config: {
-            totalPoints: Number(source.maxScore),
+            totalPoints,
             previous: {
               id: source.id,
               startedAt: source.startedAt.toISOString(),

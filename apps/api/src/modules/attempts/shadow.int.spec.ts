@@ -112,12 +112,27 @@ describe.skipIf(!url)('ShadowService (database)', () => {
     await expect(attempts.view(user.id, s.id)).rejects.toThrow(NotFoundException);
   });
 
-  it('still shows a question archived after the Practice', async () => {
+  it('still shows a question a fix replaced after the Practice (D53)', async () => {
     const { user, subject, qs } = await setup();
-    await finishedPractice(user.id, subject.id);
-    await db.prisma.question.update({ where: { id: qs[0]!.id }, data: { status: 'ARCHIVED' } });
+    const p = await finishedPractice(user.id, subject.id);
+    const old = qs.find((q) => q.id === p.first)!;
+    await db.prisma.question.update({ where: { id: old.id }, data: { status: 'ARCHIVED' } });
+    await db.question(subject.id, old.position, [true, false], null, { replacesId: old.id });
     const s = await shadow.start(user.id, subject.id);
-    expect((await attempts.view(user.id, s.id)).questions).toHaveLength(10);
+    expect((await attempts.view(user.id, s.id)).questions.map((q) => q.questionId)).toContain(old.id);
+  });
+
+  it('leaves out a question an admin archived; each kept one is worth the same', async () => {
+    const { user, subject } = await setup();
+    const p = await finishedPractice(user.id, subject.id);
+    const source = await db.prisma.testAttempt.findUniqueOrThrow({ where: { id: p.id } });
+    await db.prisma.question.update({ where: { id: p.first }, data: { status: 'ARCHIVED' } });
+    const s = await shadow.start(user.id, subject.id);
+    const view = await attempts.view(user.id, s.id);
+    expect(view.questions).toHaveLength(9);
+    expect(view.questions.map((q) => q.questionId)).not.toContain(p.first);
+    const row = await db.prisma.testAttempt.findUniqueOrThrow({ where: { id: s.id } });
+    expect(Number(row.maxScore)).toBeCloseTo((Number(source.maxScore) / 10) * 9, 2);
   });
 
   it('is rejected without a finished Practice, and when access closed for a non-sample source', async () => {
