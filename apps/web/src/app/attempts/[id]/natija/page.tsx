@@ -39,7 +39,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
   const shadow = result.mode === 'SHADOW';
   if (result.mode !== 'PRACTICE' && !shadow && !exam && !endless) redirect(`/fanlar/${attempt.subjectId}`);
   const back = exam || endless ? `/fanlar/${attempt.subjectId}` : `/fanlar/${attempt.subjectId}/practice`;
-  if (endless) return <EndlessResult attempt={attempt} result={result} stats={endless} back={back} />;
+  if (endless) return <EndlessResult attempt={attempt} stats={endless} back={back} />;
   const expired = result.score === null;
   // Only the latest finished Practice can be repeated (D84)
   const canShadow = result.mode === 'PRACTICE' && (await getShadowOverview(attempt.subjectId)).source?.id === result.id;
@@ -134,18 +134,13 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
 
 function EndlessResult({
   attempt,
-  result,
   stats,
   back,
 }: {
   attempt: NonNullable<Awaited<ReturnType<typeof getAttempt>>>;
-  result: NonNullable<Awaited<ReturnType<typeof getAttemptResult>>>;
   stats: { answered: number; correct: number; bestStreak: number };
   back: string;
 }) {
-  // Only the questions the student reached are reviewed
-  const reached = result.questions.filter((q) => q.selectedOptionIds.length > 0);
-  const ids = new Set(reached.map((q) => q.questionId));
   return (
     <div className={shell.shell}>
       <header className={shell.topBar}>
@@ -171,11 +166,6 @@ function EndlessResult({
           <div><span>To&apos;g&apos;ri</span><b>{stats.correct}</b></div>
           <div><span>Eng yaxshi streak</span><b>{stats.bestStreak}</b></div>
         </section>
-        <div className={styles.head}>
-          <h2>Javoblar</h2>
-          <span>{reached.length} ta</span>
-        </div>
-        <ResultReview questions={attempt.questions.filter((q) => ids.has(q.questionId))} result={reached} />
       </main>
       <footer className={styles.bottom}>
         <Link href={back} className={styles.primary}>

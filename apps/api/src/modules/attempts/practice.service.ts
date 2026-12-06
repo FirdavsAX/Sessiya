@@ -4,24 +4,21 @@ import { AccessService } from '../access/access.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AttemptsService, QUESTION_VALUE, shuffle } from './attempts.service.js';
 
-/** Largest number range a student can ask for (D70) */
-const MAX_RANGE = 100;
+/** Most questions in one Practice (D98) */
+export const MAX_PRACTICE_QUESTIONS = 200;
 
 export const startPracticeSchema = z
   .object({
-    /** 10 / 20 / 30 questions; default 25 (D70) */
-    count: z.union([z.literal(10), z.literal(20), z.literal(30)]).optional(),
-    /** Question numbers inside the subject (D70) */
+    /** How many questions; without it every question of the range (D98) */
+    count: z.int().min(1).max(MAX_PRACTICE_QUESTIONS).optional(),
+    /** Question numbers inside the subject; without it the whole subject (D98) */
     range: z.object({ from: z.int().min(1), to: z.int().min(1) }).optional(),
-    /** With a range: shuffle it. Without one the pick is always random */
+    /** Show the picked questions shuffled; by default in number order (D98) */
     random: z.boolean().default(false),
     /** "Show the right answer at once" (D22, D79) */
     instantFeedback: z.boolean().default(true),
   })
-  .refine((v) => !v.range || (v.range.from <= v.range.to && v.range.to - v.range.from < MAX_RANGE), {
-    message: `Range must be from <= to and at most ${MAX_RANGE} questions`,
-    path: ['range'],
-  });
+  .refine((v) => !v.range || v.range.from <= v.range.to, { message: 'Range must be from <= to', path: ['range'] });
 export type StartPractice = z.infer<typeof startPracticeSchema>;
 
 export interface PracticeHistoryItem {
@@ -42,7 +39,13 @@ export class PracticeService {
     private readonly attempts: AttemptsService,
   ) {}
 
-  /** Starts "Yangi mashq". Without access only the free samples are used (D37). */
+  /**
+   * Starts "Yangi mashq" (D98): the range (or the whole subject), then `count`
+   * questions picked at random from it, or all of them when no count is given
+   * and there are at most 200. Shown in number order unless `random`. Without
+   * access only the free samples are used (D37). The student's unfinished
+   * Practice of this subject is closed as ABANDONED, with no answers and no result.
+   */
   async start(userId: string, subjectId: string, input: StartPractice): Promise<{ id: string }> {
     const kind = await this.access.forMode(userId, subjectId, 'PRACTICE');
     const sample = kind === 'SAMPLE';
@@ -57,18 +60,23 @@ export class PracticeService {
       orderBy: { position: 'asc' },
     });
     if (pool.length === 0) throw new BadRequestException('No questions match');
+    if (!input.count && pool.length > MAX_PRACTICE_QUESTIONS) {
+      throw new BadRequestException(`Choose at most ${MAX_PRACTICE_QUESTIONS} questions`);
+    }
+    const picked = input.count && input.count < pool.length ? shuffle(pool).slice(0, input.count) : pool;
+    const ordered = input.random ? shuffle(picked) : [...picked].sort((a, b) => a.position - b.position);
 
-    let picked: { id: string }[];
-    if (input.range) picked = input.random ? shuffle(pool) : pool;
-    else picked = shuffle(pool).slice(0, sample ? pool.length : (input.count ?? 25));
-
+    await this.prisma.testAttempt.updateMany({
+      where: { userId, subjectId, mode: 'PRACTICE', status: 'IN_PROGRESS' },
+      data: { status: 'ABANDONED', finishedAt: new Date() },
+    });
     return this.attempts.start({
       userId,
       subjectId,
       mode: 'PRACTICE',
-      questionIds: picked.map((q) => q.id),
+      questionIds: ordered.map((q) => q.id),
       isSample: sample,
-      config: { totalPoints: Math.round(picked.length * QUESTION_VALUE * 100) / 100, instantFeedback: input.instantFeedback },
+      config: { totalPoints: Math.round(ordered.length * QUESTION_VALUE * 100) / 100, instantFeedback: input.instantFeedback },
     });
   }
 

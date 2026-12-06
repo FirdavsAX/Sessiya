@@ -466,6 +466,10 @@ model TestAttempt {
   pointsAwarded   Decimal       @default(0) @map("points_awarded") @db.Decimal(6, 2)
   /// Endless only
   bestStreak      Int?          @map("best_streak")
+  /// Endless only (D99): every answer, repeats included; null on attempts before D99
+  endlessAnswered Int?          @map("endless_answered")
+  /// Endless only (D99): correct answers among them
+  endlessCorrect  Int?          @map("endless_correct")
   /// Practice only: the free sample attempt
   isSample        Boolean       @default(false) @map("is_sample")
   startedAt       DateTime      @default(now()) @map("started_at")

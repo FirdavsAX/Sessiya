@@ -1,5 +1,5 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { DbFixture } from '../../test/db-fixtures.js';
 import { AttemptsService } from './attempts.service.js';
 
@@ -122,12 +122,12 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
     for (const row of rows) expect(row).toMatchObject({ selectedOptionIds: [], answeredAtSeconds: null, score: null, isFullyCorrect: null });
   });
 
-  it('gives feedback in practice but never in an exam', async () => {
+  it('sends the key in practice, never in an exam (D96)', async () => {
     const p = await setup('PRACTICE');
-    const fb = await svc.check(p.user.id, p.id, { questionId: p.multi.id, selectedOptionIds: [p.ids(p.multi)[0]!] });
-    expect(fb).toMatchObject({ isFullyCorrect: false, explanation: 'Izoh' });
-    expect(fb.correctOptionIds.sort()).toEqual(p.ids(p.multi).sort());
+    const multi = (await svc.view(p.user.id, p.id)).questions.find((q) => q.questionId === p.multi.id)!;
+    expect(multi.explanation).toBe('Izoh');
+    expect([...multi.correctOptionIds!].sort()).toEqual(p.ids(p.multi).sort());
     const e = await setup('EXAM_SIMULATION');
-    await expect(svc.check(e.user.id, e.id, { questionId: e.single.id, selectedOptionIds: [] })).rejects.toThrow(ForbiddenException);
+    expect(JSON.stringify(await svc.view(e.user.id, e.id))).not.toContain('correctOptionIds');
   });
 });

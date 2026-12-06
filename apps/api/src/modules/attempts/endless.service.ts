@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
-import { AttemptsService, QUESTION_VALUE, shuffle } from './attempts.service.js';
+import { AttemptsService, QUESTION_VALUE } from './attempts.service.js';
 
 export interface EndlessStats {
   answered: number;
@@ -22,9 +22,11 @@ export interface EndlessOverview {
 }
 
 /**
- * Endless (D41, D59): the subject's published questions in random order, none
- * repeated; no time limit and no auto-finish; right answer after each one
- * (/check); only the student ends it. No points (D83).
+ * Endless (D41, D59, D99): the subject's published questions with their key;
+ * the browser keeps the queue (a wrong answer goes back to its end, a correct
+ * one is done) and sends every answer once at the end. No time limit; the
+ * student stops it, or it ends when every question is answered correctly.
+ * Only the final statistics are stored. No points (D83).
  */
 @Injectable()
 export class EndlessService {
@@ -47,7 +49,8 @@ export class EndlessService {
           userId,
           subjectId,
           mode: 'ENDLESS',
-          questionIds: shuffle(pool).map((q) => q.id),
+          // Only counted: an Endless keeps no question rows (D99)
+          questionIds: pool.map((q) => q.id),
           config: { totalPoints: Math.round(pool.length * QUESTION_VALUE * 100) / 100 },
         };
       },
@@ -61,14 +64,20 @@ export class EndlessService {
       where: { userId, subjectId, mode: 'ENDLESS', status: 'COMPLETED' },
       orderBy: { startedAt: 'desc' },
       take: 50,
-      select: { id: true, startedAt: true, finishedAt: true, bestStreak: true },
+      select: { id: true, startedAt: true, finishedAt: true, bestStreak: true, endlessAnswered: true, endlessCorrect: true },
     });
-    const counts = await this.prisma.attemptQuestion.groupBy({
-      by: ['attemptId', 'isFullyCorrect'],
-      where: { attemptId: { in: rows.map((r) => r.id) }, isFullyCorrect: { not: null }, selectedOptionIds: { isEmpty: false } },
-      _count: { _all: true },
-    });
-    const stats = new Map<string, { answered: number; correct: number }>();
+    // Runs before D99 have no stored statistics: count them from their question rows
+    const legacy = rows.filter((r) => r.endlessAnswered === null).map((r) => r.id);
+    const counts = legacy.length
+      ? await this.prisma.attemptQuestion.groupBy({
+          by: ['attemptId', 'isFullyCorrect'],
+          where: { attemptId: { in: legacy }, isFullyCorrect: { not: null }, selectedOptionIds: { isEmpty: false } },
+          _count: { _all: true },
+        })
+      : [];
+    const stats = new Map<string, { answered: number; correct: number }>(
+      rows.filter((r) => r.endlessAnswered !== null).map((r) => [r.id, { answered: r.endlessAnswered!, correct: r.endlessCorrect ?? 0 }]),
+    );
     for (const c of counts) {
       const s = stats.get(c.attemptId) ?? { answered: 0, correct: 0 };
       s.answered += c._count._all;

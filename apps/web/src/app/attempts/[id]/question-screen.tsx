@@ -2,12 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { MODE_LABEL, mmss, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
+import { MODE_LABEL, answersKey, mmss, practiceKey, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from './icons';
 import styles from './question-screen.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
-const storageKey = (id: string) => `sessiya:attempt:${id}`;
+const storageKey = answersKey;
 
 type Props = {
   attempt: AttemptView;
@@ -39,6 +39,14 @@ function restore({ attempt, original }: Props): Answers {
   return Object.fromEntries(Object.entries(original ?? {}).map(([q, a]) => [q, { selected: a.selected, at: a.at }]));
 }
 
+/** Removes this attempt's answers and, for Practice, the subject's "continue" pointer from the browser. */
+export function forget(attempt: Pick<AttemptView, 'id' | 'subjectId'>) {
+  try {
+    localStorage.removeItem(storageKey(attempt.id));
+    if (localStorage.getItem(practiceKey(attempt.subjectId)) === attempt.id) localStorage.removeItem(practiceKey(attempt.subjectId));
+  } catch {}
+}
+
 function Screen({ attempt, original }: Props) {
   const router = useRouter();
   const { questions } = attempt;
@@ -46,7 +54,6 @@ function Screen({ attempt, original }: Props) {
   const [index, setIndex] = useState(0);
   const [sheet, setSheet] = useState(false);
   const [exit, setExit] = useState(false);
-  const [checks, setChecks] = useState<Record<string, Checked>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -62,6 +69,14 @@ function Screen({ attempt, original }: Props) {
       localStorage.setItem(storageKey(attempt.id), JSON.stringify(answers));
     } catch {}
   }, [answers, attempt.id]);
+
+  // The subject page offers to continue this Practice in this browser (D98)
+  useEffect(() => {
+    if (attempt.mode !== 'PRACTICE') return;
+    try {
+      localStorage.setItem(practiceKey(attempt.subjectId), attempt.id);
+    } catch {}
+  }, [attempt.id, attempt.mode, attempt.subjectId]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -82,12 +97,17 @@ function Screen({ attempt, original }: Props) {
             .map(([questionId, a]) => ({ questionId, selectedOptionIds: a.selected, answeredAtSeconds: a.at })),
         }),
       });
+      // 409: a newer Practice replaced this one (ABANDONED, D98); its answers are not counted
+      if (res.status === 409) {
+        forget({ id: attempt.id, subjectId: attempt.subjectId });
+        setError("Bu mashq yopilgan: shu fanda yangi mashq boshlangan. Javoblar hisobga olinmadi.");
+        setBusy(false);
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
-      try {
-        localStorage.removeItem(storageKey(attempt.id));
-      } catch {}
-      // Practice, Exam and Endless have their result screens; Shadow goes back to the subject.
-      const withResult = attempt.mode === 'PRACTICE' || attempt.mode === 'EXAM_SIMULATION' || attempt.mode === 'ENDLESS';
+      forget({ id: attempt.id, subjectId: attempt.subjectId });
+      // Practice and Exam have their result screens; Shadow goes back to the subject. Endless has its own screen.
+      const withResult = attempt.mode === 'PRACTICE' || attempt.mode === 'EXAM_SIMULATION';
       router.replace(withResult ? `/attempts/${attempt.id}/natija` : `/fanlar/${attempt.subjectId}`);
     } catch {
       setError("Yuborib bo'lmadi. Internetni tekshirib, qayta urining.");
@@ -105,42 +125,22 @@ function Screen({ attempt, original }: Props) {
     }
   }, [remaining, finish]);
 
-  // Practice feedback (D78, D79): once a question has all its answers, the server says what is right.
-  // The right answers are never in the payload, so each question is asked once. Checked answers are locked.
-  const asked = useRef(new Set<string>());
-  const ask = useCallback(
-    async (questionId: string, selectedOptionIds: string[]): Promise<Checked | null> => {
-      if (asked.current.has(questionId)) return null;
-      asked.current.add(questionId);
-      try {
-        const res = await fetch(`/api/attempts/${attempt.id}/check`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ questionId, selectedOptionIds }),
-        });
-        if (!res.ok) throw new Error(String(res.status));
-        return (await res.json()) as Checked;
-      } catch {
-        asked.current.delete(questionId);
-        return null;
-      }
-    },
-    [attempt.id],
-  );
-  const check = useCallback(
-    (questionId: string, selectedOptionIds: string[]) =>
-      void ask(questionId, selectedOptionIds).then((c) => c && setChecks((prev) => ({ ...prev, [questionId]: c }))),
-    [ask],
-  );
-  const restored = useRef(false);
-  useEffect(() => {
-    if (restored.current || !attempt.instantFeedback) return;
-    restored.current = true;
+  // Practice feedback (D78, D79, D98): once a question has all its answers it is checked against the
+  // key that came with the questions (D96), in the browser, and locked. Nothing is sent.
+  const checks = useMemo(() => {
+    const out: Record<string, Checked> = {};
     for (const x of questions) {
       const sel = answers[x.questionId]?.selected ?? [];
-      if (sel.length === x.correctCount) check(x.questionId, sel);
+      if (!x.correctOptionIds || sel.length !== x.correctCount) continue;
+      const right = new Set(x.correctOptionIds);
+      out[x.questionId] = {
+        correctOptionIds: x.correctOptionIds,
+        isFullyCorrect: sel.every((id) => right.has(id)),
+        explanation: x.explanation ?? null,
+      };
     }
-  }, [answers, attempt.instantFeedback, check, questions]);
+    return out;
+  }, [answers, questions]);
 
   const q = questions[index]!;
   const checked = checks[q.questionId];
@@ -150,25 +150,7 @@ function Screen({ attempt, original }: Props) {
   const unanswered = questions.length - answered;
   const origin = original?.[q.questionId];
   const elapsed = (now - started) / 1000;
-  const endless = attempt.mode === 'ENDLESS';
   const last = index === questions.length - 1;
-  // Endless streak (D41): runs of fully correct answers in the order shown; a wrong or skipped one breaks it.
-  const streak = useMemo(() => {
-    let run = 0;
-    let best = 0;
-    let current = 0;
-    for (const x of questions) {
-      const c = checks[x.questionId];
-      if (!c) {
-        if ((answers[x.questionId]?.selected.length ?? 0) === 0) break; // not reached yet
-        continue; // answered, waiting for the check
-      }
-      run = c.isFullyCorrect ? run + 1 : 0;
-      best = Math.max(best, run);
-      current = run;
-    }
-    return { current, best };
-  }, [answers, checks, questions]);
 
   function toggle(optionId: string, clickedAt: number) {
     if (checked) return;
@@ -182,11 +164,6 @@ function Screen({ attempt, original }: Props) {
       else next = [...cur, optionId];
       return { ...prev, [q.questionId]: { selected: next, at } };
     });
-    if (attempt.instantFeedback) {
-      const cur = picked;
-      const next = !multi ? [optionId] : cur.includes(optionId) ? cur.filter((id) => id !== optionId) : [...cur, optionId];
-      if (next.length === q.correctCount) check(q.questionId, next);
-    }
   }
 
   const timer =
@@ -194,9 +171,7 @@ function Screen({ attempt, original }: Props) {
       ? { label: 'Qolgan vaqt', value: mmss(remaining) }
       : attempt.mode === 'SHADOW'
         ? { label: "O'tgan vaqt", value: mmss(elapsed) }
-        : endless
-          ? { label: `Streak · eng yaxshi ${streak.best}`, value: String(streak.current) }
-          : null;
+        : null;
   const modeLabel = MODE_LABEL[attempt.mode];
   const letterOf = (id: string) => LETTERS[q.options.findIndex((o) => o.id === id)] ?? '?';
 
@@ -208,8 +183,8 @@ function Screen({ attempt, original }: Props) {
           <span>/</span>
           <span>{modeLabel}</span>
         </p>
-        <button type="button" className={styles.secondary} onClick={() => (attempt.mode === 'PRACTICE' || endless ? setExit(true) : setSheet(true))}>
-          {endless ? "To'xtatish" : 'Yakunlash'}
+        <button type="button" className={styles.secondary} onClick={() => (attempt.mode === 'PRACTICE' ? setExit(true) : setSheet(true))}>
+          Yakunlash
         </button>
       </header>
 
@@ -218,7 +193,7 @@ function Screen({ attempt, original }: Props) {
           <div className={styles.progressTop}>
             <div>
               <p className={styles.counter}>
-                Savol {index + 1} / {questions.length}
+                {attempt.mode === 'PRACTICE' ? `Savol № ${q.number} · ${index + 1} / ${questions.length}` : `Savol ${index + 1} / ${questions.length}`}
               </p>
               <p className={styles.sub}>
                 {attempt.mode === 'SHADOW' ? 'Asl urinish' : modeLabel}
@@ -310,7 +285,7 @@ function Screen({ attempt, original }: Props) {
           </div>
         )}
 
-        {(attempt.mode === 'PRACTICE' || endless) && (
+        {attempt.mode === 'PRACTICE' && (
           <div className={styles.notice}>
             <Clock />
             <p>
@@ -335,28 +310,19 @@ function Screen({ attempt, original }: Props) {
           <button type="button" className={styles.secondary} disabled={index === 0} onClick={() => setIndex(index - 1)}>
             ← Oldingi
           </button>
-          {endless && last ? (
-            // Endless ends when the questions run out (D41)
-            <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish()}>
-              Yakunlash
-            </button>
-          ) : (
-            <button type="button" className={styles.primary} disabled={last} onClick={() => setIndex(index + 1)}>
-              Keyingi →
-            </button>
-          )}
+          <button type="button" className={styles.primary} disabled={last} onClick={() => setIndex(index + 1)}>
+            Keyingi →
+          </button>
         </div>
       </footer>
 
       {exit && (
         <div className={styles.scrim} onClick={() => !busy && setExit(false)}>
-          <div className={styles.sheet} role="dialog" aria-label={endless ? "To'xtatish" : 'Mashqdan chiqish'} onClick={(e) => e.stopPropagation()}>
+          <div className={styles.sheet} role="dialog" aria-label="Mashqdan chiqish" onClick={(e) => e.stopPropagation()}>
             <span className={styles.grabber} />
-            <h2 className={styles.exitTitle}>{endless ? "Endless'ni to'xtatasizmi?" : 'Mashqdan chiqasizmi?'}</h2>
+            <h2 className={styles.exitTitle}>Mashqdan chiqasizmi?</h2>
             <p className={styles.exitText}>
-              {endless
-                ? "To'xtatsangiz urinish yakunlanadi va statistika ko'rsatiladi: javoblar soni, to'g'rilari va eng yaxshi streak. Keyin xohlagan payt yangisini boshlaysiz."
-                : 'Chiqsangiz mashq yakunlangan hisoblanadi. Javob berilmagan savollar 0 ball, natija tarixda saqlanadi.'}
+              Chiqsangiz mashq yakunlangan hisoblanadi. Javob berilmagan savollar 0 ball, natija tarixda saqlanadi.
             </p>
             {error && <p className={styles.error}>{error}</p>}
             <div className={styles.nav}>
@@ -364,7 +330,7 @@ function Screen({ attempt, original }: Props) {
                 Davom etish
               </button>
               <button type="button" className={styles.primary} disabled={busy} onClick={() => void finish()}>
-                {endless ? "To'xtatish" : 'Chiqish va yakunlash'}
+                Chiqish va yakunlash
               </button>
             </div>
           </div>
