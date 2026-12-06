@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getMe, getUniversities } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import OnboardingForm from './onboarding-form';
 import styles from './onboarding.module.css';
 
@@ -24,7 +25,7 @@ export default function OnboardingPage({ searchParams }: PageProps<'/onboarding'
 
 async function Onboarding({ searchParams }: { searchParams: PageProps<'/onboarding'>['searchParams'] }) {
   const [me, { edit }] = await Promise.all([getMe(), searchParams]);
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   // "Tahrirlash" on the profile page reopens this form (D89)
   const editing = edit === '1' && me.profileCompleted;
   if (me.profileCompleted && !editing) redirect('/');

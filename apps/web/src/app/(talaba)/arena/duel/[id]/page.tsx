@@ -1,7 +1,8 @@
 import { Suspense } from 'react';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import { duelSocketOrigin, getDuel, getMe } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import DuelScreen from './duel-screen';
 import styles from '../../../../student.module.css';
 
@@ -19,7 +20,7 @@ export default function DuelPage({ params }: PageProps<'/arena/duel/[id]'>) {
 
 async function Duel({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, me] = await Promise.all([params, getMe()]);
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   const duel = await getDuel(id);
   if (!duel) notFound();
   return <DuelScreen initial={duel} socketOrigin={duelSocketOrigin()} />;

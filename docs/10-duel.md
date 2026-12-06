@@ -11,8 +11,8 @@
 - **Savollar:** start paytida server 25 ta tasodifiy nashr qilingan savolni tanlaydi va saqlaydi. Ikkalasiga bir xil savollar, bir xil tartibda, variantlar ham bir xil tartibda. Keyingi duellarda savollar takrorlanishi mumkin.
 - **Vaqt:** har savolga alohida 30 soniya. Umumiy vaqt chegarasi yo'q. Muddat serverda absolyut vaqt sifatida saqlanadi.
 - **Javob:** tanlash va yuborish alohida amal. Server qabul qilgan javob yakuniy, o'zgartirib yoki qayta yuborib bo'lmaydi. Har savolga bitta javob.
-- **Tanlash soni (D102):** har savolda nechta variant tanlash kerakligi ko'rsatiladi (`correctCount` — to'g'ri variantlar soni, qaysilari emas; bittalik savolda 1). Javob aynan shuncha variantdan iborat bo'lishi kerak: ko'p ham, kam ham server tomonidan rad etiladi (400). Ikkala o'yinchiga bir xil qoida.
-- **Ko'rsatish (D102):** birinchi javob raqibga ko'rsatilmaydi (to'g'ri-noto'g'riligi ham). Ikkalasi javob berishi bilan darhol ikkala javob va to'g'ri javob ko'rsatiladi. Bittasi javob bermasa, 30 soniyadan keyin javobsiz o'yinchi noto'g'ri hisoblanadi. Natija ikkala o'yinchiga **5 soniya** ko'rsatiladi (javob qabul qilinmaydi), keyin server keyingi savolni boshlaydi; 25-savol natijasidan keyin duel yakunlanadi.
+- **Tanlash soni (D103):** har savolda nechta variant tanlash kerakligi ko'rsatiladi (`correctCount` — to'g'ri variantlar soni, qaysilari emas; bittalik savolda 1). Javob aynan shuncha variantdan iborat bo'lishi kerak: ko'p ham, kam ham server tomonidan rad etiladi (400). Ikkala o'yinchiga bir xil qoida.
+- **Ko'rsatish (D103):** birinchi javob raqibga ko'rsatilmaydi (to'g'ri-noto'g'riligi ham). Ikkalasi javob berishi bilan darhol ikkala javob va to'g'ri javob ko'rsatiladi. Bittasi javob bermasa, 30 soniyadan keyin javobsiz o'yinchi noto'g'ri hisoblanadi. Natija ikkala o'yinchiga **5 soniya** ko'rsatiladi (javob qabul qilinmaydi), keyin server keyingi savolni boshlaydi; 25-savol natijasidan keyin duel yakunlanadi.
 - **Aloqa uzilishi:** duelni to'xtatmaydi, vaqt davom etadi. Qaytgan o'yinchi joriy savol, qolgan vaqt va o'z javobini oladi, raqibning yashirin javobini emas. Yakunlangan duel natijasini keyin ham ko'rish mumkin.
 - **Erta yakun yo'q:** duel doim 25 savoldan o'tadi.
 - **G'olib:** ko'proq to'g'ri javob. Teng bo'lsa — faqat to'g'ri javob berilgan savollardagi jami javob vaqti kamroq bo'lgan. U ham teng bo'lsa — durang. Vaqt server vaqti bilan o'lchanadi.
@@ -32,7 +32,7 @@ WAITING_FOR_OPPONENT / READY → CANCELLED  (yaratgan bekor qildi, CREATOR_CANCE
 IN_PROGRESS → COMPLETED             (25-savol natijasidan keyin yoki texnik mag'lubiyat)
 ```
 
-`IN_PROGRESS` ichida har savol ikki bosqichdan o'tadi (D102, yangi ustun yo'q):
+`IN_PROGRESS` ichida har savol ikki bosqichdan o'tadi (D103, yangi ustun yo'q):
 
 ```
 savol   (revealed_at yo'q)  → natija: ikkalasi javob berdi yoki deadline_at

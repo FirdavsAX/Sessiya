@@ -2,6 +2,7 @@ import { ForbiddenException, Inject, Injectable, Logger, Optional, ServiceUnavai
 import { randomBytes } from 'node:crypto';
 import { ENV, telegramConfig, type Env, type TelegramConfig } from '../../config/env.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { safeReturnPath } from './return-path.js';
 import { hashSessionToken, newSessionToken } from './session-token.js';
 import { SessionsService, type SessionMeta } from './sessions.service.js';
 import { TelegramBot, type InlineKeyboard, type TelegramUpdate, type TelegramUser } from './telegram-bot.js';
@@ -15,13 +16,14 @@ export const BOT_TEXT = {
   confirm:
     "Sessiya saytiga kirish so'rovi.\n\nAgar hozir saytda «Telegram orqali kirish» tugmasini o'zingiz bosgan bo'lsangiz, tasdiqlang. Aks holda bu xabarga e'tibor bermang.",
   confirmButton: '✅ Kirishni tasdiqlash',
-  confirmed: "✅ Kirish tasdiqlandi. Saytga qayting, sahifa o'zi ochiladi.",
+  confirmed: "✅ Kirish tasdiqlandi. Saytga qaytish uchun pastdagi tugmani bosing.",
   backButton: '🌐 Saytga qaytish',
   expired: 'Bu havola eskirgan. Saytda «Telegram orqali kirish» tugmasini qaytadan bosing.',
   blocked: 'Hisobingiz bloklangan.',
 };
 
-export type CheckResult = { status: 'pending' } | { status: 'gone' } | { status: 'ok'; token: string; expiresAt: Date };
+export type CheckResult = { status: 'pending' } | { status: 'gone' } | { status: 'ok'; token: string; expiresAt: Date; returnTo: string };
+export type HandoffResult = { status: 'gone' } | { status: 'ok'; token: string; expiresAt: Date; returnTo: string };
 
 /** Telegram bot login (D62). See TelegramLoginRequest in schema.prisma. */
 @Injectable()
@@ -51,14 +53,19 @@ export class TelegramLoginService implements OnApplicationBootstrap {
       .catch((err: unknown) => this.logger.error(`Telegram webhook registration failed: ${String(err)}`));
   }
 
-  /** Starts a login. The secret goes to the browser cookie, the URL opens the bot. */
-  async start(now = new Date()): Promise<{ secret: string; url: string; expiresAt: Date }> {
+  /**
+   * Starts a login. The secret goes to the browser cookie, the URL opens the
+   * bot. `returnTo` is the page the student wanted (D102); unsafe values are dropped.
+   */
+  async start(now = new Date(), returnTo?: unknown): Promise<{ secret: string; url: string; expiresAt: Date }> {
     if (!this.config) throw new ServiceUnavailableException('Telegram login is not configured');
     const secret = newSessionToken();
     const startCode = randomBytes(16).toString('base64url');
     const expiresAt = new Date(now.getTime() + LOGIN_REQUEST_TTL_MS);
     await this.prisma.telegramLoginRequest.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - 60 * 60 * 1000) } } });
-    await this.prisma.telegramLoginRequest.create({ data: { secretHash: hashSessionToken(secret), startCode, expiresAt } });
+    await this.prisma.telegramLoginRequest.create({
+      data: { secretHash: hashSessionToken(secret), startCode, expiresAt, returnTo: safeReturnPath(returnTo) },
+    });
     return { secret, url: `https://t.me/${this.config.botUsername}?start=${startCode}`, expiresAt };
   }
 
@@ -76,7 +83,31 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
     const user = await this.prisma.user.update({ where: { id: request.userId }, data: { lastLoginAt: now } });
     if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
-    return { status: 'ok', ...(await this.sessions.create(user.id, meta, now)) };
+    return { status: 'ok', ...(await this.sessions.create(user.id, meta, now)), returnTo: request.returnTo ?? '/' };
+  }
+
+  /**
+   * The bot's "Saytga qaytish" button (D102). Telegram opens it in whatever
+   * browser it likes, usually not the one that started the login, so the
+   * button carries its own one-time token. It works once, for
+   * LOGIN_REQUEST_TTL_MS after the confirmation, independently of the
+   * starting browser's cookie, and only the student who confirmed sees it.
+   */
+  async handoff(token: string, meta: SessionMeta, now = new Date()): Promise<HandoffResult> {
+    const request = await this.prisma.telegramLoginRequest.findUnique({ where: { handoffHash: hashSessionToken(token) } });
+    if (!request?.confirmedAt || !request.userId || request.handoffUsedAt) return { status: 'gone' };
+    if (request.confirmedAt.getTime() + LOGIN_REQUEST_TTL_MS <= now.getTime()) return { status: 'gone' };
+
+    const { count } = await this.prisma.telegramLoginRequest.updateMany({
+      where: { id: request.id, handoffUsedAt: null },
+      data: { handoffUsedAt: now },
+    });
+    if (count === 0) return { status: 'gone' };
+
+    const user = await this.prisma.user.update({ where: { id: request.userId }, data: { lastLoginAt: now } });
+    if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
+    const session = await this.sessions.create(user.id, meta, now);
+    return { status: 'ok', ...session, returnTo: request.returnTo ?? '/' };
   }
 
   /** Handles one webhook update: `/start <code>` and the confirm button. */
@@ -97,17 +128,17 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
     const query = update.callback_query;
     if (query?.data?.startsWith(CONFIRM_PREFIX) && !query.from.is_bot) {
-      const reply = await this.confirm(query.data.slice(CONFIRM_PREFIX.length), query.from, now);
+      const { reply, handoff } = await this.confirm(query.data.slice(CONFIRM_PREFIX.length), query.from, now);
       await this.bot.answerCallbackQuery(query.id, reply);
       if (query.message) {
-        await this.bot.editMessageText(query.message.chat.id, query.message.message_id, reply, this.backToSite(reply));
+        await this.bot.editMessageText(query.message.chat.id, query.message.message_id, reply, this.backToSite(handoff));
       }
     }
   }
 
-  private async confirm(code: string, from: TelegramUser, now: Date): Promise<string> {
+  private async confirm(code: string, from: TelegramUser, now: Date): Promise<{ reply: string; handoff?: string }> {
     const request = await this.openRequest(code, now);
-    if (!request) return BOT_TEXT.expired;
+    if (!request) return { reply: BOT_TEXT.expired };
 
     const displayName = [from.first_name, from.last_name].filter(Boolean).join(' ');
     const telegramUsername = from.username ?? null;
@@ -118,20 +149,27 @@ export class TelegramLoginService implements OnApplicationBootstrap {
       create: { telegramId: BigInt(from.id), displayName, telegramUsername },
       update: { telegramUsername },
     });
-    if (user.status !== 'ACTIVE') return BOT_TEXT.blocked;
+    if (user.status !== 'ACTIVE') return { reply: BOT_TEXT.blocked };
 
+    const handoff = newSessionToken();
     const { count } = await this.prisma.telegramLoginRequest.updateMany({
       where: { id: request.id, confirmedAt: null, expiresAt: { gt: now } },
-      data: { userId: user.id, confirmedAt: now },
+      data: { userId: user.id, confirmedAt: now, handoffHash: hashSessionToken(handoff) },
     });
-    return count === 1 ? BOT_TEXT.confirmed : BOT_TEXT.expired;
+    return count === 1 ? { reply: BOT_TEXT.confirmed, handoff } : { reply: BOT_TEXT.expired };
   }
 
-  /** After a confirmed login, a button that opens the site's login page, which finishes the sign-in. */
-  private backToSite(reply: string): InlineKeyboard | undefined {
+  /**
+   * After a confirmed login, a button that opens the site's login page with
+   * the one-time handoff token: whichever browser Telegram opens it in gets
+   * signed in and goes on to the page the student wanted (D102).
+   */
+  private backToSite(handoff: string | undefined): InlineKeyboard | undefined {
     const site = this.env.WEB_URL;
-    if (reply !== BOT_TEXT.confirmed || !site) return undefined;
-    return { inline_keyboard: [[{ text: BOT_TEXT.backButton, url: new URL('/login', site).toString() }]] };
+    if (!handoff || !site) return undefined;
+    const url = new URL('/login', site);
+    url.searchParams.set('h', handoff);
+    return { inline_keyboard: [[{ text: BOT_TEXT.backButton, url: url.toString() }]] };
   }
 
   private async openRequest(startCode: string, now: Date) {
