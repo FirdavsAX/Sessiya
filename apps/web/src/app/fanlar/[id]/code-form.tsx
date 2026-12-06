@@ -81,7 +81,7 @@ export default function CodeForm({ subjectId }: { subjectId: string }) {
         </p>
       )}
       <p id="activation-hint" className={styles.hint}>
-        Kodni to&apos;lovdan keyin admin beradi. Kod bir marta ishlatiladi.
+        Kodni to&apos;lovdan keyin admin yoki agent beradi. Kod faqat shu fanni ochadi va bir marta ishlatiladi.
       </p>
     </form>
   );

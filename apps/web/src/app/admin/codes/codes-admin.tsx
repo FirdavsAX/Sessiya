@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { adminApi, formatDate, formatPrice, type AdminCode, type SubjectOption } from "@/lib/admin";
+import { adminApi, formatDate, formatPrice, type AdminCode, type AgentOption, type SubjectOption } from "@/lib/admin";
 import { Sheet } from "../sheet";
 import { Field } from "../universities/universities-admin";
 import { Chips, PageHeader, Pill } from "../ui";
@@ -16,11 +16,12 @@ const EXPIRY = [
 ];
 
 type Tab = "unused" | "used" | "revoked";
-type Dialog = { kind: "revoke" | "expiry"; code: AdminCode } | null;
+type Dialog = { kind: "revoke" | "expiry" | "unassign" | "cancelSale"; code: AdminCode } | { kind: "assign" } | null;
 
 /**
  * Figma A·15: make N one-time codes for a subject (D72) and see which were used.
- * An unused code can be revoked, and its end date moved (D103).
+ * An unused code can be revoked, and its end date moved (D103). Codes are
+ * given to agents and taken back; a wrong agent sale is cancelled (D104).
  */
 export default function CodesAdmin() {
   const [subjects, setSubjects] = useState<SubjectOption[] | null>(null);
@@ -30,6 +31,7 @@ export default function CodesAdmin() {
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [version, setVersion] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -54,7 +56,13 @@ export default function CodesAdmin() {
     return () => {
       active = false;
     };
-  }, [subjectId]);
+  }, [subjectId, version]);
+
+  /** Loads the list again after an action that changes several codes. */
+  function reload() {
+    setDialog(null);
+    setVersion((v) => v + 1);
+  }
 
   const subject = subjects?.find((s) => s.id === subjectId);
   const all = codes?.for === subjectId ? codes.list : null;
@@ -62,6 +70,7 @@ export default function CodesAdmin() {
   const used = all?.filter((c) => c.redeemedAt) ?? [];
   const revoked = all?.filter((c) => c.revokedAt) ?? [];
   const shown = tab === "unused" ? unused : tab === "used" ? used : revoked;
+  const free = unused.filter((c) => !c.agent && !c.sales.length && !(c.expiresAt && new Date(c.expiresAt) <= new Date()));
 
   /** Puts the changed codes in place of the old ones. */
   function replace(changed: AdminCode[]) {
@@ -79,7 +88,7 @@ export default function CodesAdmin() {
   function downloadCsv() {
     if (!all || !subject) return;
     const rows = [
-      ["code", "subject", "price", "created", "expires", "revoked_at", "used_at", "used_by"],
+      ["code", "subject", "price", "created", "expires", "revoked_at", "agent", "sold_at", "sale", "used_at", "used_by"],
       ...all.map((c) => [
         c.code,
         subject.name,
@@ -87,6 +96,9 @@ export default function CodesAdmin() {
         c.createdAt,
         c.expiresAt ?? "",
         c.revokedAt ?? "",
+        c.agent?.displayName ?? "",
+        c.sales[0]?.soldAt ?? "",
+        c.sales[0] ? (c.sales[0].source === "REDEMPTION" ? "auto" : "agent") : "",
         c.redeemedAt ?? "",
         c.redeemedBy ? (c.redeemedBy.telegramUsername ? `@${c.redeemedBy.telegramUsername}` : c.redeemedBy.displayName) : "",
       ]),
@@ -140,6 +152,7 @@ export default function CodesAdmin() {
               {shown.map((c) => {
                 const open = !c.redeemedAt && !c.revokedAt;
                 const expired = open && c.expiresAt && new Date(c.expiresAt) <= new Date();
+                const sale = c.sales[0];
                 return (
                   <div key={c.id} className={`${styles.listRow} ${styles.codeRow}`}>
                     <span className={styles.listText}>
@@ -150,6 +163,11 @@ export default function CodesAdmin() {
                           formatPrice(c.priceAmount),
                           formatDate(c.createdAt),
                           c.expiresAt && `${formatDate(c.expiresAt)} gacha`,
+                          c.agent && `agent: ${c.agent.displayName}`,
+                          sale &&
+                            `sotildi ${formatDate(sale.soldAt)}${sale.source === "REDEMPTION" ? " (avtomatik)" : ""}${
+                              sale.cashConfirmedAt ? "" : ", pul tasdiqlanmagan"
+                            }`,
                           c.redeemedAt && `ishlatildi ${formatDate(c.redeemedAt, true)}`,
                           c.revokedAt && `bekor qilindi ${formatDate(c.revokedAt)}${c.revokeReason ? `: ${c.revokeReason}` : ""}`,
                         ]
@@ -165,6 +183,10 @@ export default function CodesAdmin() {
                       <Pill tone="danger">Bekor qilingan</Pill>
                     ) : expired ? (
                       <Pill tone="danger">Muddati o&apos;tgan</Pill>
+                    ) : sale ? (
+                      <Pill tone="accent">Sotilgan</Pill>
+                    ) : c.agent ? (
+                      <Pill tone="accent">Agentda</Pill>
                     ) : (
                       <Pill tone="off">Bo&apos;sh</Pill>
                     )}
@@ -178,7 +200,17 @@ export default function CodesAdmin() {
                         Muddat
                       </button>
                     )}
-                    {open && (
+                    {open && sale && (
+                      <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "cancelSale", code: c })}>
+                        Sotuvni bekor qilish
+                      </button>
+                    )}
+                    {open && !sale && c.agent && (
+                      <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "unassign", code: c })}>
+                        Qaytarib olish
+                      </button>
+                    )}
+                    {open && !sale && (
                       <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "revoke", code: c })}>
                         Bekor qilish
                       </button>
@@ -189,6 +221,11 @@ export default function CodesAdmin() {
             </div>
           )}
           <div className={styles.cardButtons}>
+            {tab === "unused" && free.length > 0 && (
+              <button type="button" className={styles.ghostWide} onClick={() => setDialog({ kind: "assign" })}>
+                Agentga berish
+              </button>
+            )}
             {tab === "unused" && unused.length > 0 && (
               <button
                 type="button"
@@ -210,6 +247,32 @@ export default function CodesAdmin() {
       </Sheet>
       <Sheet open={dialog?.kind === "expiry"} title="Kod muddati" onClose={() => setDialog(null)}>
         {dialog?.kind === "expiry" && <ExpiryForm code={dialog.code} onDone={replace} />}
+      </Sheet>
+      <Sheet open={dialog?.kind === "assign"} title="Agentga berish" onClose={() => setDialog(null)}>
+        {dialog?.kind === "assign" && <AssignForm subjectId={subjectId} free={free.length} onDone={reload} />}
+      </Sheet>
+      <Sheet open={dialog?.kind === "unassign"} title="Kodni qaytarib olish" onClose={() => setDialog(null)}>
+        {dialog?.kind === "unassign" && (
+          <ConfirmForm
+            text={`${dialog.code.code} ${dialog.code.agent?.displayName ?? "agent"}dan qaytariladi va bo'sh kodlarga qo'shiladi.`}
+            button="Qaytarib olish"
+            path="/activation-codes/unassign"
+            body={{ codeIds: [dialog.code.id] }}
+            onDone={reload}
+          />
+        )}
+      </Sheet>
+      <Sheet open={dialog?.kind === "cancelSale"} title="Sotuvni bekor qilish" onClose={() => setDialog(null)}>
+        {dialog?.kind === "cancelSale" && dialog.code.sales[0] && (
+          <ConfirmForm
+            text={`${dialog.code.code} sotuvi bekor qilinadi va pul agent hisobidan chiqadi. Kod agentda qoladi va yana sotilishi mumkin.`}
+            button="Sotuvni bekor qilish"
+            danger
+            reason
+            path={`/agent-sales/${dialog.code.sales[0].id}/cancel`}
+            onDone={reload}
+          />
+        )}
       </Sheet>
     </>
   );
@@ -350,6 +413,116 @@ function CreateCodes({
       </div>
       <button type="submit" className={styles.button} disabled={!ready || busy}>
         Kodlarni yaratish
+      </button>
+      {error && <p className={styles.error}>{error}</p>}
+    </form>
+  );
+}
+
+/** Gives the oldest N free codes of the subject to an agent. */
+function AssignForm({ subjectId, free, onDone }: { subjectId: string; free: number; onDone: () => void }) {
+  const [agents, setAgents] = useState<AgentOption[] | null>(null);
+  const [agentId, setAgentId] = useState("");
+  const [count, setCount] = useState(String(Math.min(10, free)));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const n = Number(count);
+
+  useEffect(() => {
+    let active = true;
+    void adminApi<AgentOption[]>("/agents").then((r) => {
+      if (!active) return;
+      if (r.ok) setAgents(r.data);
+      else setError(r.error);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const r = await adminApi("/activation-codes/assign", "POST", { agentId, subjectId, count: n });
+    setBusy(false);
+    if (!r.ok) return setError(r.status === 409 ? "Bo'sh kodlar yetmaydi yoki foydalanuvchi faol agent emas" : r.error);
+    onDone();
+  }
+
+  return (
+    <form className={styles.sheetForm} onSubmit={submit}>
+      <Field label="Agent">
+        <select className={styles.input} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
+          <option value="">{agents ? (agents.length ? "Tanlang" : "Agent yo'q") : "Yuklanmoqda…"}</option>
+          {agents?.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.displayName}
+              {a.telegramUsername ? ` (@${a.telegramUsername})` : ""} · qo&apos;lida {a.unsold} ta
+            </option>
+          ))}
+        </select>
+      </Field>
+      <Field label={`Soni (1–${free})`}>
+        <input
+          className={styles.input}
+          inputMode="numeric"
+          value={count}
+          onChange={(e) => setCount(e.target.value.replace(/\D/g, ""))}
+        />
+      </Field>
+      <button type="submit" className={styles.button} disabled={busy || !agentId || !(n >= 1 && n <= free)}>
+        Berish
+      </button>
+      {error && <p className={styles.error}>{error}</p>}
+    </form>
+  );
+}
+
+/** One confirm step, with a required reason when asked. */
+function ConfirmForm({
+  text,
+  button,
+  path,
+  body = {},
+  reason: withReason,
+  danger,
+  onDone,
+}: {
+  text: string;
+  button: string;
+  path: string;
+  body?: Record<string, unknown>;
+  reason?: boolean;
+  danger?: boolean;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const r = await adminApi(path, "POST", withReason ? { ...body, reason: reason.trim() } : body);
+    setBusy(false);
+    if (!r.ok) return setError(r.status === 409 ? "Kod holati o'zgargan. Sahifani yangilang" : r.error);
+    onDone();
+  }
+
+  return (
+    <form className={styles.sheetForm} onSubmit={submit}>
+      <p className={danger ? styles.noticeDanger : styles.notice}>{text}</p>
+      {withReason && (
+        <Field label="Sabab">
+          <input className={styles.input} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+      )}
+      <button
+        type="submit"
+        className={danger ? styles.buttonDanger : styles.button}
+        disabled={busy || (withReason && !reason.trim())}
+      >
+        {button}
       </button>
       {error && <p className={styles.error}>{error}</p>}
     </form>

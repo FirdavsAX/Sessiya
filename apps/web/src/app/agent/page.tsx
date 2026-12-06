@@ -1,11 +1,15 @@
 import { PageHeader } from '../admin/ui';
+import AgentCodes from './agent-codes';
 
-/** Agent panel home. Codes, sales and the report are added in the next steps (D104). */
+/** Agent panel home: the codes an admin gave to this agent (D104). */
 export default function AgentHome() {
   return (
-    <PageHeader
-      title="Agent paneli"
-      subtitle="Bu yerda sizga biriktirilgan faollashtirish kodlari, sotuvlaringiz va hisobotingiz ko'rinadi."
-    />
+    <>
+      <PageHeader
+        title="Kodlarim"
+        subtitle="Sizga berilgan faollashtirish kodlari. Pulni olganingizda kodni sotilgan deb belgilang."
+      />
+      <AgentCodes />
+    </>
   );
 }
