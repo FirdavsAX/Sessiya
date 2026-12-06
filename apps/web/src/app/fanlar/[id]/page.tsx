@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getExamActive, getMe, getSubject } from '@/lib/api';
-import AllQuestionsCard from './all-questions-card';
 import EndlessCard from './endless-card';
 import ExamCard from './exam-card';
 import { formatPrice, type SubjectView } from '@/lib/subjects';
@@ -108,9 +107,6 @@ function Opened({ subject, examActive }: { subject: SubjectView; examActive: boo
             text={`${exam.questionCount} savol · ${exam.timeLimitMinutes} daqiqa · o'tish ${exam.passPercent}%`}
             active={examActive}
           />
-        </li>
-        <li>
-          <AllQuestionsCard subjectId={subject.id} />
         </li>
         <li>
           <EndlessCard subjectId={subject.id} />

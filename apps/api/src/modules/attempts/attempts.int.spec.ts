@@ -40,6 +40,23 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
     await expect(svc.view((await db.user()).id, id)).rejects.toThrow(NotFoundException);
   });
 
+  it('no longer serves old All Questions attempts (D97)', async () => {
+    const { user, subject, single } = await setup();
+    const old = await db.prisma.testAttempt.create({
+      data: {
+        userId: user.id,
+        subjectId: subject.id,
+        mode: 'ALL_QUESTIONS',
+        configSnapshot: { totalPoints: 1.2 },
+        totalQuestions: 1,
+        maxScore: 1.2,
+        questions: { create: [{ position: 1, questionId: single.id, optionOrder: single.options.map((o) => o.id) }] },
+      },
+    });
+    await expect(svc.view(user.id, old.id)).rejects.toThrow(NotFoundException);
+    await expect(svc.finish(user.id, old.id, { answers: [] })).rejects.toThrow(NotFoundException);
+  });
+
   it('scores partial credit once and returns the same result on repeat', async () => {
     const { user, id, single, multi, ids } = await setup();
     const answers = [

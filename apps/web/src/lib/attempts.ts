@@ -1,4 +1,4 @@
-export type AttemptMode = 'ALL_QUESTIONS' | 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
+export type AttemptMode = 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
 
 export type AttemptQuestion = {
   position: number;
@@ -26,7 +26,6 @@ export type AttemptView = {
   totalQuestions: number;
   /** Practice: right/wrong and the explanation after each answer (D79) */
   instantFeedback: boolean;
-  startIndex: number;
   questions: AttemptQuestion[];
 };
 
@@ -84,7 +83,6 @@ export const MODE_LABEL: Record<AttemptMode, string> = {
   EXAM_SIMULATION: 'Imtihon',
   PRACTICE: 'Practice',
   SHADOW: 'Qayta ishlash',
-  ALL_QUESTIONS: 'Barcha savollar',
   ENDLESS: 'Endless',
 };
 
