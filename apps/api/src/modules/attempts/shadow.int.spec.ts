@@ -37,7 +37,7 @@ describe.skipIf(!url)('ShadowService (database)', () => {
     const view = await attempts.view(userId, a.id);
     const q = view.questions[0]!;
     const right = (await db.prisma.questionOption.findFirstOrThrow({ where: { questionId: q.questionId, isCorrect: true } })).id;
-    await attempts.finish(userId, a.id, { answers: [{ questionId: q.questionId, selectedOptionIds: [right], answeredAtSeconds: 0 }] });
+    await attempts.finish(userId, a.id, { answers: [{ questionId: q.questionId, selectedOptionIds: [right] }] });
     return { id: a.id, first: q.questionId, right };
   }
 

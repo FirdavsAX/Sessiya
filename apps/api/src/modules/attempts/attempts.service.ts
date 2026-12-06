@@ -17,8 +17,6 @@ export const finishSchema = z.object({
       z.object({
         questionId: z.uuid(),
         selectedOptionIds: z.array(z.uuid()).max(10),
-        /** Seconds from the start to the last choice; counted by the browser, not trusted */
-        answeredAtSeconds: z.int().min(0).max(86_400).optional(),
       }),
     )
     // Endless sends every answer in order, repeats included (D99)
@@ -418,7 +416,6 @@ export class AttemptsService {
     const now = new Date();
     const late = a.deadlineAt !== null && now.getTime() > a.deadlineAt.getTime() + GRACE_SECONDS * 1000;
     const config = a.configSnapshot as unknown as AttemptConfig;
-    const elapsed = Math.floor((now.getTime() - a.startedAt.getTime()) / 1000);
 
     const given = new Map<string, Finish['answers'][number]>();
     for (const ans of late ? [] : input.answers) {
@@ -457,10 +454,6 @@ export class AttemptsService {
           passed: scored ? (scored.passed ?? null) : null,
           // Competitive points (D83): only a passed exam adds its whole score, fractions kept
           pointsAwarded: scored?.passed ? scored.score : 0,
-          // Endless: longest run of fully correct answers in the order shown (unanswered breaks it)
-          ...(a.mode === 'ENDLESS' && scored
-            ? { bestStreak: bestStreak(scored.questions.map((q) => q.isFullyCorrect)) }
-            : {}),
         },
       });
       if (done.count === 0) return; // another request finished it first
@@ -471,7 +464,6 @@ export class AttemptsService {
         return {
           id: aq.id,
           sel: ans?.selectedOptionIds ?? [],
-          at: ans && ans.selectedOptionIds.length > 0 ? Math.min(ans.answeredAtSeconds ?? elapsed, elapsed) : null,
           score: scored?.questions[i]!.score ?? null,
           ok: scored?.questions[i]!.isFullyCorrect ?? null,
         };
@@ -479,10 +471,9 @@ export class AttemptsService {
       await tx.$executeRaw`
         UPDATE attempt_questions aq SET
           selected_option_ids = ARRAY(SELECT jsonb_array_elements_text(r.sel))::uuid[],
-          answered_at_seconds = r.at,
           score = r.score,
           is_fully_correct = r.ok
-        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, sel jsonb, at int, score numeric, ok boolean)
+        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, sel jsonb, score numeric, ok boolean)
         WHERE aq.id = r.id AND aq.attempt_id = ${a.id}::uuid`;
     }, { timeout: 15_000 });
     return this.result(await this.load(userId, attemptId));
@@ -530,16 +521,7 @@ export class AttemptsService {
       pointsAwarded: Number(a.pointsAwarded),
       passPercent: (a.configSnapshot as unknown as AttemptConfig).passPercent ?? null,
       endless:
-        a.mode === 'ENDLESS'
-          ? a.endlessAnswered !== null
-            ? { answered: a.endlessAnswered, correct: a.endlessCorrect ?? 0, bestStreak: a.bestStreak ?? 0 }
-            : {
-                // Endless before D99: counted from its question rows
-                answered: a.questions.filter((aq) => aq.selectedOptionIds.length > 0).length,
-                correct: a.questions.filter((aq) => aq.selectedOptionIds.length > 0 && aq.isFullyCorrect).length,
-                bestStreak: a.bestStreak ?? 0,
-              }
-          : null,
+        a.mode === 'ENDLESS' ? { answered: a.endlessAnswered ?? 0, correct: a.endlessCorrect ?? 0, bestStreak: a.bestStreak ?? 0 } : null,
       questions: a.questions.map((aq) => ({
         position: aq.position,
         questionId: aq.questionId,

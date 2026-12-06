@@ -101,8 +101,8 @@ export const MODE_LABEL: Record<AttemptMode, string> = {
   ENDLESS: 'Endless',
 };
 
-/** One saved answer in the browser: what was picked and when (seconds from the start). */
-export type Answer = { selected: string[]; at: number };
+/** Choices of one question, kept in the browser until finish (D95). Older drafts may still carry an `at` field; it is ignored. */
+export type Answer = { selected: string[] };
 export type Answers = Record<string, Answer>;
 
 /** Shadow only: the options chosen in the attempt it repeats (D100). */
