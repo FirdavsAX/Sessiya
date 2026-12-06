@@ -216,7 +216,7 @@ export type AdminCode = {
   code: string;
   createdAt: string;
   expiresAt: string | null;
-  /** The subject's price when the code was made (D102) */
+  /** The subject's price when the code was made (D103) */
   priceAmount: number;
   redeemedAt: string | null;
   redeemedBy: { id: string; displayName: string; telegramUsername: string | null } | null;

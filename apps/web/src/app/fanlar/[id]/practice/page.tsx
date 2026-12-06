@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getMe, getPracticeSummary, getShadowOverview, getSubject } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import PracticeSetup from './practice-setup';
 import styles from '../../../student.module.css';
 
@@ -20,7 +21,7 @@ export default function PracticePage({ params }: PageProps<'/fanlar/[id]/practic
 
 async function Practice({ params }: { params: Promise<{ id: string }> }) {
   const [{ id }, me] = await Promise.all([params, getMe()]);
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   if (!me.profileCompleted) redirect('/onboarding');
   const [subject, summary, shadow] = await Promise.all([getSubject(id), getPracticeSummary(id), getShadowOverview(id)]);
   if (!subject) notFound();

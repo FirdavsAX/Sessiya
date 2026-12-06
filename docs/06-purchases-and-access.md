@@ -20,7 +20,7 @@
 
 Uchala holatda ham `Purchase` yozuvi qoladi (hisobot uchun) va `SubjectAccess` bitta tranzaksiyada ochiladi.
 
-### Faollashtirish kodlari ✅ (D102)
+### Faollashtirish kodlari ✅ (D103)
 
 - Kod bitta fanga tegishli va bir marta ishlaydi. Talaba kodni fan sahifasida kiritadi; boshqa fanning kodi rad etiladi (422) va hech narsa yozilmaydi.
 - Kod yaratilgan paytdagi fan narxini saqlaydi; xarid summasi shu narx. Fan narxi keyin o'zgarsa, eski kodlar o'zgarmaydi.

@@ -20,7 +20,7 @@ type Dialog = { kind: "revoke" | "expiry"; code: AdminCode } | null;
 
 /**
  * Figma A·15: make N one-time codes for a subject (D72) and see which were used.
- * An unused code can be revoked, and its end date moved (D102).
+ * An unused code can be revoked, and its end date moved (D103).
  */
 export default function CodesAdmin() {
   const [subjects, setSubjects] = useState<SubjectOption[] | null>(null);

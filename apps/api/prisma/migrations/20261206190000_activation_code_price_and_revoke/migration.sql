@@ -1,5 +1,5 @@
 -- Activation codes keep the subject's price from the moment they were made,
--- and an admin can revoke an unused code (docs/06, D102).
+-- and an admin can revoke an unused code (docs/06, D103).
 
 ALTER TYPE "AdminActionType" ADD VALUE 'REVOKE_CODES';
 ALTER TYPE "AdminActionType" ADD VALUE 'EXTEND_CODE';

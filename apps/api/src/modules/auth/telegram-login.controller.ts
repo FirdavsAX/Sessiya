@@ -1,6 +1,7 @@
 import { Body, Controller, Headers, HttpCode, Inject, Logger, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
 import type { CookieOptions, Request, Response } from 'express';
 import { timingSafeEqual } from 'node:crypto';
+import { z } from 'zod';
 import { ENV, telegramConfig, type Env } from '../../config/env.js';
 import { requestMeta } from './auth.controller.js';
 import { Public } from './public.decorator.js';
@@ -24,16 +25,21 @@ export class TelegramLoginController {
   @Public()
   @Post('auth/telegram/start')
   @HttpCode(200)
-  async start(@Res({ passthrough: true }) res: Response): Promise<{ url: string }> {
-    const { secret, url } = await this.login.start();
+  async start(@Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ url: string }> {
+    // `next` is optional and only a hint: an unsafe value is dropped, never an error.
+    const next = startBodySchema.safeParse(body).data?.next;
+    const { secret, url } = await this.login.start(new Date(), next);
     res.cookie(LOGIN_COOKIE, secret, { ...LOGIN_COOKIE_OPTIONS, maxAge: LOGIN_REQUEST_TTL_MS });
     return { url };
   }
 
-  /** 202 while waiting, 204 with the session cookie when confirmed, 410 when expired or used. */
+  /**
+   * 202 while waiting, 200 with the session cookie and the page to open
+   * (D102) when confirmed, 410 when expired or used.
+   */
   @Public()
   @Post('auth/telegram/check')
-  async check(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ status: string } | void> {
+  async check(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ status: string; next?: string }> {
     const secret = readCookie(req.headers.cookie, LOGIN_COOKIE);
     const result = secret ? await this.login.check(secret, requestMeta(req)) : ({ status: 'gone' } as const);
     if (result.status === 'pending') {
@@ -46,7 +52,27 @@ export class TelegramLoginController {
       return { status: 'gone' };
     }
     res.cookie(SESSION_COOKIE, result.token, { ...SESSION_COOKIE_OPTIONS, expires: result.expiresAt });
-    res.status(204);
+    res.status(200);
+    return { status: 'ok', next: result.returnTo };
+  }
+
+  /**
+   * The bot's "Saytga qaytish" button (D102): exchanges its one-time token for
+   * a session in whatever browser Telegram opened. 200 with the page to open,
+   * 410 when the token is unknown, used or expired.
+   */
+  @Public()
+  @Post('auth/telegram/handoff')
+  async handoff(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ status: string; next?: string }> {
+    const parsed = handoffBodySchema.safeParse(body);
+    const result = parsed.success ? await this.login.handoff(parsed.data.token, requestMeta(req)) : ({ status: 'gone' } as const);
+    if (result.status === 'gone') {
+      res.status(410);
+      return { status: 'gone' };
+    }
+    res.cookie(SESSION_COOKIE, result.token, { ...SESSION_COOKIE_OPTIONS, expires: result.expiresAt });
+    res.status(200);
+    return { status: 'ok', next: result.returnTo };
   }
 
   /** Telegram calls this with the secret it was given in setWebhook. Always 200 for valid calls. */
@@ -66,6 +92,9 @@ export class TelegramLoginController {
     }
   }
 }
+
+const startBodySchema = z.object({ next: z.string().max(512).optional() }).optional();
+const handoffBodySchema = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) });
 
 function safeEqual(a: string, b: string): boolean {
   const x = Buffer.from(a);

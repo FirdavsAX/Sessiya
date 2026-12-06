@@ -26,7 +26,7 @@ export const redeemSchema = z.object({
   code: z.string().trim().min(1).max(40),
   /**
    * The subject the student is unlocking; a code of another subject is refused.
-   * Optional only while an older web build may still be open (D102).
+   * Optional only while an older web build may still be open (D103).
    */
   subjectId: z.uuid().optional(),
 });
@@ -77,7 +77,7 @@ export class CodesService {
 
   /**
    * Makes `count` new codes for the subject; one journal row for the batch.
-   * Each code keeps the subject's price of this moment (D102).
+   * Each code keeps the subject's price of this moment (D103).
    */
   create(adminId: string, subjectId: string, { count, expiresAt }: CreateCodes): Promise<AdminCode[]> {
     return this.prisma.$transaction(async (tx) => {

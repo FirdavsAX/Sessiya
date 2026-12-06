@@ -13,7 +13,7 @@ const ERRORS: Record<number, string> = {
 
 /**
  * Activation code entry (Figma S·03). The code must belong to this subject:
- * the API refuses a code of another subject (D102).
+ * the API refuses a code of another subject (D103).
  */
 export default function CodeForm({ subjectId }: { subjectId: string }) {
   const router = useRouter();

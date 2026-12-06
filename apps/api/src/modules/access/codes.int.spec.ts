@@ -77,7 +77,7 @@ describe.skipIf(!url)('CodesService (database)', () => {
     expect(blocked).toMatchObject({ status: 429 });
   });
 
-  it('refuses a code of another subject and opens nothing (D102)', async () => {
+  it('refuses a code of another subject and opens nothing (D103)', async () => {
     const [a, user, anatomy, histology] = await Promise.all([
       db.user('ADMIN', 'Admin'),
       db.user(),

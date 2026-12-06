@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { getMe } from '@/lib/api';
+import { redirectToLogin } from '@/lib/auth-redirect';
 import AdminNav from './admin-nav';
 import styles from './admin.module.css';
 
@@ -19,7 +20,7 @@ export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
 /** Only ADMIN and SUPER_ADMIN see the panel; the API checks the role again on every call. */
 async function AdminGate({ children }: { children: React.ReactNode }) {
   const me = await getMe();
-  if (!me) redirect('/login');
+  if (!me) return redirectToLogin();
   if (me.role === 'STUDENT') redirect('/');
   return (
     <div className={styles.shell}>
