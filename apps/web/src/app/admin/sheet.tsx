@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import styles from "./admin.module.css";
 
 /**
@@ -26,6 +26,17 @@ export function Sheet({
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+
+  // With cacheComponents, navigating away keeps this page mounted but hidden
+  // (React Activity). A modal <dialog> left open stays in the top layer and
+  // makes the whole document inert, so every page stops responding. Close it
+  // when the page is hidden or unmounted; onClose resets the parent's state.
+  useLayoutEffect(() => {
+    const d = ref.current;
+    return () => {
+      if (d?.open) d.close();
+    };
+  }, []);
 
   return (
     <dialog

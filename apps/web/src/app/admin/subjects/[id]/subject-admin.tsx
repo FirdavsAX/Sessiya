@@ -227,7 +227,10 @@ function Archived({
           confirmText={subject.name}
           path={`/subjects/${subject.id}`}
           method="DELETE"
-          onDone={() => router.replace("/admin/subjects/archived")}
+          onDone={() => {
+            setConfirm(false);
+            router.replace("/admin/subjects/archived");
+          }}
         />
       </Sheet>
     </>
