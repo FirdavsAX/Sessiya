@@ -14,7 +14,7 @@ export default function RankingPage({ searchParams }: PageProps<'/reyting'>) {
     <>
       <div className={styles.titleBlock}>
         <h1 className={styles.pageTitle}>Universitet reytingi</h1>
-        <p className={styles.subtitle}>Faqat o&apos;tgan imtihonlardan olingan ball bo&apos;yicha.</p>
+        <p className={styles.subtitle}>O&apos;tgan imtihonlar va yutilgan duellardan olingan ball bo&apos;yicha.</p>
       </div>
       <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
         <Ranking searchParams={searchParams} />
