@@ -33,6 +33,8 @@ export interface AttemptConfig {
   timeLimitMinutes?: number;
   /** Practice: show right/wrong and the explanation after each answer (D79) */
   instantFeedback?: boolean;
+  /** Shadow: the result it repeats, copied at start for the comparison; that attempt is deleted when this one finishes (D100) */
+  previous?: { id: string; startedAt: string; score: number; maxScore: number; scorePercent: number };
 }
 
 export interface StartAttempt {
@@ -61,7 +63,7 @@ export interface AttemptQuestionView {
   selectedOptionIds: string[];
   /** Shadow only: what the student chose in the attempt it repeats; a reminder, never preselected (D100) */
   original?: { selectedOptionIds: string[] };
-  /** Practice or Shadow with instant feedback only: the answer key, checked in the browser (D96, D98, D100). Never in an exam */
+  /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98). Never in an exam or a Shadow (D100) */
   correctOptionIds?: string[];
   explanation?: string | null;
 }
@@ -128,14 +130,10 @@ const attemptInclude = {
 } satisfies Prisma.TestAttemptInclude;
 type AttemptRow = Omit<Prisma.TestAttemptGetPayload<{ include: typeof attemptInclude }>, 'mode'> & { mode: StartAttempt['mode'] };
 
-/**
- * Feedback after each answer: Practice unless the student turned it off (D79),
- * Endless always, Shadow as its Practice was set (D100; Shadows before D100 have none).
- */
+/** Feedback after each answer: Practice unless the student turned it off (D79), Endless always. Never in a Shadow (D100). */
 function feedbackAllowed(a: { mode: StartAttempt['mode']; configSnapshot: unknown }): boolean {
   if (a.mode === 'ENDLESS') return true;
   if (a.mode === 'PRACTICE') return (a.configSnapshot as AttemptConfig).instantFeedback !== false;
-  if (a.mode === 'SHADOW') return (a.configSnapshot as AttemptConfig).instantFeedback === true;
   return false;
 }
 
@@ -263,8 +261,8 @@ export class AttemptsService {
     await this.assertCanContinue(a);
     if (a.mode === 'ENDLESS') return this.endlessView(a);
     const source = await this.sourceAnswers(a);
-    // The key goes to the browser only in Practice or Shadow with instant feedback (D96, D98, D100)
-    const withKey = (a.mode === 'PRACTICE' || a.mode === 'SHADOW') && a.status === 'IN_PROGRESS' && feedbackAllowed(a);
+    // The key goes to the browser only in Practice with instant feedback (D96, D98); a Shadow shows it in the result (D100)
+    const withKey = a.mode === 'PRACTICE' && a.status === 'IN_PROGRESS' && feedbackAllowed(a);
     return {
       id: a.id,
       subjectId: a.subjectId,
@@ -493,10 +491,11 @@ export class AttemptsService {
   /**
    * Practice keeps a summary, not a history (D100): a finished Practice or
    * Shadow adds 1 to the attempts and its score to the total, and becomes the
-   * latest result. Older Practice and Shadow results of the subject are deleted
-   * with their answers; only the attempt this one repeats stays, for the
-   * comparison on its result screen. An unfinished Shadow of an older result
-   * goes too. Unfinished and abandoned Practices are left alone.
+   * one stored result of the subject. Every other finished Practice or Shadow
+   * of the subject is deleted with its answers, the one a Shadow repeats too
+   * (its result was copied into the Shadow at start, for the comparison). An
+   * unfinished Shadow of an older result goes too. Unfinished and abandoned
+   * Practices are left alone.
    */
   private async replacePracticeResult(tx: Prisma.TransactionClient, a: AttemptRow, score: number): Promise<void> {
     const { userId, subjectId } = a;
@@ -507,12 +506,11 @@ export class AttemptsService {
       create: { userId, subjectId, attemptsCount: 1, totalScore: score, lastAttemptId: a.id },
       update: { attemptsCount: { increment: 1 }, totalScore: { increment: score }, lastAttemptId: a.id },
     });
-    const keep = a.sourceAttemptId ? [a.id, a.sourceAttemptId] : [a.id];
     await tx.testAttempt.deleteMany({
       where: {
         userId,
         subjectId,
-        id: { notIn: keep },
+        id: { not: a.id },
         OR: [{ mode: { in: ['PRACTICE', 'SHADOW'] }, status: 'COMPLETED' }, { mode: 'SHADOW', status: 'IN_PROGRESS' }],
       },
     });
@@ -520,20 +518,11 @@ export class AttemptsService {
 
   private async result(a: AttemptRow): Promise<AttemptResult> {
     if (a.status !== 'COMPLETED' && a.status !== 'EXPIRED') throw new ConflictException('Attempt is not finished');
-    const src = a.mode === 'SHADOW' && a.sourceAttemptId ? await this.prisma.testAttempt.findUnique({ where: { id: a.sourceAttemptId } }) : null;
     return {
       id: a.id,
       mode: a.mode,
       status: a.status,
-      source: src
-        ? {
-            id: src.id,
-            startedAt: src.startedAt,
-            score: Number(src.score ?? 0),
-            maxScore: Number(src.maxScore),
-            scorePercent: Number(src.scorePercent ?? 0),
-          }
-        : null,
+      source: a.mode === 'SHADOW' ? await this.shadowSource(a) : null,
       score: a.score === null ? null : Number(a.score),
       maxScore: Number(a.maxScore),
       scorePercent: a.scorePercent === null ? null : Number(a.scorePercent),
@@ -562,6 +551,17 @@ export class AttemptsService {
         explanation: aq.question.explanation,
       })),
     };
+  }
+
+  /** What a Shadow is compared with: the copy made at start (D100), or for older Shadows the attempt itself if it still exists. */
+  private async shadowSource(a: AttemptRow): Promise<AttemptResult['source']> {
+    const prev = (a.configSnapshot as unknown as AttemptConfig).previous;
+    if (prev) return { ...prev, startedAt: new Date(prev.startedAt) };
+    if (!a.sourceAttemptId) return null;
+    const src = await this.prisma.testAttempt.findUnique({ where: { id: a.sourceAttemptId } });
+    return src
+      ? { id: src.id, startedAt: src.startedAt, score: Number(src.score ?? 0), maxScore: Number(src.maxScore), scorePercent: Number(src.scorePercent ?? 0) }
+      : null;
   }
 
   /** Result of a finished attempt (history, result screen). */

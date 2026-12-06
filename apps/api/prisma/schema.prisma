@@ -514,7 +514,7 @@ model AttemptQuestion {
 
 /// Practice of one student in one subject (D100): how many Practice and Shadow
 /// attempts were finished, their scores added up, and the latest one. Only the
-/// latest attempt (and the one it repeats) is kept; older ones are deleted.
+/// latest finished attempt is kept; the others are deleted.
 model PracticeSummary {
   userId        String   @map("user_id") @db.Uuid
   subjectId     String   @map("subject_id") @db.Uuid

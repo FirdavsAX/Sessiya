@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { AccessService } from '../access/access.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AttemptsService, type AttemptConfig } from './attempts.service.js';
+import { AttemptsService } from './attempts.service.js';
 
 export interface ShadowOverview {
   /** The latest finished Practice or Shadow of the subject: the only possible source (D84, D100). null when there is none or access is closed */
@@ -11,8 +11,9 @@ export interface ShadowOverview {
 }
 
 /**
- * Practice → "Qayta ishlash": the questions of the latest Practice result again,
- * answered from scratch (D84, D100). Its result replaces that Practice result.
+ * Practice → "Qayta ishlash": the questions of the subject's one Practice result
+ * again, answered from scratch, without instant feedback (D84, D100). Its result
+ * replaces that Practice result.
  */
 @Injectable()
 export class ShadowService {
@@ -65,7 +66,6 @@ export class ShadowService {
   async start(userId: string, subjectId: string): Promise<{ id: string }> {
     const source = await this.source(userId, subjectId);
     if (!source) throw new BadRequestException('No finished Practice to repeat');
-    const config = source.configSnapshot as unknown as AttemptConfig;
     return this.attempts.startOnce(
       { userId, subjectId, mode: 'SHADOW' },
       () =>
@@ -87,8 +87,17 @@ export class ShadowService {
           optionOrders: new Map(rows.map((r) => [r.questionId, r.optionOrder])),
           sourceAttemptId: source.id,
           isSample: source.isSample,
-          // Works like that Practice: instant feedback as it was set (D100)
-          config: { totalPoints: Number(source.maxScore), instantFeedback: config.instantFeedback ?? source.mode === 'PRACTICE' },
+          // No instant feedback; the result it repeats is copied for the comparison, as that attempt is deleted at finish (D100)
+          config: {
+            totalPoints: Number(source.maxScore),
+            previous: {
+              id: source.id,
+              startedAt: source.startedAt.toISOString(),
+              score: Number(source.score ?? 0),
+              maxScore: Number(source.maxScore),
+              scorePercent: Number(source.scorePercent ?? 0),
+            },
+          },
         };
       },
     );

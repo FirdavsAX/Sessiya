@@ -12,7 +12,7 @@ export type AttemptQuestion = {
   selectedOptionIds: string[];
   /** Shadow only: what was chosen in the attempt it repeats; a reminder, never preselected (D100) */
   original?: { selectedOptionIds: string[] };
-  /** Practice or Shadow with instant feedback only: the answer key, checked in the browser (D96, D98, D100) */
+  /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98). Never in a Shadow (D100) */
   correctOptionIds?: string[];
   explanation?: string | null;
 };

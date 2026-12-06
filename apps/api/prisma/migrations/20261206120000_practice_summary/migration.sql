@@ -38,7 +38,7 @@ FROM (
 ) t
 WHERE t.rn = 1;
 
--- A Shadow may repeat a Shadow now (D100); when the attempt it repeats is
--- deleted, only the link goes.
+-- A Shadow may repeat a Shadow now (D100), and the attempt it repeats is
+-- deleted when it finishes: only the link goes.
 ALTER TABLE "test_attempts" DROP CONSTRAINT "test_attempts_source_attempt_id_fkey";
 ALTER TABLE "test_attempts" ADD CONSTRAINT "test_attempts_source_attempt_id_fkey" FOREIGN KEY ("source_attempt_id") REFERENCES "test_attempts"("id") ON DELETE SET NULL ON UPDATE CASCADE;

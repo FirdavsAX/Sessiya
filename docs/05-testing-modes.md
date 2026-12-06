@@ -81,11 +81,11 @@ Oqim:
 2. Tizim o'sha Practice savollarini, o'sha tartibda va variantlar tartibi bilan qayta chiqaradi. Savol keyin ARCHIVED bo'lgan bo'lsa ham Shadow'da ko'rsatiladi (D53).
 3. Hech qanday javob oldindan tanlanmaydi, oldingi vaqt ko'rsatilmaydi: talaba har savolga qaytadan javob beradi (D100).
 4. Har savolda oldingi urinishdagi tanlov ixcham eslatma sifatida ko'rsatiladi: "Oldingi urinishda siz B variantini tanlagansiz." Javob berilmagan bo'lsa eslatma yo'q.
-5. Shadow o'sha Practice'dagi "darhol tekshirish" sozlamasi bilan ishlaydi.
+5. Shadow'da darhol tekshirish yo'q (Practice sozlamasiga bog'liq emas); to'g'rilik yakunlangandan keyin natijada ko'rsatiladi.
 6. "Yakunlash" — Practice kabi: javoblar bitta so'rovda, backend hisoblaydi va saqlaydi, natija ekrani ochiladi va oldingi natija bilan solishtiriladi.
 7. Shadow natijasi alohida tarix emas: u Practice natijasini almashtiradi (pastda).
 
-Practice natijasi (D100) — har talaba+fan uchun xulosa: yakunlangan Practice va Shadow urinishlari soni, ularning ballari yig'indisi va oxirgi urinish statistikasi. Yangi urinish yakunlanganda soni +1, umumiy ballga qo'shiladi, oxirgi urinish almashtiriladi; eski natijalar o'chiriladi. Har savol bo'yicha xatolar soni kabi tarix saqlanmaydi. Tugallanmagan Practice yoki Shadow eski natijani o'zgartirmaydi (D49).
+Practice natijasi (D100) — har talaba+fan uchun xulosa: yakunlangan Practice va Shadow urinishlari soni, ularning ballari yig'indisi va oxirgi urinish statistikasi. Yangi urinish yakunlanganda soni +1, umumiy ballga qo'shiladi, oxirgi urinish almashtiriladi; eski natijalar o'chiriladi — bazada fan bo'yicha faqat bitta yakunlangan natija qoladi. Solishtirish uchun oldingi natija bali Shadow boshlanganda uning ichiga ko'chiriladi. Har savol bo'yicha xatolar soni kabi tarix saqlanmaydi. Tugallanmagan Practice yoki Shadow eski natijani o'zgartirmaydi (D49).
 
 Texnik qoidalar:
 - Oxirgi urinish savollarida tanlangan variant(lar) saqlanadi: keyingi Shadow eslatmasi shulardan.
