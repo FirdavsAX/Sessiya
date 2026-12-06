@@ -1,4 +1,4 @@
-import { CODE_ALPHABET, FailedAttempts, newCode, normalizeCode } from './activation-code.js';
+import { CODE_ALPHABET, codeState, FailedAttempts, maskCode, newCode, normalizeCode } from './activation-code.js';
 
 describe('activation codes', () => {
   it('makes SES-XXXX-XXXX codes without look-alike letters', () => {
@@ -31,5 +31,24 @@ describe('FailedAttempts', () => {
     expect(limiter.waitMs('u', t + 10)).toBe(15 * 60_000 - 10);
     expect(limiter.waitMs('other', t + 10)).toBe(0);
     expect(limiter.waitMs('u', t + 15 * 60_000 + 1)).toBe(0);
+  });
+
+  it('works out the state from the dates, redeemed and revoked first (D104)', () => {
+    const now = new Date('2026-12-06T12:00:00Z');
+    const past = new Date('2026-12-06T11:59:59Z');
+    const future = new Date('2026-12-07T00:00:00Z');
+    const base = { redeemedAt: null, revokedAt: null, expiresAt: null, agentId: null };
+    expect(codeState(base, false, now)).toBe('CREATED');
+    expect(codeState({ ...base, agentId: 'a' }, false, now)).toBe('ASSIGNED');
+    expect(codeState({ ...base, agentId: 'a' }, true, now)).toBe('SOLD');
+    expect(codeState({ ...base, agentId: 'a', expiresAt: future }, true, now)).toBe('SOLD');
+    expect(codeState({ ...base, agentId: 'a', expiresAt: past }, true, now)).toBe('EXPIRED');
+    expect(codeState({ ...base, expiresAt: now }, false, now)).toBe('EXPIRED');
+    expect(codeState({ ...base, revokedAt: past, expiresAt: past }, false, now)).toBe('REVOKED');
+    expect(codeState({ ...base, redeemedAt: past, expiresAt: past, agentId: 'a' }, true, now)).toBe('REDEEMED');
+  });
+
+  it('masks a code but keeps the last part for finding it', () => {
+    expect(maskCode('SES-7K2M-9QXA')).toBe('SES-••••-9QXA');
   });
 });

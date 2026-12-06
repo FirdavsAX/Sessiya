@@ -56,6 +56,10 @@ model User {
   codesCreated      ActivationCode[]       @relation("CodeCreatedBy")
   codesRedeemed     ActivationCode[]       @relation("CodeRedeemedBy")
   codesRevoked      ActivationCode[]       @relation("CodeRevokedBy")
+  codesAssigned     ActivationCode[]       @relation("CodeAgent")
+  agentSales        AgentSale[]            @relation("SaleAgent")
+  purchasedSales    AgentSale[]            @relation("SaleCustomer")
+  salesCancelled    AgentSale[]            @relation("SaleCancelledBy")
   purchasesMade     Purchase[]             @relation("PurchaseCreatedBy")
   refunds           Purchase[]             @relation("PurchaseRefundedBy")
   attempts          TestAttempt[]
@@ -227,6 +231,7 @@ model Subject {
   purchases         Purchase[]
   access            SubjectAccess[]
   codes             ActivationCode[]
+  agentSales        AgentSale[]
   attempts          TestAttempt[]
   practiceSummaries PracticeSummary[]
   duels             Duel[]
@@ -424,15 +429,63 @@ model ActivationCode {
   revokedAt    DateTime? @map("revoked_at")
   revokedById  String?   @map("revoked_by_id") @db.Uuid
   revokeReason String?   @map("revoke_reason")
+  /// The agent who holds the code now (D104); an admin assigns and takes it back
+  agentId      String?   @map("agent_id") @db.Uuid
+  assignedAt   DateTime? @map("assigned_at")
 
-  subject    Subject   @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  createdBy  User      @relation("CodeCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  redeemedBy User?     @relation("CodeRedeemedBy", fields: [redeemedById], references: [id], onDelete: Restrict)
-  revokedBy  User?     @relation("CodeRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
-  purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  subject    Subject     @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  createdBy  User        @relation("CodeCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  redeemedBy User?       @relation("CodeRedeemedBy", fields: [redeemedById], references: [id], onDelete: Restrict)
+  revokedBy  User?       @relation("CodeRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+  agent      User?       @relation("CodeAgent", fields: [agentId], references: [id], onDelete: Restrict)
+  purchase   Purchase?   @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  sales      AgentSale[]
 
   @@index([subjectId, createdAt])
+  @@index([agentId, assignedAt])
   @@map("activation_codes")
+}
+
+enum SaleSource {
+  /// The agent recorded the sale and that they received the money
+  AGENT
+  /// Written when a student redeemed a code the agent had not marked sold;
+  /// says nothing about cash until the agent confirms it
+  REDEMPTION
+}
+
+/// A sale of an agent's activation code (D104). At most one live sale per code
+/// (partial unique index on code_id WHERE cancelled_at IS NULL). The amount is
+/// the code's price snapshot. Rows are never deleted; the columns that change
+/// are each filled once: cash_confirmed_at, customer_id with redeemed_at, and
+/// cancelled_* (an admin, only before redemption).
+model AgentSale {
+  id              String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  codeId          String     @map("code_id") @db.Uuid
+  agentId         String     @map("agent_id") @db.Uuid
+  subjectId       String     @map("subject_id") @db.Uuid
+  /// Whole so'm, copied from the code
+  amount          Int
+  source          SaleSource
+  soldAt          DateTime   @default(now()) @map("sold_at")
+  note            String?
+  /// When the agent said they have the money; set with the sale for AGENT
+  cashConfirmedAt DateTime?  @map("cash_confirmed_at")
+  /// The student who redeemed the code
+  customerId      String?    @map("customer_id") @db.Uuid
+  redeemedAt      DateTime?  @map("redeemed_at")
+  cancelledAt     DateTime?  @map("cancelled_at")
+  cancelledById   String?    @map("cancelled_by_id") @db.Uuid
+  cancelReason    String?    @map("cancel_reason")
+
+  code        ActivationCode @relation(fields: [codeId], references: [id], onDelete: Restrict)
+  agent       User           @relation("SaleAgent", fields: [agentId], references: [id], onDelete: Restrict)
+  subject     Subject        @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  customer    User?          @relation("SaleCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  cancelledBy User?          @relation("SaleCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+
+  @@index([agentId, soldAt])
+  @@map("agent_sales")
 }
 
 enum AdminActionType {
@@ -442,6 +495,9 @@ enum AdminActionType {
   CREATE_CODES
   REVOKE_CODES
   EXTEND_CODE
+  ASSIGN_CODES
+  UNASSIGN_CODES
+  CANCEL_SALE
   CHANGE_ROLE
   BLOCK_USER
   UNBLOCK_USER

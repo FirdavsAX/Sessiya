@@ -38,12 +38,12 @@ describe.skipIf(!url)('CodesService (database)', () => {
     ]);
     const [c] = await codes.create(a.id, subject.id, { count: 1 });
     const typed = c.code.toLowerCase().replace(/-/g, ' ');
-    expect(await codes.redeem(user.id, { code: typed })).toEqual({ subjectId: subject.id, subjectName: subject.name });
+    expect(await codes.redeem(user.id, { code: typed, subjectId: subject.id })).toEqual({ subjectId: subject.id, subjectName: subject.name });
     expect(await access.hasAccess(user.id, subject.id)).toBe(true);
     const purchase = await db.prisma.purchase.findFirstOrThrow({ where: { userId: user.id } });
     expect(purchase).toMatchObject({ source: 'ACTIVATION_CODE', amount: 40_000, status: 'PAID' });
 
-    await expect(codes.redeem(other.id, { code: c.code })).rejects.toBeInstanceOf(ConflictException);
+    await expect(codes.redeem(other.id, { code: c.code, subjectId: subject.id })).rejects.toBeInstanceOf(ConflictException);
     const [used] = await codes.list(subject.id, { status: 'used' });
     expect(used).toMatchObject({ code: c.code, redeemedBy: { id: user.id } });
     expect(await codes.list(subject.id, { status: 'unused' })).toEqual([]);
@@ -52,7 +52,7 @@ describe.skipIf(!url)('CodesService (database)', () => {
   it('works once under parallel requests', async () => {
     const [a, subject, ...users] = await Promise.all([db.user('ADMIN', 'Admin'), db.subject(), db.user(), db.user(), db.user()]);
     const [c] = await codes.create(a.id, subject.id, { count: 1 });
-    const results = await Promise.allSettled(users.map((u) => codes.redeem(u.id, { code: c.code })));
+    const results = await Promise.allSettled(users.map((u) => codes.redeem(u.id, { code: c.code, subjectId: subject.id })));
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await db.prisma.purchase.count({ where: { subjectId: subject.id } })).toBe(1);
   });
@@ -60,8 +60,8 @@ describe.skipIf(!url)('CodesService (database)', () => {
   it('keeps the code unused when the student already has the subject', async () => {
     const [a, user, subject] = await Promise.all([db.user('ADMIN', 'Admin'), db.user(), db.subject()]);
     const [c1, c2] = await codes.create(a.id, subject.id, { count: 2 });
-    await codes.redeem(user.id, { code: c1.code });
-    await expect(codes.redeem(user.id, { code: c2.code })).rejects.toBeInstanceOf(ConflictException);
+    await codes.redeem(user.id, { code: c1.code, subjectId: subject.id });
+    await expect(codes.redeem(user.id, { code: c2.code, subjectId: subject.id })).rejects.toBeInstanceOf(ConflictException);
     expect(await db.prisma.activationCode.findUniqueOrThrow({ where: { id: c2.id } })).toMatchObject({ redeemedAt: null });
   });
 
@@ -69,11 +69,11 @@ describe.skipIf(!url)('CodesService (database)', () => {
     const [a, user, subject] = await Promise.all([db.user('ADMIN', 'Admin'), db.user(), db.subject()]);
     const [c] = await codes.create(a.id, subject.id, { count: 1, expiresAt: new Date(Date.now() + 60_000) });
     await db.prisma.activationCode.update({ where: { id: c.id }, data: { expiresAt: new Date(Date.now() - 1) } });
-    await expect(codes.redeem(user.id, { code: c.code })).rejects.toMatchObject({ status: 410 });
+    await expect(codes.redeem(user.id, { code: c.code, subjectId: subject.id })).rejects.toMatchObject({ status: 410 });
     for (let i = 0; i < 4; i++) {
-      await expect(codes.redeem(user.id, { code: 'SES-2222-2222' })).rejects.toBeInstanceOf(NotFoundException);
+      await expect(codes.redeem(user.id, { code: 'SES-2222-2222', subjectId: subject.id })).rejects.toBeInstanceOf(NotFoundException);
     }
-    const blocked = await codes.redeem(user.id, { code: 'SES-2222-2222' }).catch((e: HttpException) => e);
+    const blocked = await codes.redeem(user.id, { code: 'SES-2222-2222', subjectId: subject.id }).catch((e: HttpException) => e);
     expect(blocked).toMatchObject({ status: 429 });
   });
 

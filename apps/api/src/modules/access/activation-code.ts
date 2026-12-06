@@ -50,3 +50,25 @@ export class FailedAttempts {
     return list;
   }
 }
+
+export type CodeState = 'CREATED' | 'ASSIGNED' | 'SOLD' | 'REDEEMED' | 'EXPIRED' | 'REVOKED';
+
+/**
+ * The state of a code, worked out from its dates (no state column, no job to
+ * expire codes; D103, D104). `hasLiveSale` = a sale that is not cancelled.
+ */
+export function codeState(
+  code: { redeemedAt: Date | null; revokedAt: Date | null; expiresAt: Date | null; agentId: string | null },
+  hasLiveSale: boolean,
+  now = new Date(),
+): CodeState {
+  if (code.redeemedAt) return 'REDEEMED';
+  if (code.revokedAt) return 'REVOKED';
+  if (code.expiresAt && code.expiresAt <= now) return 'EXPIRED';
+  if (hasLiveSale) return 'SOLD';
+  if (code.agentId) return 'ASSIGNED';
+  return 'CREATED';
+}
+
+/** SES-7K2M-9QXA → SES-••••-9QXA, for codes nobody needs to type any more. */
+export const maskCode = (code: string): string => `SES-••••-${code.slice(-4)}`;

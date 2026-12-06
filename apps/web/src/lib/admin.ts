@@ -64,13 +64,18 @@ const MESSAGES: Record<number, string> = {
 };
 
 /** Calls the admin API and turns failures into a short Uzbek message for the form. */
-export async function adminApi<T>(
-  path: string,
-  method = "GET",
-  body?: unknown,
-): Promise<Result<T>> {
+export function adminApi<T>(path: string, method = "GET", body?: unknown): Promise<Result<T>> {
+  return callApi<T>(`/api/admin${path}`, method, body);
+}
+
+/** The agent panel's API (D104); same error handling as adminApi. */
+export function agentApi<T>(path: string, method = "GET", body?: unknown): Promise<Result<T>> {
+  return callApi<T>(`/api/agent${path}`, method, body);
+}
+
+async function callApi<T>(url: string, method: string, body?: unknown): Promise<Result<T>> {
   try {
-    const res = await fetch(`/api/admin${path}`, {
+    const res = await fetch(url, {
       method,
       headers:
         body === undefined ? undefined : { "content-type": "application/json" },
@@ -183,6 +188,9 @@ export type AdminActionType =
   | "CREATE_CODES"
   | "REVOKE_CODES"
   | "EXTEND_CODE"
+  | "ASSIGN_CODES"
+  | "UNASSIGN_CODES"
+  | "CANCEL_SALE"
   | "CHANGE_ROLE"
   | "BLOCK_USER"
   | "UNBLOCK_USER"
@@ -224,6 +232,33 @@ export type AdminCode = {
   redeemedBy: { id: string; displayName: string; telegramUsername: string | null } | null;
   revokedAt: string | null;
   revokeReason: string | null;
+  /** The agent who holds the code now (D104) */
+  agent: { id: string; displayName: string } | null;
+  /** The live sale, at most one */
+  sales: { id: string; source: SaleSource; soldAt: string; note: string | null; cashConfirmedAt: string | null }[];
+};
+export type SaleSource = "AGENT" | "REDEMPTION";
+export type AgentOption = { id: string; displayName: string; telegramUsername: string | null; unsold: number };
+export type CodeState = "CREATED" | "ASSIGNED" | "SOLD" | "REDEEMED" | "EXPIRED" | "REVOKED";
+export type AgentCode = {
+  id: string;
+  code: string;
+  state: CodeState;
+  subject: { id: string; name: string };
+  priceAmount: number;
+  expiresAt: string | null;
+  assignedAt: string | null;
+  redeemedAt: string | null;
+  sale: {
+    id: string;
+    source: SaleSource;
+    amount: number;
+    soldAt: string;
+    note: string | null;
+    cashConfirmedAt: string | null;
+    redeemedAt: string | null;
+  } | null;
+  customer: { displayName: string; telegramUsername: string | null } | null;
 };
 
 const MONTHS = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"];

@@ -27,6 +27,14 @@ Uchala holatda ham `Purchase` yozuvi qoladi (hisobot uchun) va `SubjectAccess` b
 - Admin ishlatilmagan kodni sabab bilan bekor qiladi (ortga qaytmaydi) yoki muddatini o'zgartiradi. Ikkalasi jurnalga yoziladi; xom kodlar jurnalga yozilmaydi.
 - Ishlatilgan, bekor qilingan yoki muddati o'tgan kod kirish bermaydi: tekshiruv faollashtirish tranzaksiyasidagi shartli yozuvda.
 
+### Agent kodlari va sotuvlar ✅ (D106)
+
+- Admin bo'sh kodlarni agentga beradi va sotilmaganlarini qaytarib oladi. Agent faqat o'ziga berilgan kodlarni ko'radi.
+- Agent pulni olganda kodni "Sotildi" deb yozadi (ixtiyoriy izoh bilan). Summani agent kiritmaydi: u kod narxi.
+- Agent sotuvni yozmagan kod ishlatilsa, sotuv avtomatik yoziladi va agent hisobiga tushadi, lekin "pul tasdiqlanmagan" bo'ladi; agent keyin "Pulni oldim" ni bosadi. Admin avtomatik sotuvlarni alohida ko'radi.
+- Sotuv yozuvi o'chirilmaydi. Xato sotuvni admin kod ishlatilmaguncha bekor qiladi (sabab bilan, jurnalga).
+- Admin tarqatgan (agentsiz) kod oldingidek ishlaydi, sotuv yozilmaydi.
+
 ## 3. To'lov provayderlariga tayyorlik ✅ (D31)
 
 - `Purchase.source`: hozir `MANUAL` va `ACTIVATION_CODE`. Click qo'shilganda kerakli maydonlar o'sha vazifada qo'shiladi; oldindan to'lov provayderi abstraksiyasi qilinmaydi.

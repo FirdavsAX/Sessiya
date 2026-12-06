@@ -9,7 +9,7 @@ import styles from '../admin/admin.module.css';
 export const metadata: Metadata = { title: 'Agent · Sessiya' };
 
 /** The agent panel menu; its pages come with the codes, sales and questions steps (D104). */
-const AGENT_MENU: NavItem[] = [{ href: '/agent', label: 'Agent paneli', hint: 'Kodlar, sotuvlar va hisobot' }];
+const AGENT_MENU: NavItem[] = [{ href: '/agent', label: 'Kodlarim', hint: 'Sotish va sotuvlar' }];
 
 // No separate Figma screens: the agent panel uses the admin panel's shell and components.
 export default function AgentLayout({ children }: LayoutProps<'/agent'>) {

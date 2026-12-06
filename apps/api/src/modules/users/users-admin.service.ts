@@ -126,6 +126,13 @@ export class UsersAdminService {
       throw new ForbiddenException('Only the super admin can remove an admin');
     }
     return this.prisma.$transaction(async (tx) => {
+      // An agent keeps no codes when the role goes: unsold ones are taken back first (D104).
+      if (target.role === 'AGENT') {
+        const held = await tx.activationCode.count({
+          where: { agentId: id, redeemedAt: null, revokedAt: null, sales: { none: { cancelledAt: null } } },
+        });
+        if (held) throw new ConflictException(`The agent still holds ${held} unsold codes; take them back first`);
+      }
       const user = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
       await logAdminAction(tx, {
         adminId: actor.id,

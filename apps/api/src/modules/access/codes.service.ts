@@ -24,11 +24,8 @@ export const createCodesSchema = z.object({
 export const listCodesSchema = z.object({ status: z.enum(['all', 'unused', 'used', 'revoked']).default('all') });
 export const redeemSchema = z.object({
   code: z.string().trim().min(1).max(40),
-  /**
-   * The subject the student is unlocking; a code of another subject is refused.
-   * Optional only while an older web build may still be open (D103).
-   */
-  subjectId: z.uuid().optional(),
+  /** The subject the student is unlocking; a code of another subject is refused (D103). */
+  subjectId: z.uuid(),
 });
 export const revokeCodesSchema = z.object({
   codeIds: z.array(z.uuid()).min(1).max(200),
@@ -58,6 +55,12 @@ const codeSelect = {
   redeemedBy: { select: { id: true, displayName: true, telegramUsername: true } },
   revokedAt: true,
   revokeReason: true,
+  agent: { select: { id: true, displayName: true } },
+  sales: {
+    where: { cancelledAt: null },
+    select: { id: true, source: true, soldAt: true, note: true, cashConfirmedAt: true },
+    take: 1,
+  },
 } satisfies Prisma.ActivationCodeSelect;
 export type AdminCode = Prisma.ActivationCodeGetPayload<{ select: typeof codeSelect }>;
 
@@ -136,12 +139,14 @@ export class CodesService {
   revoke(adminId: string, { codeIds, reason }: RevokeCodes): Promise<{ revoked: number }> {
     const ids = [...new Set(codeIds)];
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM activation_codes WHERE id = ANY(${ids}::uuid[]) ORDER BY id FOR UPDATE`;
       const now = new Date();
       const { count } = await tx.activationCode.updateMany({
-        where: { id: { in: ids }, redeemedAt: null, revokedAt: null },
+        where: { id: { in: ids }, redeemedAt: null, revokedAt: null, sales: { none: { cancelledAt: null } } },
         data: { revokedAt: now, revokedById: adminId, revokeReason: reason },
       });
-      if (count !== ids.length) throw new ConflictException('Some codes are used, revoked or missing');
+      // A sold code is not revoked: cancel the sale first, so the money is decided on purpose (D104).
+      if (count !== ids.length) throw new ConflictException('Some codes are used, sold, revoked or missing');
       const rows = await tx.activationCode.findMany({ where: { id: { in: ids } }, select: { id: true, subjectId: true } });
       const bySubject = new Map<string, typeof rows>();
       for (const r of rows) bySubject.set(r.subjectId, [...(bySubject.get(r.subjectId) ?? []), r]);
@@ -207,7 +212,7 @@ export class CodesService {
       this.failed.fail(userId);
       throw new NotFoundException('Code not found');
     }
-    if (subjectId && row.subjectId !== subjectId) {
+    if (row.subjectId !== subjectId) {
       this.failed.fail(userId);
       throw new UnprocessableEntityException('This code is for another subject');
     }
@@ -238,9 +243,42 @@ export class CodesService {
         data: { redeemedAt: purchase.paidAt, redeemedById: userId, purchaseId: purchase.id },
       });
       if (!count) throw new ConflictException('Code already used, revoked or expired');
+      await this.saleOnRedeem(tx, row.id, userId, purchase.paidAt);
       // 409 here (subject already open) rolls back, so the code stays unused.
       await openAccess(tx, userId, row.subjectId, purchase.id, 'ACTIVATION_CODE');
     });
     return { subjectId: row.subjectId, subjectName: row.subject.name };
+  }
+
+  /**
+   * An agent's code is always a sale (D104): the live sale gets the customer,
+   * or, when the agent never recorded one, a REDEMPTION sale is written for
+   * the agent. That sale does not say the cash was received. Runs after the
+   * conditional update, which holds the code's row lock, so the agent and the
+   * agent's recorded sale are read as committed.
+   */
+  private async saleOnRedeem(tx: Prisma.TransactionClient, codeId: string, userId: string, at: Date) {
+    const code = await tx.activationCode.findUniqueOrThrow({
+      where: { id: codeId },
+      select: { agentId: true, subjectId: true, priceAmount: true },
+    });
+    if (!code.agentId) return; // handed out by an admin: no agent, no sale
+    const { count } = await tx.agentSale.updateMany({
+      where: { codeId, cancelledAt: null, customerId: null },
+      data: { customerId: userId, redeemedAt: at },
+    });
+    if (count) return;
+    await tx.agentSale.create({
+      data: {
+        codeId,
+        agentId: code.agentId,
+        subjectId: code.subjectId,
+        amount: code.priceAmount,
+        source: 'REDEMPTION',
+        soldAt: at,
+        customerId: userId,
+        redeemedAt: at,
+      },
+    });
   }
 }

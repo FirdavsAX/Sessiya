@@ -106,7 +106,9 @@ export class DbFixture {
     await p.testAttempt.deleteMany({ where: { userId: users } });
     await p.adminAction.deleteMany({ where: { OR: [{ adminId: users }, { targetUserId: users }] } });
     await p.subjectAccess.deleteMany({ where: { userId: users } });
-    await p.activationCode.deleteMany({ where: { OR: [{ createdById: users }, { redeemedById: users }] } });
+    const codes = { OR: [{ createdById: users }, { redeemedById: users }, { agentId: users }] };
+    await p.agentSale.deleteMany({ where: { OR: [{ agentId: users }, { customerId: users }, { code: codes }] } });
+    await p.activationCode.deleteMany({ where: codes });
     await p.purchase.deleteMany({ where: { userId: users } });
     await p.session.deleteMany({ where: { userId: users } });
     await p.user.deleteMany({ where: { id: users } });
