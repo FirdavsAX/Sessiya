@@ -37,13 +37,12 @@ export default function CatalogList({ subjects, myGrade }: { subjects: SubjectCa
         onChange={(e) => setQuery(e.target.value)}
       />
       {grades.length > 1 && (
-        <div className={styles.chips} role="radiogroup" aria-label="Sinf">
+        <div className={styles.chips} role="group" aria-label="Sinf bo'yicha saralash">
           {[ALL, ...grades].map((g) => (
             <button
               key={g || 'all'}
               type="button"
-              role="radio"
-              aria-checked={grade === g}
+              aria-pressed={grade === g}
               className={styles.chip}
               onClick={() => setGrade(g)}
             >

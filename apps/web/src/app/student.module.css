@@ -829,7 +829,7 @@
   cursor: pointer;
 }
 
-.chip[aria-checked='true'] {
+.chip[aria-pressed='true'] {
   border-color: var(--color-primary);
   background: var(--color-primary-soft);
   color: var(--color-accent);

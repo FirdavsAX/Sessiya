@@ -51,12 +51,16 @@ export const LISTED_SUBJECT = {
 
 /**
  * School subjects a user may use for free (D112): listed subjects of the school
- * the user's profile points at. Matches nothing for a university profile.
+ * the user's profile points at. Matches nothing for a university profile or no profile.
+ * One query: the profile is joined through `universities.students`.
  */
-function freeSchoolSubjects(schoolId: string): Prisma.SubjectWhereInput {
+function freeSchoolSubjects(userId: string): Prisma.SubjectWhereInput {
   return {
     ...LISTED_SUBJECT,
-    programTerm: { isActive: true, program: { isActive: true, universityId: schoolId, university: { kind: 'SCHOOL' } } },
+    programTerm: {
+      isActive: true,
+      program: { isActive: true, university: { kind: 'SCHOOL', students: { some: { userId } } } },
+    },
   };
 }
 
@@ -81,10 +85,7 @@ export class AccessService {
 
   /** D112: a listed school subject is open to users whose profile is in that school. */
   private async hasSchoolAccess(userId: string, subjectId: string, db: Db): Promise<boolean> {
-    const profile = await db.studentProfile.findUnique({ where: { userId }, select: { universityId: true } });
-    if (!profile) return false;
-    const hit = await db.subject.count({ where: { id: subjectId, ...freeSchoolSubjects(profile.universityId) } });
-    return hit > 0;
+    return (await db.subject.count({ where: { id: subjectId, ...freeSchoolSubjects(userId) } })) > 0;
   }
 
   /**
@@ -114,10 +115,7 @@ export class AccessService {
       where: { userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], subject: OPEN_SUBJECT },
       select: { subjectId: true },
     });
-    const ids = rows.map((r) => r.subjectId);
-    const profile = await db.studentProfile.findUnique({ where: { userId }, select: { universityId: true } });
-    if (!profile) return ids;
-    const school = await db.subject.findMany({ where: freeSchoolSubjects(profile.universityId), select: { id: true } });
-    return [...new Set([...ids, ...school.map((s) => s.id)])];
+    const school = await db.subject.findMany({ where: freeSchoolSubjects(userId), select: { id: true } });
+    return [...new Set([...rows.map((r) => r.subjectId), ...school.map((s) => s.id)])];
   }
 }

@@ -119,7 +119,7 @@
 
 ## Maktab bo'limi: qaror loyihalari 📝 (Firdavs tasdig'i kutilmoqda)
 
-> Reja: `docs/11-maktab.md`. Tasdiqlangach qatorlar "Tasdiqlangan qarorlar"ga ko'chiriladi. MQ-1 javob berildi: haqiqiy maktablar alohida. **Standart** deb belgilangan joylar — javob kelguncha tanlangan taxmin (MQ-2…MQ-4).
+> Reja: `docs/11-maktab.md`. Tasdiqlangach qatorlar "Tasdiqlangan qarorlar"ga ko'chiriladi. MQ-1 javob berildi: haqiqiy maktablar alohida. MQ-2: migratsiya `feature/maktab` branchida ruxsat berildi (Firdavs, 2026-12-07); `main` va production uchun alohida ruxsat kerak. **Standart** deb belgilangan joylar — javob kelguncha tanlangan taxmin (MQ-3, MQ-4).
 
 | # | Qaror (loyiha) | Manba |
 |---|-------|-------|
@@ -154,7 +154,6 @@
 | # | Savol | Hozirgi kod |
 |---|-------|-------------|
 | XQ-1 | Exam'da vaqt tugashi yoki sahifa yopilishida yakuniy qoidalar (autosave yo'q, D95) | D80: vaqt tugab qaytmagan imtihon EXPIRED |
-| MQ-2 | Maktab migratsiyasiga ruxsat (`InstitutionKind` enum, `universities.kind`, narx CHECK `>= 0`) | Standart: ruxsatgacha migratsiya va kod PR ochilmaydi |
 | MQ-3 | Maktab o'quvchilari uchun reyting va duel yoqilsinmi? | Standart: ha, o'z maktabi ichida (D113) |
 | MQ-4 | Qaysi sinflar uchun (masalan faqat 7–11)? Telegram 13+ yosh cheklovi | Standart: admin istalgan sinfni qo'shadi; birinchi kontent 7–11 |
 

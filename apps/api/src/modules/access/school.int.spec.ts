@@ -57,6 +57,21 @@ describe.skipIf(!url)('School section (database)', () => {
     }
   });
 
+  it('closes school subjects at once when the profile moves to a university (D112)', async () => {
+    const subject = await school.subject('Physics 9', 0, true);
+    const pupil = await school.user();
+    await school.profile(pupil.id);
+    expect(await access.hasAccess(pupil.id, subject.id)).toBe(true);
+
+    const uniProfile = await uni.profile((await uni.user()).id);
+    await school.prisma.studentProfile.update({
+      where: { userId: pupil.id },
+      data: { universityId: uniProfile.universityId, programTermId: uniProfile.programTermId },
+    });
+    expect(await access.hasAccess(pupil.id, subject.id)).toBe(false);
+    expect(await access.subjectIds(pupil.id)).not.toContain(subject.id);
+  });
+
   it('keeps an unpublished or archived school subject closed', async () => {
     const [hidden, archived] = await Promise.all([school.subject('Hidden', 0, false), school.subject('Old', 0, true)]);
     await school.prisma.subject.update({ where: { id: archived.id }, data: { archivedAt: new Date() } });
