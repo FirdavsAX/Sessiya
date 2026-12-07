@@ -8,6 +8,8 @@ Har PR tavsifida yoziladi: **API deploy kerak: ha/yo'q**. "Ha" bo'lsa, PR merge 
 2. Tekshirish: vercel.com → `sessiya` loyihasi → **Deployments** → eng yuqoridagi qator **Ready** bo'lsin.
 3. Saytni oching va o'zgargan sahifani ko'ring. Xato bo'lsa: o'sha deployment → **Build Logs**.
 
+Faqat `main` deploy bo'ladi: boshqa branch va PR'lar uchun preview yaratilmaydi (`apps/web/vercel.json`, `git.deploymentEnabled`).
+
 ## API (Render) — qo'lda
 
 1. render.com → **Dashboard** → API servisi.
