@@ -26,23 +26,23 @@ const sections: LegalSection[] = [
     items: [
       "Telegram'dan: Telegram ID, foydalanuvchi nomi (username), ism va profil rasmi.",
       'Profildan: universitet, yo\'nalish, kurs va semestr.',
-      "Platformadagi faoliyat: urinishlar, javoblar, natijalar, ballar, xaridlar va kirish sessiyalari.",
-      "Bu ma'lumotlar faqat platforma ishlashi uchun (kirish, natijalar, reyting, xaridlar) ishlatiladi va uchinchi shaxslarga sotilmaydi. Reytingda ismingiz, universitetingiz va ballaringiz boshqa talabalarga ko'rinadi.",
+      "Platformadagi faoliyat: urinishlar, javoblar, natijalar, ballar, olingan fanlar va kirish sessiyalari.",
+      "Bu ma'lumotlar faqat platforma ishlashi uchun (kirish, natijalar, reyting, olingan fanlar) ishlatiladi va uchinchi shaxslarga sotilmaydi. Reytingda ismingiz, universitetingiz va ballaringiz boshqa talabalarga ko'rinadi.",
     ],
   },
   {
-    title: 'Fanlar va xaridlar',
+    title: 'Olingan fanlar',
     items: [
-      "Har bir fan alohida sotiladi. Fan ochilgach, unga kirish muddatsiz.",
+      "Har bir fan alohida olinadi. Olingan fanga kirish muddatsiz.",
       "Fan administrator orqali yoki bir martalik faollashtirish kodi bilan ochiladi. Kod faqat o'z faniga tegishli va bir marta ishlaydi.",
       "Fan arxivlansa, unga kirish vaqtincha yopilishi mumkin; fan tiklanganda kirish qaytadi.",
-      "Pulni qaytarish masalasini administrator ko'rib chiqadi.",
     ],
   },
   {
-    title: 'Kontent',
+    title: 'Savollar bazasi',
     items: [
-      "Savollar, javoblar va boshqa materiallar faqat shaxsiy tayyorgarlik uchun. Ularni nusxalash, tarqatish, sotish yoki boshqa saytlarda joylash taqiqlanadi.",
+      "Savollar bazasi ochiq ma'lumotlar asosida tayyorlangan va platformada tartiblangan holda taqdim etiladi.",
+      "Savollar, javoblar va boshqa materiallar faqat shaxsiy tayyorgarlik uchun. Ularni nusxalash, tarqatish, sotish, ekran rasmi orqali ulashish yoki boshqa sayt va kanallarda joylash taqiqlanadi.",
       "Savollar bazasi imtihonga tayyorlanishga yordam beradi, lekin haqiqiy imtihondagi savollar va natijaga kafolat berilmaydi.",
       "Savolda xato topsangiz, administratorga xabar bering.",
     ],

@@ -8,7 +8,7 @@ const sections: LegalSection[] = [
     title: 'Qanday boshlash kerak',
     items: [
       "Telegram orqali kiring, so'ng profilni to'ldiring: universitet, yo'nalish, kurs va semestr. Profilni keyin «Profil» bo'limida o'zgartirish mumkin.",
-      "Fanlar ro'yxatidan kerakli fanni tanlang. Sotib olinmagan fanda 10 ta namuna savolni sinab ko'rish mumkin.",
+      "Fanlar ro'yxatidan kerakli fanni tanlang. Olinmagan fanda 10 ta namuna savolni sinab ko'rish mumkin.",
       "Fanni ochish uchun faollashtirish kodini fan sahifasida kiriting yoki administrator bilan bog'laning.",
     ],
   },
@@ -47,7 +47,7 @@ const sections: LegalSection[] = [
   {
     title: 'Yordam',
     items: [
-      "Kirish, to'lov yoki savollardagi xato bo'yicha administrator bilan bog'laning.",
+      "Kirish, fan ochish yoki savollardagi xato bo'yicha administrator bilan bog'laning.",
     ],
   },
 ];
