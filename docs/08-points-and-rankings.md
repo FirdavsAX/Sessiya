@@ -30,7 +30,11 @@ Misollar:
 
 - Savol ko'pi bilan 1.2; ko'p javobli savolda 1.2 to'g'ri javoblar soniga teng bo'linadi, topilgan ulushlar qo'shiladi. Kasrlar saqlanadi, yaxlitlanmaydi (D83).
 - Duel (D93): faqat **g'olib** har to'liq to'g'ri javobi uchun 2.4 oladi (texnik g'alabada ham); yutqazgan va durang 0, bekor qilingan duel 0. Ball `duels.winner_points` da, yakunlanganda bir marta yoziladi. Reyting va profil: imtihon ballari + duel ballari.
-- Takroriy imtihonlar ham ball beradi; urinishlar soniga chegara yo'q (MVP, D45). Kuzatib boramiz.
+- Takroriy imtihonlar ham ball beradi, lekin cheklovlar bilan (D114, D45 o'rniga):
+  - bir fan bo'yicha **Toshkent kuni** (00:00–24:00) ichida ko'pi bilan **8 ta** o'tgan imtihon ball beradi; 9-sidan boshlab natija saqlanadi, `pointsAwarded = 0`;
+  - savol boshiga **5 soniyadan tez** yakunlangan imtihon ball bermaydi (natija saqlanadi);
+  - Duel: bir xil ikki o'yinchi (kim yaratganidan qat'i nazar) Toshkent kuni ichida ko'pi bilan **10 ta** duelda ball oladi; keyingilarida `winner_points = 0`.
+  - Cheklovlar yakunlash paytida bir marta qo'llanadi; avval yozilgan ballar o'zgarmaydi. Konstantalar: `apps/api/src/modules/profile/points-limits.ts`.
 - Ball imtihon **yakunlanganda** bir marta beriladi (imtihon davomida javob o'zgartirilishi mumkin, D29), faqat imtihon o'tgan bo'lsa. Vaqti tugaganda talaba sahifada bo'lib avtomatik yuborilgan imtihon ham shu qoida bo'yicha; talaba qaytmagan (EXPIRED) imtihon hisoblanmaydi va points bermaydi (D80).
 - O'tmagan imtihonda `pointsAwarded = 0`; natijasi `TestAttempt` da saqlanadi.
 - Faqat backend hisoblaydi va saqlaydi; frontend faqat ko'rsatadi.

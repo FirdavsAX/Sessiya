@@ -616,6 +616,30 @@ describe.skipIf(!url)('DuelService (database)', () => {
       expect((await svc.history(m.b.id))[0]).toMatchObject({ pointsAwarded: 4.8 });
     });
 
+    it('the same two players get points from at most 10 Duels a Tashkent day (D114)', async () => {
+      const m = await startedMatch();
+      // Ten Duels of this pair (B created five of them) already gave points today
+      await db.prisma.duel.createMany({
+        data: Array.from({ length: 10 }, (_, i) => ({
+          subjectId: m.subject.id,
+          creatorId: i % 2 ? m.a.id : m.b.id,
+          opponentId: i % 2 ? m.b.id : m.a.id,
+          inviteCode: `pair-limit-${m.duelId}-${i}`,
+          inviteExpiresAt: m.start,
+          status: 'COMPLETED' as const,
+          result: 'PLAYER_ONE_WON' as const,
+          winnerId: i % 2 ? m.a.id : m.b.id,
+          winnerPoints: 2.4,
+          finishedAt: m.start,
+        })),
+      });
+      const c1 = await correctOf(m.view);
+      await svc.answer(m.b.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 1000));
+      await svc.exit(m.a.id, m.duelId, at(m.start, 2000));
+      // B wins with a correct answer, but the pair is at its daily limit
+      expect(await svc.view(m.b.id, m.duelId)).toMatchObject({ outcome: 'WON', pointsAwarded: 0 });
+    });
+
     it('exit is only possible during the match', async () => {
       const { a, duelId, t0 } = await readyMatch();
       await expect(svc.exit(a.id, duelId, at(t0, 2000))).rejects.toBeInstanceOf(ConflictException);
