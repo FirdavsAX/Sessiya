@@ -1,5 +1,6 @@
 import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ENV, type Env } from './config/env.js';
 import { DuelIoAdapter } from './modules/duel/duel-io.adapter.js';
 
@@ -15,7 +16,9 @@ async function bootstrap(): Promise<void> {
   // Imported after .env is loaded: AuthModule reads the environment to decide
   // whether the dev login route exists at all.
   const { AppModule } = await import('./app.module.js');
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Do not tell everyone the API runs on Express (security audit, 2026-12-07).
+  app.disable('x-powered-by');
   // The browser reaches the API only through the Next.js /api rewrite, so
   // there is no CORS configuration.
   app.setGlobalPrefix('api');
