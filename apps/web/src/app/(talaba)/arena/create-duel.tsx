@@ -33,7 +33,7 @@ export default function CreateDuel({ subjects }: { subjects: { id: string; name:
   if (subjects.length === 0) {
     return (
       <section className={`${styles.card} ${styles.accessCard}`}>
-        <p className={styles.cardText}>Duel uchun fan ochilgan bo&apos;lishi kerak. Avval fanni faollashtiring.</p>
+        <p className={styles.cardText}>Duel faqat olingan fanlardan o&apos;ynaladi. Avval fanni oling.</p>
         <Link href="/?tab=katalog" className={styles.secondaryButton}>
           Fanlar katalogi
         </Link>
