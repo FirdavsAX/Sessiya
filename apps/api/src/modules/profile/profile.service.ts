@@ -2,9 +2,14 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { z } from 'zod';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
+/** Edition of the terms of use and platform rules (web: /shartlar, /qoidalar); bump it when they change (D111). */
+export const TERMS_VERSION = '2026-12-07';
+
 export const updateProfileSchema = z.object({
   universityId: z.uuid(),
   programTermId: z.uuid(),
+  /** The registration checkbox (D111): required until the user has accepted once. */
+  acceptTerms: z.literal(true).optional(),
 });
 export type UpdateProfile = z.infer<typeof updateProfileSchema>;
 
@@ -89,8 +94,22 @@ export class ProfileService {
     });
     if (!term) throw new BadRequestException('Term does not belong to an active university');
 
+    // Registration (the first profile) needs the terms accepted (D111); an existing profile is edited without it.
+    const user = await this.prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { termsAcceptedAt: true, profile: { select: { userId: true } } },
+    });
+    if (!input.acceptTerms && !user.termsAcceptedAt && !user.profile) {
+      throw new BadRequestException('Terms of use must be accepted');
+    }
+
     const data = { universityId: input.universityId, programTermId: input.programTermId };
-    await this.prisma.studentProfile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+    await this.prisma.$transaction([
+      this.prisma.studentProfile.upsert({ where: { userId }, create: { userId, ...data }, update: data }),
+      ...(input.acceptTerms && !user.termsAcceptedAt
+        ? [this.prisma.user.update({ where: { id: userId }, data: { termsAcceptedAt: new Date(), termsVersion: TERMS_VERSION } })]
+        : []),
+    ]);
     const view = await this.get(userId);
     if (!view) throw new NotFoundException();
     return view;

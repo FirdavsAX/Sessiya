@@ -30,5 +30,12 @@ async function Onboarding({ searchParams }: { searchParams: PageProps<'/onboardi
   const editing = edit === '1' && me.profileCompleted;
   if (me.profileCompleted && !editing) redirect('/');
   const universities = await getUniversities();
-  return <OnboardingForm displayName={me.displayName} universities={universities} redirectTo={editing ? '/profil' : '/'} />;
+  return (
+    <OnboardingForm
+      displayName={me.displayName}
+      universities={universities}
+      redirectTo={editing ? '/profil' : '/'}
+      requireTerms={!editing}
+    />
+  );
 }

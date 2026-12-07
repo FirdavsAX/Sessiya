@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import Link from 'next/link';
 import type { Option } from '@/lib/api';
 import Combobox from './combobox';
 import { Spinner } from '../spinner';
@@ -14,7 +15,7 @@ type ProgramOption = Option & { terms: Term[] };
 
 const termLabel = (t: Term) => `${t.course}-kurs ${t.semester}-semestr`;
 
-type Errors = Partial<Record<'university' | 'program' | 'term' | 'name' | 'form', string>>;
+type Errors = Partial<Record<'university' | 'program' | 'term' | 'terms' | 'name' | 'form', string>>;
 
 function initials(name: string): string {
   return name
@@ -29,10 +30,13 @@ export default function OnboardingForm({
   displayName,
   universities,
   redirectTo = '/',
+  requireTerms = false,
 }: {
   displayName: string;
   universities: Option[];
   redirectTo?: string;
+  /** Registration (D111): the terms of use and platform rules must be accepted before the profile is saved. */
+  requireTerms?: boolean;
 }) {
   const router = useRouter();
   const [name, setName] = useState(displayName);
@@ -43,8 +47,10 @@ export default function OnboardingForm({
   const [term, setTerm] = useState<Term | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [saving, setSaving] = useState(false);
+  const [accepted, setAccepted] = useState(false);
 
-  const complete = university !== null && program !== null && term !== null;
+  const termsOk = !requireTerms || accepted;
+  const complete = university !== null && program !== null && term !== null && termsOk;
 
   async function chooseUniversity(option: Option) {
     if (option.id === university?.id) return;
@@ -87,6 +93,7 @@ export default function OnboardingForm({
         university: university ? undefined : 'Universitetni tanlang',
         program: university && !program ? "Yo'nalishni tanlang" : undefined,
         term: program && !term ? 'Kurs va semestrni tanlang' : undefined,
+        terms: termsOk ? undefined : 'Davom etish uchun shartlarga rozilik bildiring',
       }));
       return;
     }
@@ -95,7 +102,11 @@ export default function OnboardingForm({
     const res = await fetch('/api/me/profile', {
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ universityId: university.id, programTermId: term.id }),
+      body: JSON.stringify({
+        universityId: university.id,
+        programTermId: term.id,
+        ...(requireTerms ? { acceptTerms: true } : {}),
+      }),
     });
     if (res.ok) {
       router.replace(redirectTo);
@@ -207,6 +218,40 @@ export default function OnboardingForm({
               {errors.term && <p className={styles.fieldError}>{errors.term}</p>}
             </div>
           </div>
+
+          {requireTerms && (
+            <div className={styles.field}>
+              <label className={styles.consent} data-error={errors.terms ? 'true' : undefined}>
+                <input
+                  type="checkbox"
+                  className={styles.checkbox}
+                  checked={accepted}
+                  aria-invalid={errors.terms ? true : undefined}
+                  aria-describedby={errors.terms ? 'terms-error' : undefined}
+                  onChange={(e) => {
+                    setAccepted(e.target.checked);
+                    setErrors((er) => ({ ...er, terms: undefined }));
+                  }}
+                />
+                <span>
+                  {/* New tab: the form keeps what the student has picked. */}
+                  <Link href="/shartlar" target="_blank" className={styles.consentLink}>
+                    Foydalanish shartlari
+                  </Link>{' '}
+                  va{' '}
+                  <Link href="/qoidalar" target="_blank" className={styles.consentLink}>
+                    Platforma qoidalari
+                  </Link>{' '}
+                  bilan tanishdim va ularga roziman
+                </span>
+              </label>
+              {errors.terms && (
+                <p id="terms-error" className={styles.fieldError}>
+                  {errors.terms}
+                </p>
+              )}
+            </div>
+          )}
         </fieldset>
 
         {errors.form && (

@@ -2,7 +2,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { loadEnv } from '../../config/env.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { ProfileService } from './profile.service.js';
+import { ProfileService, TERMS_VERSION } from './profile.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -58,16 +58,27 @@ describe.skipIf(!url)('ProfileService (database)', () => {
     await expect(profiles.listPrograms(ids.uniOff)).rejects.toBeInstanceOf(NotFoundException);
   });
 
-  it('creates and then updates the profile', async () => {
+  it('creates the profile only with the terms accepted, then updates it without them (D111)', async () => {
     expect(await profiles.get(ids.user)).toBeNull();
-    const created = await profiles.upsert(ids.user, { universityId: ids.uniA, programTermId: ids.termA });
+    await expect(profiles.upsert(ids.user, { universityId: ids.uniA, programTermId: ids.termA })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(await profiles.get(ids.user)).toBeNull();
+
+    const created = await profiles.upsert(ids.user, { universityId: ids.uniA, programTermId: ids.termA, acceptTerms: true });
     expect(created).toMatchObject({
       university: { id: ids.uniA },
       program: { id: ids.progA },
       term: { id: ids.termA, course: 1, semester: 2 },
     });
+    const accepted = await prisma.user.findUniqueOrThrow({ where: { id: ids.user } });
+    expect(accepted.termsAcceptedAt).toBeInstanceOf(Date);
+    expect(accepted.termsVersion).toBe(TERMS_VERSION);
+
     const updated = await profiles.upsert(ids.user, { universityId: ids.uniB, programTermId: ids.termB });
     expect(updated).toMatchObject({ university: { id: ids.uniB }, term: { id: ids.termB } });
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: ids.user } });
+    expect(after.termsAcceptedAt).toEqual(accepted.termsAcceptedAt);
   });
 
   it('rejects a term of another or inactive university, or an inactive term', async () => {
