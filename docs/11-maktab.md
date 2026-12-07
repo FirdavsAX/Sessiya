@@ -1,0 +1,61 @@
+# 11 — Maktab bo'limi (loyiha)
+
+> Holat: **taklif**. Qarorlar D111–D115 (`01-decisions.md`, "Maktab bo'limi: qaror loyihalari"). Ochiq savollar MQ-1…MQ-4.
+> Mavjud dastur ustuvor: yangi jadval, yangi rol va yangi servis yo'q; mavjud ekranlar va komponentlar qayta ishlatiladi.
+
+## 1. Nima bu
+
+Xayriya va marketing uchun **bepul** bo'lim: maktab → sinf → fanlar ("English 8 Advanced", "English 8 for Certificate") → izohli testlar. Hamma test rejimlari, ball, reyting va duel universitet bo'limidagidek ishlaydi.
+
+## 2. Tuzilma (D111)
+
+| Universitet | Maktab | Izoh |
+|---|---|---|
+| `universities` (`kind = UNIVERSITY`) | `universities` (`kind = SCHOOL`) | Standart: bitta "Sessiya Maktab" (MQ-1) |
+| `programs` = yo'nalish | `programs` = sinf | "7-sinf", "8-sinf" |
+| `program_terms` = kurs + semestr | bitta texnik term (1-kurs 1-semestr) | Backend o'zi yaratadi, UI'da ko'rinmaydi |
+| `subjects`, narx `>= 1` | `subjects`, narx `= 0` | Kod, grant, sotuv yo'q |
+| `questions.explanation` | xuddi shu | Izohli testlar allaqachon bor |
+
+Migratsiya (MQ-2, ruxsatdan keyin): `InstitutionKind` enum, `universities.kind NOT NULL DEFAULT 'UNIVERSITY'`, `subjects_price_amount_check` `> 0` → `>= 0`. Hammasi qo'shimcha va orqaga mos.
+
+## 3. Kim nima qiladi
+
+| | O'quvchi (D113) | Admin (D114) | Agent (D115) |
+|---|---|---|---|
+| Ro'yxatdan o'tish | Onboarding: "Maktab o'quvchisiman" → maktab → sinf | — | — |
+| Fanlar | O'z maktabi fanlari, o'z sinfi birinchi; hammasi bepul | Maktab, sinf, fan, import, savollar | — |
+| Kirish | Hisoblanadi (D112), qator yozilmaydi | Kod/grant/qaytarish rad etiladi | Kod va sotuv yo'q |
+| Savollarni tuzatish | — | Ha (D53, D109) | Faqat biriktirilgan maktab fanlarida (D108) |
+| Reyting, duel | O'z maktabi ichida (MQ-3) | — | — |
+
+## 4. Ekranlar (Figma uchun ro'yxat)
+
+Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba" tokenlari va komponentlari (`--color-primary #f28c28`, `--color-accent #97480c`, chegaralar `#eaeaea`, yashil belgi `#eaf5ee`/`#2f7d4f`).
+
+### O'quvchi
+| Kadr | Ekran | Mavjud asos | Farqi |
+|---|---|---|---|
+| M·01 | Onboarding: kimsiz? | `/onboarding` | Ikki katta tanlov kartasi: "Talabaman" (universitet, yo'nalish, kurs) va "Maktab o'quvchisiman" (sinf, bepul fanlar) |
+| M·02 | Onboarding: sinf tanlash | `/onboarding` combobox | Maktab bitta bo'lsa maktab qadami yo'q; sinflar chip-tugmalar (7–11) |
+| M·03 | Bosh sahifa | S·01/S·02 | Sarlavha "Sessiya Maktab · 8-sinf"; sinf chiplari; qidiruv; fan qatori "Bepul" yashil belgi bilan; pastki tablar o'zgarmaydi |
+| M·04 | Fan sahifasi | S·04 | Kod va namuna kartalari yo'q; yashil banner "Bepul · shu fandan N ball"; rejim kartalari darhol ochiq |
+| M·05 | Profil / reyting so'zlari | `/profil`, `/reyting` | "Maktab", "Sinf" |
+
+### Admin
+| Kadr | Ekran | Mavjud asos | Farqi |
+|---|---|---|---|
+| M·10 | Muassasa qo'shish (sheet) | A·02 + sheet | Tur segmenti: Universitet / Maktab |
+| M·11 | Maktab sahifasi | A·03 | Facts kartasida "Turi: Maktab"; "Sinflar" akkordeoni, "+ Sinf qo'shish"; semestr qatorlari yo'q |
+| M·12 | Maktab fanini qo'shish (sheet) | A·06 | Narx maydoni o'rniga "Bepul" qulflangan qator |
+| M·13 | Fanlar ro'yxati | A·05 | "Maktab" chipi, qatorda "Bepul" |
+
+### Agent
+| Kadr | Ekran | Mavjud asos | Farqi |
+|---|---|---|---|
+| M·20 | Savollar (biriktirilgan fanlar) | `/agent/savollar` | Maktab fanlari "Maktab · 8-sinf" belgisi bilan; kod/hisobot ekranlarida maktab yo'q |
+
+## 5. Ishni bo'lish (ruxsatdan keyin)
+
+1. PR: migratsiya + API (`AccessService`, admin tekshiruvlari) + testlar. API deploy kerak: ha.
+2. PR: web (onboarding, bosh sahifa, fan sahifasi, admin, agent) — Figma "04 · Maktab" tasdiqlangandan keyin.
