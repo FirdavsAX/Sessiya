@@ -50,7 +50,7 @@ const cardSelect = {
   avatarUrl: true,
   profile: {
     select: {
-      university: { select: { id: true, name: true } },
+      university: { select: { id: true, name: true, kind: true } },
       programTerm: { select: { course: true, semester: true, program: { select: { id: true, name: true } } } },
     },
   },

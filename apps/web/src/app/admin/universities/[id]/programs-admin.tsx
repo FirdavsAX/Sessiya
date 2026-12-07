@@ -65,6 +65,9 @@ export default function ProgramsAdmin({
   const [addingProgram, setAddingProgram] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // School (D114): programmes are grades, each with one hidden term; subjects are free
+  const school = university?.kind === "SCHOOL";
+
   async function saveUniversity(patch: Partial<University>) {
     const r = await adminApi<University>(`/universities/${id}`, "PATCH", patch);
     if (r.ok) setUniversity(r.data);
@@ -74,7 +77,7 @@ export default function ProgramsAdmin({
   return (
     <>
       <PageHeader
-        back={{ href: "/admin/universities", label: "Universitetlar" }}
+        back={{ href: "/admin/universities", label: "Universitetlar va maktablar" }}
         title={university?.name ?? "Universitet"}
         subtitle={university?.city}
         action={
@@ -98,6 +101,10 @@ export default function ProgramsAdmin({
       {university && (
         <div className={styles.facts}>
           <div className={styles.fact}>
+            <span>Turi</span>
+            <span>{school ? "Maktab · fanlar bepul" : "Universitet"}</span>
+          </div>
+          <div className={styles.fact}>
             <span>Slug</span>
             <code>{university.slug}</code>
           </div>
@@ -106,10 +113,10 @@ export default function ProgramsAdmin({
             <span>{university.city}</span>
           </div>
           <div className={styles.fact}>
-            <span>Talabalarga ko&apos;rinadi</span>
+            <span>{school ? "O'quvchilarga" : "Talabalarga"} ko&apos;rinadi</span>
             <Switch
               on={university.isActive}
-              label="Talabalarga ko'rinadi"
+              label="Ko'rinadi"
               onToggle={async () => {
                 const r = await saveUniversity({ isActive: !university.isActive });
                 setError(r.ok ? null : r.error);
@@ -123,22 +130,23 @@ export default function ProgramsAdmin({
       {programs && (
         <>
           <div className={styles.sectionHead}>
-            <h2 className={styles.sectionTitle}>Yo&apos;nalishlar</h2>
+            <h2 className={styles.sectionTitle}>{school ? "Sinflar" : "Yo'nalishlar"}</h2>
             <button
               type="button"
               className={styles.ghost}
               onClick={() => setAddingProgram(true)}
             >
-              + Yo&apos;nalish
+              {school ? "+ Sinf" : "+ Yo'nalish"}
             </button>
           </div>
           {programs.length === 0 && (
-            <p className={styles.muted}>Hali yo&apos;nalish yo&apos;q.</p>
+            <p className={styles.muted}>{school ? "Hali sinf yo'q." : "Hali yo'nalish yo'q."}</p>
           )}
           {programs.map((p) => (
             <ProgramCard
               key={p.id}
               universityId={id}
+              school={school}
               program={p}
               onChange={replace}
             />
@@ -149,7 +157,7 @@ export default function ProgramsAdmin({
       {university && (
         <Sheet
           open={editing}
-          title="Universitetni tahrirlash"
+          title={school ? "Maktabni tahrirlash" : "Universitetni tahrirlash"}
           onClose={() => setEditing(false)}
         >
           <UniversityForm
@@ -166,11 +174,12 @@ export default function ProgramsAdmin({
       )}
       <Sheet
         open={addingProgram}
-        title="Yangi yo'nalish"
+        title={school ? "Yangi sinf" : "Yangi yo'nalish"}
         onClose={() => setAddingProgram(false)}
       >
         <CreateProgram
           universityId={id}
+          school={school}
           onCreated={(p) => {
             setPrograms((l) =>
               [...(l ?? []), p].sort((a, b) => a.name.localeCompare(b.name)),
@@ -185,9 +194,11 @@ export default function ProgramsAdmin({
 
 function CreateProgram({
   universityId,
+  school,
   onCreated,
 }: {
   universityId: string;
+  school: boolean;
   onCreated: (p: Program) => void;
 }) {
   const [name, setName] = useState("");
@@ -214,9 +225,13 @@ function CreateProgram({
             className={styles.input}
             value={name}
             maxLength={200}
+            placeholder={school ? "Masalan: 8-sinf" : undefined}
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
+        {school && (
+          <p className={styles.muted}>Sinf yaratilishi bilan unga fan qo&apos;shish mumkin.</p>
+        )}
         <button type="submit" className={styles.button} disabled={!name.trim()}>
           Qo&apos;shish
         </button>
@@ -228,10 +243,12 @@ function CreateProgram({
 
 function ProgramCard({
   universityId,
+  school,
   program: p,
   onChange,
 }: {
   universityId: string;
+  school: boolean;
   program: Program;
   onChange: (p: Program) => void;
 }) {
@@ -267,7 +284,7 @@ function ProgramCard({
           >
             <input
               className={styles.input}
-              aria-label="Yo'nalish nomi"
+              aria-label={school ? "Sinf nomi" : "Yo'nalish nomi"}
               value={rename}
               onChange={(e) => setRename(e.target.value)}
             />
@@ -301,7 +318,7 @@ function ProgramCard({
       </div>
       {error && <p className={styles.error}>{error}</p>}
 
-      {p.terms.length === 0 ? (
+      {p.terms.length === 0 && !school ? (
         <p className={styles.muted}>
           Kurs va semestr qo&apos;shilmagan: talabalarga &quot;Tez kunda&quot;
           bo&apos;lib ko&apos;rinadi.
@@ -312,6 +329,8 @@ function ProgramCard({
             <TermRow
               key={t.id}
               term={t}
+              school={school}
+              gradeName={p.name}
               subjects={subjectsHref({
                 university: universityId,
                 program: p.id,
@@ -322,17 +341,22 @@ function ProgramCard({
           ))}
         </div>
       )}
-      <AddTerm programId={p.id} taken={p.terms} onCreated={setTerm} />
+      {!school && <AddTerm programId={p.id} taken={p.terms} onCreated={setTerm} />}
     </section>
   );
 }
 
 function TermRow({
   term: t,
+  school,
+  gradeName,
   subjects,
   onChange,
 }: {
   term: Term;
+  /** School grade (D111): the term is hidden, so no label, edit or switch of its own */
+  school: boolean;
+  gradeName: string;
   subjects: string;
   onChange: (t: Term) => void;
 }) {
@@ -384,7 +408,7 @@ function TermRow({
 
   return (
     <div className={styles.row} data-inactive={!t.isActive || undefined}>
-      <span className={styles.rowTitle}>{termLabel(t)}</span>
+      <span className={styles.rowTitle}>{school ? "Fanlar · bepul" : termLabel(t)}</span>
       <Link href={subjects} className={styles.subjectsLink}>
         Fanlar ({t.subjectCount})
       </Link>
@@ -396,28 +420,33 @@ function TermRow({
         >
           + Fan qo&apos;shish
         </button>
-        <button
-          type="button"
-          className={styles.ghost}
-          aria-label={`${termLabel(t)}ni tahrirlash`}
-          onClick={() => setEdit({ course: t.course, semester: t.semester })}
-        >
-          ✎
-        </button>
-        <StatusToggle
-          active={t.isActive}
-          onToggle={() => save({ isActive: !t.isActive })}
-        />
+        {!school && (
+          <>
+            <button
+              type="button"
+              className={styles.ghost}
+              aria-label={`${termLabel(t)}ni tahrirlash`}
+              onClick={() => setEdit({ course: t.course, semester: t.semester })}
+            >
+              ✎
+            </button>
+            <StatusToggle
+              active={t.isActive}
+              onToggle={() => save({ isActive: !t.isActive })}
+            />
+          </>
+        )}
       </div>
       {error && <span className={styles.error}>{error}</span>}
       <Sheet
         open={adding}
-        title={`Yangi fan · ${termLabel(t)}`}
+        title={`Yangi fan · ${school ? gradeName : termLabel(t)}`}
         onClose={() => setAdding(false)}
       >
         <CreateSubject
           termId={t.id}
           inSheet
+          free={school}
           onCreated={(created) => {
             onChange({ ...t, subjectCount: t.subjectCount + 1 });
             setAdding(false);

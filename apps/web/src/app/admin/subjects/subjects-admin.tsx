@@ -74,10 +74,21 @@ export default function SubjectsAdmin({
     };
   }, [query.university]);
 
+  const programList =
+    programs && programs.for === query.university ? programs.list : null;
+  const program = programList?.find((p) => p.id === query.program);
+  // A school grade has one hidden term (D111): choosing the grade chooses it
+  const isSchool =
+    universities?.find((u) => u.id === query.university)?.kind === "SCHOOL";
+  const term = isSchool
+    ? program?.terms[0]
+    : program?.terms.find((t) => t.id === query.term);
+  const termId = term?.id;
+
   useEffect(() => {
-    if (!query.term) return;
+    if (!termId) return;
     let active = true;
-    const id = query.term;
+    const id = termId;
     void adminApi<Subject[]>(`/terms/${id}/subjects`).then((r) => {
       if (!active) return;
       if (r.ok) setSubjects({ for: id, list: r.data });
@@ -86,7 +97,7 @@ export default function SubjectsAdmin({
     return () => {
       active = false;
     };
-  }, [query.term]);
+  }, [termId]);
 
   const go = (next: Query) => {
     const q = Object.fromEntries(
@@ -97,10 +108,6 @@ export default function SubjectsAdmin({
     );
   };
 
-  const programList =
-    programs && programs.for === query.university ? programs.list : null;
-  const program = programList?.find((p) => p.id === query.program);
-  const term = program?.terms.find((t) => t.id === query.term);
   const subjectList = term && subjects?.for === term.id ? subjects.list : null;
 
   const [adding, setAdding] = useState(false);
@@ -109,7 +116,7 @@ export default function SubjectsAdmin({
     <>
       <PageHeader
         title="Fanlar"
-        subtitle="Har fan alohida sotiladi va o'z sozlamalariga ega. Fan bitta kurs va semestrga tegishli."
+        subtitle="Universitet fani alohida sotiladi, maktab fani bepul. Fan bitta semestrga (maktabda sinfga) tegishli."
         action={
           <div className={styles.actions}>
             <Link href="/admin/subjects/archived" className={styles.ghostLink}>
@@ -131,7 +138,10 @@ export default function SubjectsAdmin({
       {universities && universities.length > 0 && (
         <Chips
           value={query.university ?? ""}
-          options={universities.map((u) => ({ value: u.id, label: u.name }))}
+          options={universities.map((u) => ({
+            value: u.id,
+            label: u.kind === "SCHOOL" ? `${u.name} · Maktab` : u.name,
+          }))}
           onChange={(university) => go({ university })}
         />
       )}
@@ -142,7 +152,7 @@ export default function SubjectsAdmin({
           onChange={(p) => go({ university: query.university, program: p })}
         />
       )}
-      {program && program.terms.length > 0 && (
+      {!isSchool && program && program.terms.length > 0 && (
         <Chips
           value={term?.id ?? ""}
           options={program.terms.map((t) => ({
@@ -160,10 +170,12 @@ export default function SubjectsAdmin({
       )}
       {programList?.length === 0 && (
         <p className={styles.muted}>
-          Bu universitetda hali yo&apos;nalish yo&apos;q.
+          {isSchool
+            ? "Bu maktabda hali sinf yo'q."
+            : "Bu universitetda hali yo'nalish yo'q."}
         </p>
       )}
-      {program && program.terms.length === 0 && (
+      {!isSchool && program && program.terms.length === 0 && (
         <p className={styles.muted}>
           Bu yo&apos;nalishga kurs va semestr{" "}
           <Link href={`/admin/universities/${query.university}`}>
@@ -173,7 +185,7 @@ export default function SubjectsAdmin({
         </p>
       )}
       {!query.university && universities && universities.length > 0 && (
-        <p className={styles.muted}>Universitet, yo&apos;nalish va semestrni tanlang.</p>
+        <p className={styles.muted}>Universitet, yo&apos;nalish va semestrni (maktabda sinfni) tanlang.</p>
       )}
 
       {error && <p className={styles.error}>{error}</p>}
@@ -182,7 +194,9 @@ export default function SubjectsAdmin({
         (subjectList === null ? (
           <Loading size={32} />
         ) : subjectList.length === 0 ? (
-          <p className={styles.muted}>Bu semestrda hali fan yo&apos;q.</p>
+          <p className={styles.muted}>
+            {isSchool ? "Bu sinfda hali fan yo'q." : "Bu semestrda hali fan yo'q."}
+          </p>
         ) : (
           <div className={styles.listRows}>
             {subjectList.map((s) => (
@@ -190,7 +204,7 @@ export default function SubjectsAdmin({
                 key={s.id}
                 href={`/admin/subjects/${s.id}`}
                 title={s.name}
-                meta={[s.code, formatPrice(s.priceAmount), `${s.questionCount} savol`]
+                meta={[s.code, isSchool ? "Bepul" : formatPrice(s.priceAmount), `${s.questionCount} savol`]
                   .filter(Boolean)
                   .join(" · ")}
                 pill={
@@ -208,12 +222,13 @@ export default function SubjectsAdmin({
       {term && (
         <Sheet
           open={adding}
-          title={`Yangi fan · ${termLabel(term)}`}
+          title={`Yangi fan · ${isSchool ? (program?.name ?? "") : termLabel(term)}`}
           onClose={() => setAdding(false)}
         >
           <CreateSubject
             termId={term.id}
             inSheet
+            free={isSchool}
             onCreated={(s) => {
               setAdding(false);
               router.push(`/admin/subjects/${s.id}`);
@@ -229,8 +244,11 @@ export function CreateSubject({
   termId,
   onCreated,
   inSheet = false,
+  free = false,
 }: {
   termId: string;
+  /** School subject (D114): no price field, always free */
+  free?: boolean;
   onCreated: (s: Subject) => void;
   /** Inside a Sheet: no card frame or title, fields stacked */
   inSheet?: boolean;
@@ -240,14 +258,14 @@ export function CreateSubject({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const amount = Number(price);
-  const ready = name.trim() !== "" && Number.isInteger(amount) && amount > 0;
+  const ready = name.trim() !== "" && (free || (Number.isInteger(amount) && amount > 0));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     const r = await adminApi<Subject>(`/terms/${termId}/subjects`, "POST", {
       name,
-      priceAmount: amount,
+      priceAmount: free ? 0 : amount,
     });
     setBusy(false);
     if (!r.ok)
@@ -272,14 +290,20 @@ export function CreateSubject({
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <Field label="Narx (so'm)" small={!inSheet}>
-          <input
-            className={styles.input}
-            inputMode="numeric"
-            value={price}
-            onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
-          />
-        </Field>
+        {free ? (
+          <Field label="Narx" small={!inSheet}>
+            <input className={styles.input} value="Bepul (maktab fani)" disabled readOnly />
+          </Field>
+        ) : (
+          <Field label="Narx (so'm)" small={!inSheet}>
+            <input
+              className={styles.input}
+              inputMode="numeric"
+              value={price}
+              onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
+            />
+          </Field>
+        )}
         <button
           type="submit"
           className={styles.button}

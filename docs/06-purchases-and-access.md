@@ -6,7 +6,7 @@
 
 - ✅ Har fan alohida sotiladi (D10). Narxni admin belgilaydi (so'mda).
 - ✅ Kirish muddatsiz (D16).
-- ✅ "Talaba bu fanga kira oladimi?" savoliga faqat `SubjectAccess` jadvali javob beradi.
+- ✅ "Talaba bu fanga kira oladimi?" savoliga faqat `SubjectAccess` jadvali javob beradi. **Yagona istisno — maktab fanlari (D112, loyiha, `feature/maktab`)**: profili o'sha maktabda bo'lgan foydalanuvchiga `AccessService` da hisoblanadi, qator yozilmaydi; kod, grant, qaytarish va sotuv yo'q.
 - ✅ Talaba istalgan fanni sotib oladi, kursi yoki yo'nalishidan qat'i nazar (D34).
 - Sotib olinmagan fanda talaba fan sahifasini, savollar sonini va mavzularni ko'radi, hamda Practice'da 10 ta namuna savolni ishlay oladi (D37, 05-hujjat).
 

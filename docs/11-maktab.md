@@ -1,6 +1,6 @@
 # 11 — Maktab bo'limi (loyiha)
 
-> Holat: **taklif**. Qarorlar D111–D115 (`01-decisions.md`, "Maktab bo'limi: qaror loyihalari"). Ochiq savollar MQ-2…MQ-4 (MQ-1: haqiqiy maktablar alohida).
+> Holat: **`feature/maktab` branchida amalga oshirildi, Firdavs lokal sinovi kutilmoqda** (`main`ga merge qilinmagan, production'ga chiqmagan). Qarorlar D111–D115 (`01-decisions.md`, "Maktab bo'limi: qaror loyihalari"). Ochiq savollar MQ-2…MQ-4 (MQ-1: haqiqiy maktablar alohida).
 > Mavjud dastur ustuvor: yangi jadval, yangi rol va yangi servis yo'q; mavjud ekranlar va komponentlar qayta ishlatiladi.
 
 ## 1. Nima bu
@@ -55,7 +55,12 @@ Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba
 |---|---|---|---|
 | M·20 | Savollar (biriktirilgan fanlar) | `/agent/savollar` | Maktab fanlari "Maktab · 8-sinf" belgisi bilan; kod/hisobot ekranlarida maktab yo'q |
 
-## 5. Ishni bo'lish (ruxsatdan keyin)
+## 5. Lokal sinash
 
-1. PR: migratsiya + API (`AccessService`, admin tekshiruvlari) + testlar. API deploy kerak: ha.
-2. PR: web (onboarding, bosh sahifa, fan sahifasi, admin, agent) — Figma "04 · Maktab" tasdiqlangandan keyin.
+1. `git fetch origin && git checkout feature/maktab && pnpm install`
+2. Lokal bazaga migratsiya: `pnpm db:migrate` (yangi `20261208000000_school_section`, faqat qo'shimcha).
+3. `pnpm dev`, dev login bilan admin sifatida kiring → **Universitetlar va maktablar** → "+ Qo'shish" → Turi: Maktab, faol qiling.
+4. Maktab sahifasida "+ Sinf" (masalan "8-sinf") → "+ Fan qo'shish" (narx yo'q) → savollarni import qiling va nashr qiling.
+5. Boshqa dev foydalanuvchi bilan kiring → onboarding'da "Maktab o'quvchisiman" → maktab → sinf → bosh sahifada bepul fanlar.
+
+Figma "04 · Maktab" hali chizilmagan (Figma ulanishi kutilmoqda); web hozircha mavjud komponentlardan yig'ilgan.

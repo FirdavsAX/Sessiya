@@ -65,8 +65,10 @@ export default function SubjectAdmin({
         </Link>
         <h1 className={styles.title}>{subject.name}</h1>
         <p className={styles.muted}>
-          {subject.university.name} · {subject.term.program.name} ·{" "}
-          {termLabel(subject.term)}
+          {subject.university.name} · {subject.term.program.name}
+          {subject.university.kind === "SCHOOL"
+            ? " · Maktab fani, bepul"
+            : ` · ${termLabel(subject.term)}`}
         </p>
       </div>
 
@@ -117,7 +119,7 @@ function Active({
           </div>
         </div>
       </section>
-      <Details subject={subject} onChange={merge} />
+      <Details free={subject.university.kind === "SCHOOL"} subject={subject} onChange={merge} />
       <Settings subject={subject} onChange={merge} />
 
       <div className={styles.dangerZone}>
@@ -361,9 +363,12 @@ function Publish({
 
 function Details({
   subject: s,
+  free = false,
   onChange,
 }: {
   subject: Subject;
+  /** School subject (D114): the price stays 0 and is not editable */
+  free?: boolean;
   onChange: (s: Subject) => void;
 }) {
   const [form, setForm] = useState({
@@ -375,7 +380,7 @@ function Details({
   const { patch, error, saved, busy } = usePatch(s.id, onChange);
   const amount = Number(form.price);
   const ready =
-    form.name.trim() !== "" && Number.isInteger(amount) && amount > 0;
+    form.name.trim() !== "" && (free || (Number.isInteger(amount) && amount > 0));
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -383,7 +388,7 @@ function Details({
       name: form.name,
       code: form.code,
       description: form.description,
-      priceAmount: amount,
+      ...(free ? {} : { priceAmount: amount }),
     });
   }
 
@@ -412,7 +417,8 @@ function Details({
           <input
             className={styles.input}
             inputMode="numeric"
-            value={form.price}
+            disabled={free}
+            value={free ? "Bepul" : form.price}
             onChange={(e) =>
               setForm({ ...form, price: e.target.value.replace(/\D/g, "") })
             }

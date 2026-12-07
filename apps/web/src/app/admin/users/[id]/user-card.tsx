@@ -124,7 +124,11 @@ export default function UserCardAdmin({
           <div>
             <div className={styles.listTitle}>{card.displayName}</div>
             <div className={styles.listMeta}>
-              {p ? `${p.university.name} · ${p.programTerm.program.name} · ${termLabel(p.programTerm)}` : "Profil to'ldirilmagan"}
+              {p
+                ? p.university.kind === "SCHOOL"
+                  ? `${p.university.name} · ${p.programTerm.program.name} · o'quvchi`
+                  : `${p.university.name} · ${p.programTerm.program.name} · ${termLabel(p.programTerm)}`
+                : "Profil to'ldirilmagan"}
             </div>
           </div>
         </div>
@@ -388,7 +392,8 @@ function GrantForm({ userId, preset, onDone }: { userId: string; preset?: string
     let active = true;
     void adminApi<SubjectOption[]>("/subjects").then((r) => {
       if (!active) return;
-      if (r.ok) setSubjects(r.data);
+      // School subjects are free: no codes or grants (D112)
+      if (r.ok) setSubjects(r.data.filter((s) => !s.isFree));
       else setError(r.error);
     });
     return () => {

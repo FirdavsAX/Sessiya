@@ -5,6 +5,8 @@ export type University = {
   slug: string;
   name: string;
   city: string;
+  /** D111: chosen when created, never changed */
+  kind: "UNIVERSITY" | "SCHOOL";
   isActive: boolean;
 };
 export type Term = {
@@ -63,7 +65,7 @@ export type SubjectDetail = Subject & {
     semester: number;
     program: { id: string; name: string };
   };
-  university: { id: string; name: string };
+  university: { id: string; name: string; kind: "UNIVERSITY" | "SCHOOL" };
 };
 
 export type Result<T> =
@@ -235,7 +237,7 @@ export type UserCard = AdminUser & {
   telegramId: string | null;
   avatarUrl: string | null;
   profile: {
-    university: { id: string; name: string };
+    university: { id: string; name: string; kind: "UNIVERSITY" | "SCHOOL" };
     programTerm: { course: number; semester: number; program: { id: string; name: string } };
   } | null;
   purchases: CardPurchase[];
@@ -248,6 +250,8 @@ export type SubjectOption = {
   code: string | null;
   priceAmount: number;
   place: string;
+  /** School subject (D111): left out of code and grant pickers */
+  isFree: boolean;
 };
 export type AdminCode = {
   id: string;
@@ -385,7 +389,13 @@ export type AdminQuestion = {
   options: { id: string; position: number; text: string; isCorrect: boolean }[];
 };
 /** A subject whose questions an agent may fix (D108). */
-export type AgentSubjectRow = { subject: { id: string; name: string }; label: string; assignedAt: string };
+export type AgentSubjectRow = {
+  subject: { id: string; name: string };
+  label: string;
+  /** School subject (D115): fixed like any other, never sold */
+  isFree: boolean;
+  assignedAt: string;
+};
 export type QuestionPage = {
   items: AdminQuestion[];
   total: number;

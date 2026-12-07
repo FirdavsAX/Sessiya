@@ -34,7 +34,7 @@ async function Subject({ params }: { params: Promise<{ id: string }> }) {
   return (
     <div className={styles.shell}>
       <header className={styles.topBar}>
-        <Link href={subject.hasAccess ? '/?tab=mening' : '/?tab=katalog'} className={styles.back}>
+        <Link href={subject.isFree ? '/' : subject.hasAccess ? '/?tab=mening' : '/?tab=katalog'} className={styles.back}>
           <Image src="/icons/back.svg" width={20} height={20} alt="Orqaga" unoptimized />
           <span className={styles.backText}>
             <span className={styles.backTitle}>{subject.name}</span>
@@ -91,10 +91,11 @@ function Opened({ subject, examActive }: { subject: SubjectView; examActive: boo
   const { exam } = subject;
   return (
     <>
-      <Title subject={subject} line={meta(`${subject.questionCount} savol`)} />
+      <Title subject={subject} line={meta(subject.isFree && subject.programName, `${subject.questionCount} savol`)} />
       <p className={styles.owned}>
         <Image src="/icons/check.svg" width={16} height={16} alt="" unoptimized />
-        Sizda bor
+        {/* School subject (D113): free, no code or price */}
+        {subject.isFree ? 'Bepul · barcha rejimlar ochiq' : 'Sizda bor'}
       </p>
       <div className={styles.sectionHead}>
         <h2>Rejimni tanlang</h2>

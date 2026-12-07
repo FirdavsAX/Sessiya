@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { getCatalog, getMySubjects } from '@/lib/api';
+import { getCatalog, getMySubjects, getProfile } from '@/lib/api';
 import { meta } from '../student-ui';
 import CatalogList from './catalog-list';
 import styles from '../student.module.css';
@@ -22,7 +22,9 @@ export default function SubjectsPage({ searchParams }: PageProps<'/'>) {
 }
 
 async function Subjects({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { tab } = await searchParams;
+  const [{ tab }, profile] = await Promise.all([searchParams, getProfile()]);
+  // School pupil (D113): every subject is free, so one list instead of "Mening fanlarim / Katalog"
+  if (profile?.university.kind === 'SCHOOL') return <SchoolSubjects school={profile.university.name} grade={profile.program.name} />;
   // Fetch only what the tab needs; with no tab, "my subjects" decides the start tab.
   const mine = tab === 'katalog' ? [] : await getMySubjects();
   // A student without subjects starts on the catalog.
@@ -51,6 +53,17 @@ async function Catalog() {
     <>
       <CatalogList subjects={subjects} />
       <p className={styles.note}>Har fan alohida sotiladi. Kirish muddatsiz.</p>
+    </>
+  );
+}
+
+async function SchoolSubjects({ school, grade }: { school: string; grade: string }) {
+  const subjects = await getCatalog();
+  return (
+    <>
+      <p className={styles.subtitle}>{meta(school, grade)}</p>
+      <CatalogList subjects={subjects} myGrade={grade} />
+      <p className={styles.note}>Maktab fanlari bepul. Har testda izoh bor.</p>
     </>
   );
 }

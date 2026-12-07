@@ -7,11 +7,24 @@ import { formatPrice, type SubjectCard } from '@/lib/subjects';
 import { Badge, meta } from '../student-ui';
 import styles from '../student.module.css';
 
-/** Catalog rows with a name search (Figma S·02). */
-export default function CatalogList({ subjects }: { subjects: SubjectCard[] }) {
+const ALL = '';
+
+/**
+ * Catalog rows with a name search (Figma S·02). For a school pupil (D113) `myGrade`
+ * adds grade chips: the pupil's own grade first and chosen, other grades stay open.
+ */
+export default function CatalogList({ subjects, myGrade }: { subjects: SubjectCard[]; myGrade?: string }) {
   const [query, setQuery] = useState('');
+  const grades =
+    myGrade === undefined
+      ? []
+      : [...new Set(subjects.map((s) => s.programName))].sort((a, b) =>
+          a === myGrade ? -1 : b === myGrade ? 1 : a.localeCompare(b, 'uz', { numeric: true }),
+        );
+  const [grade, setGrade] = useState(myGrade !== undefined && grades.includes(myGrade) ? myGrade : ALL);
   const q = query.trim().toLocaleLowerCase('uz');
-  const shown = q ? subjects.filter((s) => s.name.toLocaleLowerCase('uz').includes(q)) : subjects;
+  const inGrade = grade === ALL ? subjects : subjects.filter((s) => s.programName === grade);
+  const shown = q ? inGrade.filter((s) => s.name.toLocaleLowerCase('uz').includes(q)) : inGrade;
 
   return (
     <>
@@ -23,8 +36,24 @@ export default function CatalogList({ subjects }: { subjects: SubjectCard[] }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+      {grades.length > 1 && (
+        <div className={styles.chips} role="radiogroup" aria-label="Sinf">
+          {[ALL, ...grades].map((g) => (
+            <button
+              key={g || 'all'}
+              type="button"
+              role="radio"
+              aria-checked={grade === g}
+              className={styles.chip}
+              onClick={() => setGrade(g)}
+            >
+              {g || 'Hammasi'}
+            </button>
+          ))}
+        </div>
+      )}
       {shown.length === 0 ? (
-        <p className={styles.empty}>{subjects.length === 0 ? "Universitetingizda hali fan yo'q." : 'Hech narsa topilmadi.'}</p>
+        <p className={styles.empty}>{subjects.length === 0 ? myGrade !== undefined ? "Maktabingizda hali fan yo'q." : "Universitetingizda hali fan yo'q." : 'Hech narsa topilmadi.'}</p>
       ) : (
         <ul className={styles.tiles}>
           {shown.map((s) => (
@@ -33,11 +62,17 @@ export default function CatalogList({ subjects }: { subjects: SubjectCard[] }) {
                 <span className={styles.rowText}>
                   <span className={styles.rowTitle}>{s.name}</span>
                   <span className={styles.rowMeta}>
-                    {meta(s.code, `${s.questionCount} savol`)}
+                    {meta(s.code, s.isFree && grade === ALL && s.programName, `${s.questionCount} savol`)}
                   </span>
                 </span>
                 <span className={styles.tileFoot}>
-                  {s.hasAccess ? <Badge tone="success">Sizda bor</Badge> : <span className={styles.price}>{formatPrice(s.priceAmount)}</span>}
+                  {s.isFree ? (
+                    <Badge tone="success">Bepul</Badge>
+                  ) : s.hasAccess ? (
+                    <Badge tone="success">Sizda bor</Badge>
+                  ) : (
+                    <span className={styles.price}>{formatPrice(s.priceAmount)}</span>
+                  )}
                   <Image src="/icons/chev-right.svg" width={16} height={16} alt="" unoptimized />
                 </span>
               </Link>

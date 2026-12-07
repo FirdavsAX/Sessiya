@@ -9,6 +9,10 @@ export type SubjectCard = {
   semester: number;
   questionCount: number;
   hasAccess: boolean;
+  /** School subject (D111): free, no code form or samples */
+  isFree: boolean;
+  /** Programme name; for a school subject its grade, e.g. "8-sinf" */
+  programName: string;
 };
 
 export type SubjectView = SubjectCard & {

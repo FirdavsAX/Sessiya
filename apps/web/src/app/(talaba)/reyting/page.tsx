@@ -50,16 +50,16 @@ async function Ranking({ searchParams }: { searchParams: Promise<Record<string, 
     <>
       {profile && (
         <p className={styles.rowMeta}>
-          Universitet: <strong>{profile.university.name}</strong>
+          {profile.university.kind === 'SCHOOL' ? 'Maktab' : 'Universitet'}: <strong>{profile.university.name}</strong>
         </p>
       )}
       {view.items.length === 0 ? (
-        <p className={styles.empty}>Hali reytingda talaba yo&apos;q. O&apos;tgan imtihon ball beradi.</p>
+        <p className={styles.empty}>Hali reytingda hech kim yo&apos;q. O&apos;tgan imtihon ball beradi.</p>
       ) : (
         <ol className={styles.rankList}>
           <li className={`${styles.rankRow} ${styles.rankHead}`}>
             <span className={styles.rankPos}>O&apos;rin</span>
-            <span className={styles.rankName}>Talaba</span>
+            <span className={styles.rankName}>{profile?.university.kind === 'SCHOOL' ? "O'quvchi" : 'Talaba'}</span>
             <span className={styles.rankPoints}>Ball</span>
           </li>
           {view.items.map((r) => (
