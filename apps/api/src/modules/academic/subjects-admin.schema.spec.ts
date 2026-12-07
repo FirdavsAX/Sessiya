@@ -4,15 +4,16 @@ import {
 } from "./subjects-admin.service.js";
 
 describe("subject admin schemas", () => {
-  it("needs a name and a whole price (0 allowed for school subjects, D111); settings fall back to the database defaults", () => {
+  it("needs a name and a price that is free (0) or at least 2 000 (D116); settings fall back to the database defaults", () => {
     const parsed = createSubjectSchema.parse({
       name: " Anatomiya ",
       priceAmount: 50_000,
     });
     expect(parsed).toEqual({ name: "Anatomiya", priceAmount: 50_000 });
-    // 0 passes the schema; the service allows it only for a school subject (D111)
-    expect(createSubjectSchema.safeParse({ name: "A", priceAmount: 0 }).success).toBe(true);
-    for (const priceAmount of [-1, 1.5, "50000"]) {
+    // D116: 0 = free, otherwise at least 2 000 so'm
+    for (const priceAmount of [0, 2000])
+      expect(createSubjectSchema.safeParse({ name: "A", priceAmount }).success).toBe(true);
+    for (const priceAmount of [-1, 1, 1999, 1.5, "50000"]) {
       expect(
         createSubjectSchema.safeParse({ name: "A", priceAmount }).success,
       ).toBe(false);

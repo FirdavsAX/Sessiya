@@ -24,8 +24,8 @@ export interface AgentSubjectRow {
   subject: { id: string; name: string };
   /** "Uni · Program · 1-kurs 2-semestr", or "Maktab · 110-maktab · 8-sinf" for a school subject (D115) */
   label: string;
-  /** School subject (D111): free, fixed by agents like any other (D115) */
-  isFree: boolean;
+  /** School subject (D111): fixed by agents like any other (D115) */
+  isSchool: boolean;
   assignedAt: Date;
 }
 
@@ -54,7 +54,7 @@ export class AgentSubjectsService {
         t.program.university.kind === "SCHOOL"
           ? `Maktab · ${t.program.university.name} · ${t.program.name}`
           : `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`,
-      isFree: t.program.university.kind === "SCHOOL",
+      isSchool: t.program.university.kind === "SCHOOL",
       assignedAt: createdAt,
     }));
   }

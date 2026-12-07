@@ -28,18 +28,31 @@ export function modeAccess(hasAccess: boolean, mode: TestMode): ModeAccess {
   return mode === 'PRACTICE' ? 'SAMPLE' : 'DENIED';
 }
 
-/** True when the subject belongs to a school (D111), whatever its state. */
-export async function isSchoolSubject(db: Db, subjectId: string): Promise<boolean> {
+/**
+ * Pricing (D116): a subject is free (price 0) or paid with at least 2 000 so'm,
+ * whatever its institution. The admin decides; anything below the minimum is free.
+ */
+export const MIN_PAID_PRICE = 2000;
+export const isValidPrice = (price: number): boolean => price === 0 || price >= MIN_PAID_PRICE;
+
+/**
+ * True when the subject belongs to a school and the user's profile is not in that
+ * school: such a subject is not found for the user, not even its samples (D112).
+ */
+export async function isOutsideSchool(db: Db, userId: string, subjectId: string): Promise<boolean> {
   const hit = await db.subject.count({
-    where: { id: subjectId, programTerm: { program: { university: { kind: 'SCHOOL' } } } },
+    where: {
+      id: subjectId,
+      programTerm: { program: { university: { kind: 'SCHOOL', students: { none: { userId } } } } },
+    },
   });
   return hit > 0;
 }
 
-/** 422 for actions that sell or grant a subject (codes, manual grants): school subjects are free (D112). */
+/** 422 for actions that sell or grant a subject (codes, manual grants): a free subject is open already (D112). */
 export async function assertSellable(db: Db, subjectId: string): Promise<void> {
-  if (await isSchoolSubject(db, subjectId))
-    throw new UnprocessableEntityException('School subjects are free: no codes, grants or sales');
+  const free = await db.subject.count({ where: { id: subjectId, priceAmount: 0 } });
+  if (free > 0) throw new UnprocessableEntityException('Free subjects need no codes, grants or sales');
 }
 
 /** Listed in the catalog: published, in an active term of an active programme (and not archived/deleted). */
@@ -50,25 +63,26 @@ export const LISTED_SUBJECT = {
 } as const satisfies Prisma.SubjectWhereInput;
 
 /**
- * School subjects a user may use for free (D112): listed subjects of the school
- * the user's profile points at. Matches nothing for a university profile or no profile.
- * One query: the profile is joined through `universities.students`.
+ * Free subjects a user may use without a purchase (D112): listed subjects with price 0
+ * of the university or school the user's profile points at. Matches nothing without a
+ * profile. One query: the profile is joined through `universities.students`.
  */
-function freeSchoolSubjects(userId: string): Prisma.SubjectWhereInput {
+function freeSubjectsOf(userId: string): Prisma.SubjectWhereInput {
   return {
     ...LISTED_SUBJECT,
+    priceAmount: 0,
     programTerm: {
       isActive: true,
-      program: { isActive: true, university: { kind: 'SCHOOL', students: { some: { userId } } } },
+      program: { isActive: true, university: { students: { some: { userId } } } },
     },
   };
 }
 
 /**
- * The single check "can this user use this subject?" (docs/06). For university
- * subjects only `subject_access` answers it; purchases and codes only open or close
- * rows there. School subjects are the one exception (D112): they are free for users
- * whose profile is in that school, computed here, with no row written.
+ * The single check "can this user use this subject?" (docs/06). For a paid subject
+ * only `subject_access` answers it; purchases and codes only open or close rows there.
+ * Free subjects are the one exception (D112): open to users whose profile is in the
+ * subject's university or school, computed here, with no row written.
  */
 @Injectable()
 export class AccessService {
@@ -80,12 +94,12 @@ export class AccessService {
       select: { revokedAt: true, expiresAt: true, subject: { select: { archivedAt: true, deletedAt: true } } },
     });
     if (isActive(row) && !row?.subject.archivedAt && !row?.subject.deletedAt) return true;
-    return this.hasSchoolAccess(userId, subjectId, db);
+    return this.hasFreeAccess(userId, subjectId, db);
   }
 
-  /** D112: a listed school subject is open to users whose profile is in that school. */
-  private async hasSchoolAccess(userId: string, subjectId: string, db: Db): Promise<boolean> {
-    return (await db.subject.count({ where: { id: subjectId, ...freeSchoolSubjects(userId) } })) > 0;
+  /** D112: a listed free subject is open to users whose profile is in its institution. */
+  private async hasFreeAccess(userId: string, subjectId: string, db: Db): Promise<boolean> {
+    return (await db.subject.count({ where: { id: subjectId, ...freeSubjectsOf(userId) } })) > 0;
   }
 
   /**
@@ -96,7 +110,7 @@ export class AccessService {
   async forMode(userId: string, subjectId: string, mode: TestMode, db: Db = this.prisma): Promise<'FULL' | 'SAMPLE'> {
     const has = await this.hasAccess(userId, subjectId, db);
     // A school subject outside the user's school is not found, not even its samples (D112)
-    if (!has && (await isSchoolSubject(db, subjectId))) throw new NotFoundException('Subject not found');
+    if (!has && (await isOutsideSchool(db, userId, subjectId))) throw new NotFoundException('Subject not found');
     const access = modeAccess(has, mode);
     if (access === 'DENIED') throw new ForbiddenException('Buy the subject to use this mode');
     if (access === 'SAMPLE' && !(await this.isListed(subjectId, db))) throw new NotFoundException('Subject not found');
@@ -115,7 +129,7 @@ export class AccessService {
       where: { userId, revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }], subject: OPEN_SUBJECT },
       select: { subjectId: true },
     });
-    const school = await db.subject.findMany({ where: freeSchoolSubjects(userId), select: { id: true } });
-    return [...new Set([...rows.map((r) => r.subjectId), ...school.map((s) => s.id)])];
+    const free = await db.subject.findMany({ where: freeSubjectsOf(userId), select: { id: true } });
+    return [...new Set([...rows.map((r) => r.subjectId), ...free.map((s) => s.id)])];
   }
 }

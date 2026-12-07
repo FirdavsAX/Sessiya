@@ -2,12 +2,12 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  UnprocessableEntityException,
 } from "@nestjs/common";
 import { z } from "zod";
 import { Prisma, type InstitutionKind } from "../../generated/prisma/client.js";
 import { notFound, unique } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { isValidPrice, MIN_PAID_PRICE } from "../access/access.service.js";
 import { logAdminAction } from "../access/admin-journal.js";
 import { syncSamples } from "../questions/question-samples.js";
 import { examTotalFor, PASS_PERCENT } from "./exam-rules.js";
@@ -38,8 +38,13 @@ const subjectFields = z.object({
   name,
   code: optionalText(30),
   description: optionalText(2000),
-  /** Whole so'm: >= 1 for a university subject, 0 for a school subject (D111, checked in the service) */
-  priceAmount: z.number().int().min(0).max(100_000_000),
+  /** Whole so'm: 0 = free, otherwise at least 2 000 (D116), for any institution */
+  priceAmount: z
+    .number()
+    .int()
+    .min(0)
+    .max(100_000_000)
+    .refine(isValidPrice, `Price must be 0 (free) or at least ${MIN_PAID_PRICE}`),
   isPublished: z.boolean().optional(),
   ...settings,
 });
@@ -122,7 +127,7 @@ export type SubjectOption = {
   code: string | null;
   priceAmount: number;
   place: string;
-  /** School subject (D111): pickers for codes and grants leave it out */
+  /** Free subject (price 0, D116): pickers for codes and grants leave it out */
   isFree: boolean;
 };
 
@@ -149,14 +154,6 @@ const placeOf = ({ programTerm: t }: PlaceRow): string =>
     ? `${t.program.university.name} · ${t.program.name}`
     : `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`;
 
-/** D111: a school subject is free (0), a university subject costs at least 1 so'm. */
-function checkPrice(kind: InstitutionKind, price: number): void {
-  if (kind === "SCHOOL" && price !== 0)
-    throw new UnprocessableEntityException("A school subject is free: price must be 0");
-  if (kind === "UNIVERSITY" && price < 1)
-    throw new BadRequestException("A university subject needs a price of at least 1");
-}
-
 @Injectable()
 export class SubjectsAdminService {
   constructor(private readonly prisma: PrismaService) {}
@@ -171,7 +168,7 @@ export class SubjectsAdminService {
     return rows.map(({ programTerm, ...s }) => ({
       ...s,
       place: placeOf({ programTerm }),
-      isFree: programTerm.program.university.kind === "SCHOOL",
+      isFree: s.priceAmount === 0,
     }));
   }
 
@@ -187,7 +184,7 @@ export class SubjectsAdminService {
       archivedAt: archivedAt!,
       questionCount: _count.questions,
       place: placeOf({ programTerm }),
-      isFree: programTerm.program.university.kind === "SCHOOL",
+      isFree: s.priceAmount === 0,
     }));
   }
 
@@ -211,13 +208,6 @@ export class SubjectsAdminService {
     const questionCount = input.examQuestionCount ?? 25;
     checkMultipleChoice(questionCount, input.examMaxMultipleChoice ?? 12);
     checkExamRules(questionCount, input);
-    const term = await this.prisma.programTerm
-      .findUniqueOrThrow({
-        where: { id: programTermId },
-        select: { program: { select: { university: { select: { kind: true } } } } },
-      })
-      .catch(notFound);
-    checkPrice(term.program.university.kind, input.priceAmount);
     const subject = await unique(DUPLICATE_SUBJECT, () =>
       this.prisma.subject.create({
         data: {
@@ -286,15 +276,12 @@ export class SubjectsAdminService {
               examMaxMultipleChoice: true,
               isPublished: true,
               archivedAt: true,
-              programTerm: { select: { program: { select: { university: { select: { kind: true } } } } } },
               ...counts,
             },
           })
           .catch(notFound);
         if (current.archivedAt)
           throw new ConflictException("Restore the subject before changing it");
-        if (input.priceAmount !== undefined)
-          checkPrice(current.programTerm.program.university.kind, input.priceAmount);
         const questionCount =
           input.examQuestionCount ?? current.examQuestionCount;
         checkMultipleChoice(
