@@ -111,6 +111,26 @@ describe.skipIf(!url)('DuelService (database)', () => {
       await expect(svc.create(a.id, small.id)).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('opens a Duel only on an owned subject of the creator\'s university, and lists only those', async () => {
+      const mine = await subjectWith();
+      await subjectWith(); // listed, not owned
+      const foreign = await other.subject('Begona', 50_000, true);
+      for (let i = 1; i <= 25; i++) await other.question(foreign.id, i, [true, false, false, false]);
+      const a = await db.user('STUDENT', 'A');
+      await Promise.all([db.profile(a.id), db.grant(a.id, mine.id), other.grant(a.id, foreign.id)]);
+
+      expect((await svc.subjects(a.id)).map((s) => s.id)).toEqual([mine.id]);
+      await expect(svc.create(a.id, foreign.id)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(svc.create(a.id, mine.id)).resolves.toMatchObject({ inviteCode: expect.any(String) });
+
+      const noProfile = await db.user();
+      await db.grant(noProfile.id, mine.id);
+      expect(await svc.subjects(noProfile.id)).toEqual([]);
+      await expect(svc.create(noProfile.id, mine.id)).rejects.toBeInstanceOf(ForbiddenException);
+      // `other` is cleaned first: drop this fixture's user's access to its subject.
+      await db.prisma.subjectAccess.deleteMany({ where: { userId: a.id, subjectId: foreign.id } });
+    });
+
     it('lets one student from another university join; the Duel becomes READY with a 2-minute deadline', async () => {
       const { a, b, t0, duelId } = await readyMatch();
       const pa = await db.prisma.studentProfile.findUniqueOrThrow({ where: { userId: a.id } });

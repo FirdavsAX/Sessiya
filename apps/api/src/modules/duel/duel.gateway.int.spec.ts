@@ -59,7 +59,7 @@ describe.skipIf(!url)('DuelGateway (socket)', () => {
     const subject = await db.subject('Socket', 50_000, true);
     for (let i = 1; i <= 25; i++) await db.question(subject.id, i, [true, false, false]);
     const [a, b, c] = await Promise.all([db.user('STUDENT', 'A'), db.user('STUDENT', 'B'), db.user('STUDENT', 'C')]);
-    await Promise.all([db.grant(a.id, subject.id), db.grant(b.id, subject.id)]);
+    await Promise.all([db.profile(a.id), db.grant(a.id, subject.id), db.grant(b.id, subject.id)]);
     const created = await duels.create(a.id, subject.id);
     await duels.join(b.id, created.inviteCode);
     return { a, b, c, duelId: created.id };

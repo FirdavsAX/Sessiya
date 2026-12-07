@@ -32,6 +32,12 @@ export class DuelController {
     return this.duels.history(user.id);
   }
 
+  /** Subjects the student may open a Duel on: owned and of their university. */
+  @Get('subjects')
+  subjects(@CurrentAuth() { user }: AuthContext): Promise<{ id: string; name: string }[]> {
+    return this.duels.subjects(user.id);
+  }
+
   @Get('invite/:code')
   invitation(@Param('code') code: string): Promise<DuelInvitation> {
     return this.duels.invitation(code);
