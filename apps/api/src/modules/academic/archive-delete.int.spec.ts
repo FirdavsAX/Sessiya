@@ -6,6 +6,7 @@ import { CodesService } from '../access/codes.service.js';
 import { SHADOW_USABLE } from '../attempts/attempts.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { QuestionsAdminService } from '../questions/questions-admin.service.js';
+import { AcademicAdminService } from './academic-admin.service.js';
 import { SubjectsAdminService } from './subjects-admin.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -17,6 +18,7 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
   let access: AccessService;
   let catalog: CatalogService;
   let codes: CodesService;
+  let academic: AcademicAdminService;
 
   beforeAll(() => {
     db = new DbFixture(url!);
@@ -25,6 +27,7 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
     access = new AccessService(db.prisma);
     catalog = new CatalogService(db.prisma, access);
     codes = new CodesService(db.prisma);
+    academic = new AcademicAdminService(db.prisma);
   });
   afterAll(() => db.cleanup());
 
@@ -187,5 +190,34 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
     await expect(
       questions.fix(q.id, { text: 'Yangi?', options: [{ text: 'a', correct: true }, { text: 'b', correct: false }] }, { id: agent.id, agent: true }),
     ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('the term subject count leaves out archived and deleted subjects', async () => {
+    const admin = await db.user('ADMIN', 'Admin');
+    const subject = await db.subject('Gistologiya');
+    const { program } = await db.prisma.programTerm.findUniqueOrThrow({
+      where: { id: subject.programTermId },
+      select: { program: { select: { id: true, universityId: true } } },
+    });
+    const count = async () => {
+      const programs = await academic.listPrograms(program.universityId);
+      const term = programs.find((p) => p.id === program.id)!.terms.find((t) => t.id === subject.programTermId)!;
+      const listed = await subjects.listSubjects(subject.programTermId);
+      // The tab label and the list below it must agree
+      expect(term.subjectCount).toBe(listed.length);
+      return term.subjectCount;
+    };
+
+    const before = await count();
+    await subjects.archive(subject.id, admin.id);
+    expect(await count()).toBe(before - 1);
+    await subjects.restore(subject.id, admin.id);
+    expect(await count()).toBe(before);
+    // A purchase keeps the row: it only gets deleted_at
+    const student = await db.user();
+    await db.prisma.purchase.create({ data: { userId: student.id, subjectId: subject.id, amount: 50_000, source: 'MANUAL' } });
+    await subjects.archive(subject.id, admin.id);
+    expect(await subjects.remove(subject.id, admin.id)).toMatchObject({ removed: false });
+    expect(await count()).toBe(before - 1);
   });
 });
