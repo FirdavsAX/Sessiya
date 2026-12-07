@@ -2,7 +2,7 @@
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { loadEnv } from '../../config/env.js';
 import { SessionsService } from './sessions.service.js';
-import { LAST_USED_UPDATE_MS, SESSION_TTL_MS } from './session-token.js';
+import { ADMIN_SESSION_TTL_MS, LAST_USED_UPDATE_MS, SESSION_TTL_MS } from './session-token.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -43,6 +43,22 @@ describe.skipIf(!url)('SessionsService (database)', () => {
     expect(await sessions.validate(token)).toBeNull();
     const row = await prisma.session.findUniqueOrThrow({ where: { id: auth!.sessionId } });
     expect(row.revokeReason).toBe('LOGOUT');
+  });
+
+  it("gives an admin a day-long session, and ends a student's older session a day after it was made once they become admin (D113)", async () => {
+    const now = new Date();
+    const later = (ms: number) => new Date(now.getTime() + ms);
+    const student = await sessions.create(userId, {}, now);
+    expect(student.expiresAt.getTime()).toBe(now.getTime() + SESSION_TTL_MS);
+
+    await prisma.user.update({ where: { id: userId }, data: { role: 'ADMIN' } });
+    const admin = await sessions.create(userId, {}, now);
+    expect(admin.expiresAt.getTime()).toBe(now.getTime() + ADMIN_SESSION_TTL_MS);
+
+    expect(await sessions.validate(admin.token, later(ADMIN_SESSION_TTL_MS - 1000))).not.toBeNull();
+    expect(await sessions.validate(admin.token, later(ADMIN_SESSION_TTL_MS))).toBeNull();
+    // Made as a student: still a day once the role is admin
+    expect(await sessions.validate(student.token, later(ADMIN_SESSION_TTL_MS))).toBeNull();
   });
 
   it('rejects sessions of a blocked user', async () => {

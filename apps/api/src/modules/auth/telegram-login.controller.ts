@@ -28,10 +28,10 @@ export class TelegramLoginController {
   // Each call writes a login request row (D112)
   @RateLimit(perMinute('ip', 20), perMinute('all', 300))
   @HttpCode(200)
-  async start(@Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ url: string; webUrl: string }> {
+  async start(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ url: string; webUrl: string }> {
     // `next` is optional and only a hint: an unsafe value is dropped, never an error.
     const next = startBodySchema.safeParse(body).data?.next;
-    const { secret, url, webUrl } = await this.login.start(new Date(), next);
+    const { secret, url, webUrl } = await this.login.start(new Date(), next, req.headers['user-agent']);
     res.cookie(LOGIN_COOKIE, secret, { ...LOGIN_COOKIE_OPTIONS, maxAge: LOGIN_REQUEST_TTL_MS });
     return { url, webUrl };
   }

@@ -147,6 +147,8 @@ model TelegramLoginRequest {
   /// Hash of the one-time token in the bot's "Saytga qaytish" button; set on confirm (D102).
   handoffHash   String?   @unique @map("handoff_hash")
   handoffUsedAt DateTime? @map("handoff_used_at")
+  /// "Chrome · Windows": who started the login, shown in the bot's confirm message (D113).
+  requestedFrom String?   @map("requested_from")
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
