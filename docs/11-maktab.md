@@ -1,6 +1,6 @@
 # 11 — Maktab bo'limi (loyiha)
 
-> Holat: **taklif**. Qarorlar D111–D115 (`01-decisions.md`, "Maktab bo'limi: qaror loyihalari"). Ochiq savollar MQ-1…MQ-4.
+> Holat: **taklif**. Qarorlar D111–D115 (`01-decisions.md`, "Maktab bo'limi: qaror loyihalari"). Ochiq savollar MQ-2…MQ-4 (MQ-1: haqiqiy maktablar alohida).
 > Mavjud dastur ustuvor: yangi jadval, yangi rol va yangi servis yo'q; mavjud ekranlar va komponentlar qayta ishlatiladi.
 
 ## 1. Nima bu
@@ -11,7 +11,7 @@ Xayriya va marketing uchun **bepul** bo'lim: maktab → sinf → fanlar ("Englis
 
 | Universitet | Maktab | Izoh |
 |---|---|---|
-| `universities` (`kind = UNIVERSITY`) | `universities` (`kind = SCHOOL`) | Standart: bitta "Sessiya Maktab" (MQ-1) |
+| `universities` (`kind = UNIVERSITY`) | `universities` (`kind = SCHOOL`) | Har haqiqiy maktab alohida qator (MQ-1) |
 | `programs` = yo'nalish | `programs` = sinf | "7-sinf", "8-sinf" |
 | `program_terms` = kurs + semestr | bitta texnik term (1-kurs 1-semestr) | Backend o'zi yaratadi, UI'da ko'rinmaydi |
 | `subjects`, narx `>= 1` | `subjects`, narx `= 0` | Kod, grant, sotuv yo'q |
@@ -37,8 +37,8 @@ Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba
 | Kadr | Ekran | Mavjud asos | Farqi |
 |---|---|---|---|
 | M·01 | Onboarding: kimsiz? | `/onboarding` | Ikki katta tanlov kartasi: "Talabaman" (universitet, yo'nalish, kurs) va "Maktab o'quvchisiman" (sinf, bepul fanlar) |
-| M·02 | Onboarding: sinf tanlash | `/onboarding` combobox | Maktab bitta bo'lsa maktab qadami yo'q; sinflar chip-tugmalar (7–11) |
-| M·03 | Bosh sahifa | S·01/S·02 | Sarlavha "Sessiya Maktab · 8-sinf"; sinf chiplari; qidiruv; fan qatori "Bepul" yashil belgi bilan; pastki tablar o'zgarmaydi |
+| M·02 | Onboarding: maktab va sinf | `/onboarding` combobox | Maktab: qidiruvli combobox (nom + shahar); sinf: chip-tugmalar (7–11) |
+| M·03 | Bosh sahifa | S·01/S·02 | Sarlavha "110-maktab · 8-sinf"; sinf chiplari; qidiruv; fan qatori "Bepul" yashil belgi bilan; pastki tablar o'zgarmaydi |
 | M·04 | Fan sahifasi | S·04 | Kod va namuna kartalari yo'q; yashil banner "Bepul · shu fandan N ball"; rejim kartalari darhol ochiq |
 | M·05 | Profil / reyting so'zlari | `/profil`, `/reyting` | "Maktab", "Sinf" |
 
