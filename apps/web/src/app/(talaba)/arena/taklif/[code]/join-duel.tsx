@@ -6,7 +6,7 @@ import styles from '../../../../student.module.css';
 
 const ERRORS: Record<number, string> = {
   400: "O'z taklifingizga qo'shila olmaysiz.",
-  403: "Duel uchun bu fan sizda ochiq bo'lishi kerak.",
+  403: "Duel uchun bu fan sizda olingan bo'lishi kerak.",
   409: 'Bu taklifdan allaqachon foydalanilgan.',
   410: 'Taklif muddati tugagan.',
 };

@@ -10,7 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { DuelCancelReason, DuelResult, DuelStatus, Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AccessService } from '../access/access.service.js';
+import { AccessService, OPEN_SUBJECT } from '../access/access.service.js';
 import { shuffle } from '../attempts/attempts.service.js';
 import {
   DUEL_QUESTION_COUNT,
@@ -203,8 +203,22 @@ export class DuelService {
 
   // ───────────────────────────── Invitation ─────────────────────────────
 
+  /**
+   * Subjects the student may open a Duel on (the arena's list): opened for them,
+   * listed, and of their own university. Public subjects can join `duelSubjectWhere` later.
+   */
+  async subjects(userId: string): Promise<{ id: string; name: string }[]> {
+    const where = await this.duelSubjectWhere(userId);
+    if (!where) return [];
+    return this.prisma.subject.findMany({ where, select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  }
+
   async create(userId: string, subjectId: string, now = new Date()): Promise<{ id: string; inviteCode: string; inviteExpiresAt: Date }> {
     await this.assertCanPlay(userId, subjectId);
+    const where = await this.duelSubjectWhere(userId);
+    if (!where || !(await this.prisma.subject.count({ where: { AND: [where, { id: subjectId }] } }))) {
+      throw new ForbiddenException('Duel faqat o‘z universitetingizdagi olingan fandan ochiladi');
+    }
     const published = await this.prisma.question.count({ where: { subjectId, status: 'PUBLISHED' } });
     if (published < DUEL_QUESTION_COUNT) throw new BadRequestException('Duel uchun fanda kamida 25 ta savol kerak');
     const duel = await this.prisma.duel.create({
@@ -453,6 +467,24 @@ export class DuelService {
   private async assertCanPlay(userId: string, subjectId: string, db: Tx = this.prisma): Promise<void> {
     if (!(await this.access.isListed(subjectId, db))) throw new NotFoundException('Fan topilmadi');
     if (!(await this.access.hasAccess(userId, subjectId, db))) throw new ForbiddenException('Duel uchun fan ochilgan bo‘lishi kerak');
+  }
+
+  /**
+   * Where a new Duel may be opened: a listed subject the user has access to, of the
+   * user's university. Null without a student profile. Extend the OR (public subjects)
+   * here, and both the arena's list and `create` follow.
+   */
+  private async duelSubjectWhere(userId: string): Promise<Prisma.SubjectWhereInput | null> {
+    const profile = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { universityId: true } });
+    if (!profile) return null;
+    const ids = await this.access.subjectIds(userId);
+    return {
+      id: { in: ids },
+      isPublished: true,
+      ...OPEN_SUBJECT,
+      programTerm: { isActive: true, program: { isActive: true } },
+      OR: [{ programTerm: { program: { universityId: profile.universityId } } }],
+    };
   }
 
   private async lock(tx: Tx, duelId: string) {

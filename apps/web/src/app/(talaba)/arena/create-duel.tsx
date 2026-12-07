@@ -33,7 +33,7 @@ export default function CreateDuel({ subjects }: { subjects: { id: string; name:
   if (subjects.length === 0) {
     return (
       <section className={`${styles.card} ${styles.accessCard}`}>
-        <p className={styles.cardText}>Duel uchun fan ochilgan bo&apos;lishi kerak. Avval fanni faollashtiring.</p>
+        <p className={styles.cardText}>Duel faqat o&apos;z universitetingizdagi olingan fanlardan ochiladi. Avval fanni oling.</p>
         <Link href="/?tab=katalog" className={styles.secondaryButton}>
           Fanlar katalogi
         </Link>
@@ -54,6 +54,7 @@ export default function CreateDuel({ subjects }: { subjects: { id: string; name:
         body: JSON.stringify({ subjectId }),
         signal: ctrl.signal,
       });
+      if (res.status === 403) throw new Error("Duel faqat o'z universitetingizdagi olingan fandan ochiladi.");
       if (res.status === 400) throw new Error("Bu fanda duel uchun kamida 25 ta savol bo'lishi kerak.");
       if (!res.ok) throw new Error("Duel yaratib bo'lmadi. Qayta urinib ko'ring.");
       const { id } = (await res.json()) as { id: string };

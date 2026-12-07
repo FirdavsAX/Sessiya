@@ -166,6 +166,11 @@ export function getDuelInvitation(code: string): Promise<DuelInvitation | null> 
   return apiGetOrNull<DuelInvitation>(`/duels/invite/${encodeURIComponent(code)}`);
 }
 
+/** Subjects the student may open a Duel on: owned and of their university (API decides). */
+export async function getDuelSubjects(): Promise<{ id: string; name: string }[]> {
+  return (await apiGet<{ id: string; name: string }[]>('/duels/subjects')) ?? [];
+}
+
 /** Finished and cancelled Duels, newest first. */
 export async function getDuelHistory(): Promise<DuelHistoryItem[]> {
   return (await apiGet<DuelHistoryItem[]>('/duels')) ?? [];

@@ -1,7 +1,7 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { getDuelHistory, getMySubjects } from '@/lib/api';
+import { getDuelHistory, getDuelSubjects } from '@/lib/api';
 import { OUTCOME_LABEL, formatPoints } from '@/lib/duel';
 import { Badge, meta } from '../../student-ui';
 import CreateDuel from './create-duel';
@@ -27,11 +27,10 @@ export default function ArenaPage() {
 }
 
 async function Arena() {
-  const [subjects, history] = await Promise.all([getMySubjects(), getDuelHistory()]);
-  const owned = subjects.filter((s) => s.hasAccess).map((s) => ({ id: s.id, name: s.name }));
+  const [subjects, history] = await Promise.all([getDuelSubjects(), getDuelHistory()]);
   return (
     <>
-      <CreateDuel subjects={owned} />
+      <CreateDuel subjects={subjects} />
       <section className={styles.titleBlock}>
         <div className={styles.sectionHead}>
           <h2>Duellar tarixi</h2>
