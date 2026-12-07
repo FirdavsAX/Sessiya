@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
+import type { InstitutionKind } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 export const updateProfileSchema = z.object({
@@ -17,6 +18,12 @@ export interface Option {
   name: string;
 }
 
+/** University or school (D111); the onboarding form splits the list by kind. */
+export interface InstitutionOption extends Option {
+  city: string;
+  kind: InstitutionKind;
+}
+
 /** A programme's course + semester, e.g. course 1, semester 2 (D63). */
 export interface Term {
   id: string;
@@ -29,7 +36,7 @@ export interface ProgramOption extends Option {
 }
 
 export interface ProfileView {
-  university: Option;
+  university: InstitutionOption;
   program: Option;
   term: Term;
 }
@@ -41,10 +48,10 @@ const termSelect = { id: true, course: true, semester: true } as const;
 export class ProfileService {
   constructor(private readonly prisma: PrismaService) {}
 
-  listUniversities(): Promise<Option[]> {
+  listUniversities(): Promise<InstitutionOption[]> {
     return this.prisma.university.findMany({
       where: { isActive: true },
-      select: { id: true, name: true },
+      select: { id: true, name: true, city: true, kind: true },
       orderBy: { name: 'asc' },
     });
   }
@@ -72,7 +79,7 @@ export class ProfileService {
     if (!profile) return null;
     const { university, programTerm: term } = profile;
     return {
-      university: { id: university.id, name: university.name },
+      university: { id: university.id, name: university.name, city: university.city, kind: university.kind },
       program: { id: term.program.id, name: term.program.name },
       term: { id: term.id, course: term.course, semester: term.semester },
     };

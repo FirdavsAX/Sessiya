@@ -10,7 +10,7 @@ import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { openAccess } from './access-admin.service.js';
-import { OPEN_SUBJECT } from './access.service.js';
+import { assertSellable, OPEN_SUBJECT } from './access.service.js';
 import { FailedAttempts, newCode, normalizeCode } from './activation-code.js';
 import { logAdminAction } from './admin-journal.js';
 
@@ -91,6 +91,7 @@ export class CodesService {
       });
       if (!subject || subject.deletedAt) throw new NotFoundException();
       if (subject.archivedAt) throw new ConflictException('The subject is archived');
+      await assertSellable(tx, subjectId); // D112
       const codes = new Set<string>();
       // A clash with an existing code is very unlikely; skip it and draw again.
       for (let round = 0; codes.size < count && round < 5; round++) {

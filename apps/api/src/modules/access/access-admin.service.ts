@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { z } from 'zod';
 import { Prisma, type Purchase } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { assertSellable } from './access.service.js';
 import { logAdminAction } from './admin-journal.js';
 
 const note = z.string().trim().max(500).optional();
@@ -36,6 +37,7 @@ export class AccessAdminService {
       ]);
       if (!user || !subject || subject.deletedAt) throw new NotFoundException();
       if (subject.archivedAt) throw new ConflictException('The subject is archived');
+      await assertSellable(tx, subjectId); // D112
       if (user.status === 'DELETED') throw new ConflictException('The account is deleted');
 
       const purchase = await tx.purchase.create({

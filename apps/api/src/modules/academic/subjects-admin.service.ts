@@ -2,9 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  UnprocessableEntityException,
 } from "@nestjs/common";
 import { z } from "zod";
-import { Prisma } from "../../generated/prisma/client.js";
+import { Prisma, type InstitutionKind } from "../../generated/prisma/client.js";
 import { notFound, unique } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { logAdminAction } from "../access/admin-journal.js";
@@ -37,8 +38,8 @@ const subjectFields = z.object({
   name,
   code: optionalText(30),
   description: optionalText(2000),
-  /** Whole so'm */
-  priceAmount: z.number().int().min(1).max(100_000_000),
+  /** Whole so'm: >= 1 for a university subject, 0 for a school subject (D111, checked in the service) */
+  priceAmount: z.number().int().min(0).max(100_000_000),
   isPublished: z.boolean().optional(),
   ...settings,
 });
@@ -104,7 +105,7 @@ export interface AdminSubjectDetail extends AdminSubject {
     semester: number;
     program: { id: string; name: string };
   };
-  university: { id: string; name: string };
+  university: { id: string; name: string; kind: InstitutionKind };
 }
 
 const DUPLICATE_SUBJECT = "This term already has a subject with this name";
@@ -115,7 +116,15 @@ const DUPLICATE_SUBJECT = "This term already has a subject with this name";
  * it for everyone; only an archived subject can be deleted for good (D109).
  * Attempts copy the settings when they start, so a change affects new attempts only.
  */
-export type SubjectOption = { id: string; name: string; code: string | null; priceAmount: number; place: string };
+export type SubjectOption = {
+  id: string;
+  name: string;
+  code: string | null;
+  priceAmount: number;
+  place: string;
+  /** School subject (D111): pickers for codes and grants leave it out */
+  isFree: boolean;
+};
 
 /** A row of the archive (admin "Arxiv" section). */
 export type ArchivedSubject = SubjectOption & { archivedAt: Date; questionCount: number };
@@ -131,12 +140,22 @@ const ACTIVE = { archivedAt: null, deletedAt: null } as const;
 
 const placeSelect = {
   programTerm: {
-    select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true } } } } },
+    select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true, kind: true } } } } },
   },
 } satisfies Prisma.SubjectSelect;
 type PlaceRow = Prisma.SubjectGetPayload<{ select: typeof placeSelect }>;
 const placeOf = ({ programTerm: t }: PlaceRow): string =>
-  `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`;
+  t.program.university.kind === "SCHOOL"
+    ? `${t.program.university.name} · ${t.program.name}`
+    : `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`;
+
+/** D111: a school subject is free (0), a university subject costs at least 1 so'm. */
+function checkPrice(kind: InstitutionKind, price: number): void {
+  if (kind === "SCHOOL" && price !== 0)
+    throw new UnprocessableEntityException("A school subject is free: price must be 0");
+  if (kind === "UNIVERSITY" && price < 1)
+    throw new BadRequestException("A university subject needs a price of at least 1");
+}
 
 @Injectable()
 export class SubjectsAdminService {
@@ -149,7 +168,11 @@ export class SubjectsAdminService {
       select: { id: true, name: true, code: true, priceAmount: true, ...placeSelect },
       orderBy: [{ name: "asc" }],
     });
-    return rows.map(({ programTerm, ...s }) => ({ ...s, place: placeOf({ programTerm }) }));
+    return rows.map(({ programTerm, ...s }) => ({
+      ...s,
+      place: placeOf({ programTerm }),
+      isFree: programTerm.program.university.kind === "SCHOOL",
+    }));
   }
 
   /** Archived subjects, newest first; permanently deleted ones are not listed. */
@@ -164,6 +187,7 @@ export class SubjectsAdminService {
       archivedAt: archivedAt!,
       questionCount: _count.questions,
       place: placeOf({ programTerm }),
+      isFree: programTerm.program.university.kind === "SCHOOL",
     }));
   }
 
@@ -187,6 +211,13 @@ export class SubjectsAdminService {
     const questionCount = input.examQuestionCount ?? 25;
     checkMultipleChoice(questionCount, input.examMaxMultipleChoice ?? 12);
     checkExamRules(questionCount, input);
+    const term = await this.prisma.programTerm
+      .findUniqueOrThrow({
+        where: { id: programTermId },
+        select: { program: { select: { university: { select: { kind: true } } } } },
+      })
+      .catch(notFound);
+    checkPrice(term.program.university.kind, input.priceAmount);
     const subject = await unique(DUPLICATE_SUBJECT, () =>
       this.prisma.subject.create({
         data: {
@@ -221,7 +252,7 @@ export class SubjectsAdminService {
                 select: {
                   id: true,
                   name: true,
-                  university: { select: { id: true, name: true } },
+                  university: { select: { id: true, name: true, kind: true } },
                 },
               },
             },
@@ -255,12 +286,15 @@ export class SubjectsAdminService {
               examMaxMultipleChoice: true,
               isPublished: true,
               archivedAt: true,
+              programTerm: { select: { program: { select: { university: { select: { kind: true } } } } } },
               ...counts,
             },
           })
           .catch(notFound);
         if (current.archivedAt)
           throw new ConflictException("Restore the subject before changing it");
+        if (input.priceAmount !== undefined)
+          checkPrice(current.programTerm.program.university.kind, input.priceAmount);
         const questionCount =
           input.examQuestionCount ?? current.examQuestionCount;
         checkMultipleChoice(

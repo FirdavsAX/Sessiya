@@ -1,6 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, UnprocessableEntityException } from "@nestjs/common";
 import { z } from "zod";
-import { Prisma } from "../../generated/prisma/client.js";
+import { Prisma, type InstitutionKind } from "../../generated/prisma/client.js";
 import { notFound, unique } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 
@@ -13,9 +13,13 @@ export const createUniversitySchema = z.object({
     .max(60),
   name,
   city: z.string().trim().min(1).max(100),
+  /** D111/D114: chosen once when the institution is created, never changed */
+  kind: z.enum(["UNIVERSITY", "SCHOOL"]).optional(),
   isActive: z.boolean().optional(),
 });
-export const updateUniversitySchema = createUniversitySchema.partial();
+export const updateUniversitySchema = createUniversitySchema
+  .omit({ kind: true })
+  .partial();
 
 export const createProgramSchema = z.object({
   name,
@@ -31,6 +35,9 @@ export const createTermSchema = z.object({
 });
 export const updateTermSchema = createTermSchema.partial();
 
+/** The one hidden term of a school grade (D111): course 1–7 CHECK stays as it is. */
+const SCHOOL_TERM = { course: 1, semester: 1 } as const;
+
 export type CreateUniversity = z.infer<typeof createUniversitySchema>;
 export type UpdateUniversity = z.infer<typeof updateUniversitySchema>;
 export type CreateProgram = z.infer<typeof createProgramSchema>;
@@ -43,6 +50,7 @@ export interface AdminUniversity {
   slug: string;
   name: string;
   city: string;
+  kind: InstitutionKind;
   isActive: boolean;
 }
 export interface AdminTerm {
@@ -65,6 +73,7 @@ const universitySelect = {
   slug: true,
   name: true,
   city: true,
+  kind: true,
   isActive: true,
 } as const;
 const termSelect = {
@@ -142,15 +151,26 @@ export class AcademicAdminService {
     return rows.map(toProgram);
   }
 
-  createProgram(
+  /** In a school a programme is a grade and gets its one hidden term at once (D111). */
+  async createProgram(
     universityId: string,
     input: CreateProgram,
   ): Promise<AdminProgram> {
+    const university = await this.prisma.university
+      .findUniqueOrThrow({ where: { id: universityId }, select: { kind: true } })
+      .catch(notFound);
+    const terms =
+      university.kind === "SCHOOL"
+        ? { create: [SCHOOL_TERM] }
+        : undefined;
     return unique(
       "This university already has a programme with this name",
       () =>
         this.prisma.program
-          .create({ data: { universityId, ...input }, select: programSelect })
+          .create({
+            data: { universityId, ...input, terms },
+            select: programSelect,
+          })
           .then(toProgram),
     );
   }
@@ -165,7 +185,17 @@ export class AcademicAdminService {
     );
   }
 
-  createTerm(programId: string, input: CreateTerm): Promise<AdminTerm> {
+  async createTerm(programId: string, input: CreateTerm): Promise<AdminTerm> {
+    const program = await this.prisma.program
+      .findUniqueOrThrow({
+        where: { id: programId },
+        select: { university: { select: { kind: true } } },
+      })
+      .catch(notFound);
+    if (program.university.kind === "SCHOOL")
+      throw new UnprocessableEntityException(
+        "A school grade has a single term created with it",
+      );
     return unique("This programme already has this course and semester", () =>
       this.prisma.programTerm
         .create({ data: { programId, ...input }, select: termSelect })
@@ -173,7 +203,20 @@ export class AcademicAdminService {
     );
   }
 
-  updateTerm(id: string, input: UpdateTerm): Promise<AdminTerm> {
+  async updateTerm(id: string, input: UpdateTerm): Promise<AdminTerm> {
+    // A school grade's hidden term keeps 1-kurs 1-semestr (D111)
+    if (input.course !== undefined || input.semester !== undefined) {
+      const term = await this.prisma.programTerm
+        .findUniqueOrThrow({
+          where: { id },
+          select: { program: { select: { university: { select: { kind: true } } } } },
+        })
+        .catch(notFound);
+      if (term.program.university.kind === "SCHOOL")
+        throw new UnprocessableEntityException(
+          "A school grade's term cannot be changed",
+        );
+    }
     return unique("This programme already has this course and semester", () =>
       this.prisma.programTerm
         .update({ where: { id }, data: input, select: termSelect })

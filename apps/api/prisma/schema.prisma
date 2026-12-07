@@ -16,6 +16,12 @@ datasource db {
 
 // ─────────────────────────────── Users & sessions ──────────────────────────
 
+/// D111: a school is a university row with kind SCHOOL (grade = programme, one hidden term)
+enum InstitutionKind {
+  UNIVERSITY
+  SCHOOL
+}
+
 enum UserRole {
   STUDENT
   /// Sales representative: sells the activation codes an admin assigns to
@@ -154,13 +160,14 @@ model TelegramLoginRequest {
 // ─────────────────────────── Academic structure ────────────────────────────
 
 model University {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  slug      String   @unique
+  id        String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  slug      String          @unique
   name      String
   city      String
-  isActive  Boolean  @default(false) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @updatedAt @map("updated_at")
+  kind      InstitutionKind @default(UNIVERSITY)
+  isActive  Boolean         @default(false) @map("is_active")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
 
   programs Program[]
   students StudentProfile[]
@@ -215,7 +222,7 @@ model Subject {
   /// Optional short code, e.g. "ANAT-1"; students see it too (D75)
   code                  String?
   description           String?
-  /// Whole so'm, > 0
+  /// Whole so'm: >= 1 for a university subject, always 0 for a school subject (D111)
   priceAmount           Int       @map("price_amount")
   /// New subjects are hidden from the catalog; unpublishing never removes access (D34)
   isPublished           Boolean   @default(false) @map("is_published")

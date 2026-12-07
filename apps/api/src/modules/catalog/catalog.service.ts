@@ -13,6 +13,10 @@ export interface SubjectCard {
   semester: number;
   questionCount: number;
   hasAccess: boolean;
+  /** School subject (D111): free, no price, codes or samples; `programName` is its grade */
+  isFree: boolean;
+  /** Programme name; for a school subject the grade, e.g. "8-sinf" */
+  programName: string;
 }
 
 /** The subject page (Figma S·03, S·04). Never carries questions or answers. */
@@ -27,7 +31,7 @@ const cardSelect = {
   name: true,
   code: true,
   priceAmount: true,
-  programTerm: { select: { course: true, semester: true } },
+  programTerm: { select: { course: true, semester: true, program: { select: { name: true, university: { select: { kind: true } } } } } },
 } satisfies Prisma.SubjectSelect;
 
 type CardRow = Prisma.SubjectGetPayload<{ select: typeof cardSelect }>;
@@ -86,12 +90,21 @@ export class CatalogService {
         examQuestionCount: true,
         examTimeLimitMinutes: true,
         examPassPercent: true,
-        programTerm: { select: { course: true, semester: true, isActive: true, program: { select: { isActive: true } } } },
+        programTerm: {
+          select: {
+            course: true,
+            semester: true,
+            isActive: true,
+            program: { select: { isActive: true, name: true, university: { select: { kind: true } } } },
+          },
+        },
       },
     });
     const hasAccess = !!row && (await this.access.hasAccess(userId, subjectId));
     const isListed = !!row && row.isPublished && row.programTerm.isActive && row.programTerm.program.isActive;
-    if (!row || (!isListed && !hasAccess)) throw new NotFoundException('Subject not found');
+    // A school subject is visible only inside its school (D112)
+    const isSchool = row?.programTerm.program.university.kind === 'SCHOOL';
+    if (!row || (!isListed && !hasAccess) || (isSchool && !hasAccess)) throw new NotFoundException('Subject not found');
 
     const published = { subjectId, status: 'PUBLISHED' } as const;
     const [questionCount, sampleCount] = await Promise.all([
@@ -137,5 +150,7 @@ function toCard(row: CardRow, questionCount: number, hasAccess: boolean): Subjec
     semester: row.programTerm.semester,
     questionCount,
     hasAccess,
+    isFree: row.programTerm.program.university.kind === 'SCHOOL',
+    programName: row.programTerm.program.name,
   };
 }
