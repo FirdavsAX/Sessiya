@@ -84,17 +84,26 @@
 }
 
 .web {
-  align-self: center;
-  padding: 4px 8px;
-  color: var(--color-telegram);
-  font-size: 13px;
-  line-height: 18px;
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 14px;
+  background: var(--color-telegram);
+  color: #fff;
+  font-size: 12px;
+  line-height: 16px;
   font-weight: 500;
   text-decoration: none;
+  opacity: 0.85;
 }
 
 .web:hover {
-  text-decoration: underline;
+  opacity: 1;
 }
 
 .dev {

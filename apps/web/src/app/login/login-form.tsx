@@ -203,6 +203,21 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
 
   return (
     <div className={styles.actions}>
+      {link?.web && !waiting && (
+        // Secondary, top left: the same login opened in Telegram Web for students without the app (D110).
+        <a
+          href={link.web}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={styles.web}
+          title="Telegram ilovasi yo'q bo'lsa, Telegram Web orqali kiring"
+          onClick={startWaiting}
+        >
+          <Image src="/icons/telegram.svg" alt="" width={14} height={14} unoptimized />
+          Telegram Web
+        </a>
+      )}
+
       {(state === 'error' || state === 'expired') && (
         <div className={styles.error} role="alert">
           <Image src="/icons/alert.svg" alt="" width={16} height={16} unoptimized />
@@ -238,13 +253,6 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
           </>
         )}
       </a>
-
-      {link?.web && !waiting && (
-        // Same login, opened in Telegram Web for students without the app (D110).
-        <a href={link.web} target="_blank" rel="noopener noreferrer" className={styles.web} onClick={startWaiting}>
-          Telegram Web orqali kirish
-        </a>
-      )}
 
       {devLogin && (
         <button type="button" className={styles.dev} onClick={loginAsDev} disabled={waiting}>
