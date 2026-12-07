@@ -63,7 +63,7 @@ async function SchoolSubjects({ school, grade }: { school: string; grade: string
     <>
       <p className={styles.subtitle}>{meta(school, grade)}</p>
       <CatalogList subjects={subjects} myGrade={grade} />
-      <p className={styles.note}>Maktab fanlari bepul. Har testda izoh bor.</p>
+      <p className={styles.note}>Bepul fanlar darhol ochiq. Pullik fan faollashtirish kodi bilan ochiladi.</p>
     </>
   );
 }

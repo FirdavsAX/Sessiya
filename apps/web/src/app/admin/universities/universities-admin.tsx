@@ -42,7 +42,7 @@ export default function UniversitiesAdmin() {
     <>
       <PageHeader
         title="Universitetlar va maktablar"
-        subtitle="Onboarding'da faqat faollari ko'rinadi. Maktab fanlari bepul."
+        subtitle="Onboarding'da faqat faollari ko'rinadi."
         action={
           <button type="button" className={styles.button} onClick={() => setAdding(true)}>
             + Qo&apos;shish
@@ -131,7 +131,7 @@ export function UniversityForm({
             onChange={setKind}
           />
           <span className={styles.muted}>
-            {kind === 'SCHOOL' ? "Maktabda sinflar bo'ladi, fanlar bepul. Turi keyin o'zgarmaydi." : "Turi keyin o'zgarmaydi."}
+            {kind === 'SCHOOL' ? "Maktabda yo'nalish o'rniga sinflar bo'ladi. Turi keyin o'zgarmaydi." : "Turi keyin o'zgarmaydi."}
           </span>
         </div>
       )}

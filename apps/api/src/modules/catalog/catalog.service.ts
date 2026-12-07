@@ -17,6 +17,8 @@ export interface SubjectCard {
   isFree: boolean;
   /** The subject belongs to a school (D111): then `programName` is its grade */
   isSchool: boolean;
+  /** In the user's own university or school: only these can start a Duel (D117) */
+  isOwn: boolean;
   /** Programme name; for a school subject the grade, e.g. "8-sinf" */
   programName: string;
 }
@@ -33,7 +35,7 @@ const cardSelect = {
   name: true,
   code: true,
   priceAmount: true,
-  programTerm: { select: { course: true, semester: true, program: { select: { name: true, university: { select: { kind: true } } } } } },
+  programTerm: { select: { course: true, semester: true, program: { select: { name: true, universityId: true, university: { select: { kind: true } } } } } },
 } satisfies Prisma.SubjectSelect;
 
 type CardRow = Prisma.SubjectGetPayload<{ select: typeof cardSelect }>;
@@ -97,7 +99,7 @@ export class CatalogService {
             course: true,
             semester: true,
             isActive: true,
-            program: { select: { isActive: true, name: true, university: { select: { kind: true } } } },
+            program: { select: { isActive: true, name: true, universityId: true, university: { select: { kind: true } } } },
           },
         },
       },
@@ -115,7 +117,7 @@ export class CatalogService {
     ]);
 
     return {
-      ...toCard(row, questionCount, hasAccess),
+      ...toCard(row, questionCount, hasAccess, await this.ownInstitution(userId)),
       description: row.description,
       sampleCount,
       exam: {
@@ -129,20 +131,27 @@ export class CatalogService {
   private async cards(userId: string, rows: CardRow[], accessIds?: Set<string>): Promise<SubjectCard[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const [counts, open] = await Promise.all([
+    const [counts, open, own] = await Promise.all([
       this.prisma.question.groupBy({
         by: ['subjectId'],
         where: { subjectId: { in: ids }, status: 'PUBLISHED' },
         _count: { _all: true },
       }),
       accessIds ?? this.access.subjectIds(userId).then((list) => new Set(list)),
+      this.ownInstitution(userId),
     ]);
     const perSubject = new Map(counts.map((c) => [c.subjectId, c._count._all]));
-    return rows.map((r) => toCard(r, perSubject.get(r.id) ?? 0, open.has(r.id)));
+    return rows.map((r) => toCard(r, perSubject.get(r.id) ?? 0, open.has(r.id), own));
+  }
+
+  /** The university or school of the user's profile, if any. */
+  private async ownInstitution(userId: string): Promise<string | null> {
+    const profile = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { universityId: true } });
+    return profile?.universityId ?? null;
   }
 }
 
-function toCard(row: CardRow, questionCount: number, hasAccess: boolean): SubjectCard {
+function toCard(row: CardRow, questionCount: number, hasAccess: boolean, ownInstitution: string | null): SubjectCard {
   return {
     id: row.id,
     name: row.name,
@@ -154,6 +163,7 @@ function toCard(row: CardRow, questionCount: number, hasAccess: boolean): Subjec
     hasAccess,
     isFree: row.priceAmount === 0,
     isSchool: row.programTerm.program.university.kind === 'SCHOOL',
+    isOwn: row.programTerm.program.universityId === ownInstitution,
     programName: row.programTerm.program.name,
   };
 }

@@ -165,6 +165,12 @@ export const subjectsHref = (q: {
   term: string;
 }) => `/admin/subjects?${new URLSearchParams(q).toString()}`;
 
+/** D116: a subject is free (0) or paid with at least 2 000 so'm; the API checks it too. */
+export const MIN_PAID_PRICE = 2000;
+/** Parses the price input: "" or anything not a whole number is null. */
+export const parsePrice = (text: string): number | null =>
+  /^\d+$/.test(text) ? Number(text) : null;
+
 export type Role = "STUDENT" | "AGENT" | "ADMIN" | "SUPER_ADMIN";
 export type AdminUser = {
   id: string;
@@ -250,7 +256,7 @@ export type SubjectOption = {
   code: string | null;
   priceAmount: number;
   place: string;
-  /** School subject (D111): left out of code and grant pickers */
+  /** Free subject (price 0, D116): left out of code and grant pickers */
   isFree: boolean;
 };
 export type AdminCode = {
@@ -392,8 +398,8 @@ export type AdminQuestion = {
 export type AgentSubjectRow = {
   subject: { id: string; name: string };
   label: string;
-  /** School subject (D115): fixed like any other, never sold */
-  isFree: boolean;
+  /** School subject (D115): fixed like any other */
+  isSchool: boolean;
   assignedAt: string;
 };
 export type QuestionPage = {

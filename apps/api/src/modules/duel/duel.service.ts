@@ -5,12 +5,13 @@ import {
   GoneException,
   Injectable,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { DuelCancelReason, DuelResult, DuelStatus, Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AccessService } from '../access/access.service.js';
+import { AccessService, isOwnInstitution } from '../access/access.service.js';
 import { shuffle } from '../attempts/attempts.service.js';
 import {
   DUEL_QUESTION_COUNT,
@@ -205,6 +206,9 @@ export class DuelService {
 
   async create(userId: string, subjectId: string, now = new Date()): Promise<{ id: string; inviteCode: string; inviteExpiresAt: Date }> {
     await this.assertCanPlay(userId, subjectId);
+    // D117: a Duel is created only in a subject of the creator's own university or school
+    if (!(await isOwnInstitution(this.prisma, userId, subjectId)))
+      throw new UnprocessableEntityException("Duel faqat o'z universitetingiz yoki maktabingiz fani bo'yicha");
     const published = await this.prisma.question.count({ where: { subjectId, status: 'PUBLISHED' } });
     if (published < DUEL_QUESTION_COUNT) throw new BadRequestException('Duel uchun fanda kamida 25 ta savol kerak');
     const duel = await this.prisma.duel.create({

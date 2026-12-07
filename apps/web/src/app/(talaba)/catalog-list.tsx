@@ -61,14 +61,14 @@ export default function CatalogList({ subjects, myGrade }: { subjects: SubjectCa
                 <span className={styles.rowText}>
                   <span className={styles.rowTitle}>{s.name}</span>
                   <span className={styles.rowMeta}>
-                    {meta(s.code, s.isFree && grade === ALL && s.programName, `${s.questionCount} savol`)}
+                    {meta(s.code, s.isSchool && grade === ALL && s.programName, `${s.questionCount} savol`)}
                   </span>
                 </span>
                 <span className={styles.tileFoot}>
-                  {s.isFree ? (
-                    <Badge tone="success">Bepul</Badge>
-                  ) : s.hasAccess ? (
+                  {s.hasAccess && !s.isFree ? (
                     <Badge tone="success">Sizda bor</Badge>
+                  ) : s.isFree ? (
+                    <Badge tone="success">Bepul</Badge>
                   ) : (
                     <span className={styles.price}>{formatPrice(s.priceAmount)}</span>
                   )}

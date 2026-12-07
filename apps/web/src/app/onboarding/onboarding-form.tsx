@@ -19,7 +19,7 @@ type Errors = Partial<Record<'university' | 'program' | 'term' | 'name' | 'form'
 /** Who the user is (D113): a university student or a school pupil. Pupils pick school → grade. */
 const KINDS: { kind: InstitutionKind; title: string; hint: string }[] = [
   { kind: 'UNIVERSITY', title: 'Talabaman', hint: 'Universitet, yo\'nalish, kurs' },
-  { kind: 'SCHOOL', title: "Maktab o'quvchisiman", hint: 'Maktab, sinf · bepul fanlar' },
+  { kind: 'SCHOOL', title: "Maktab o'quvchisiman", hint: 'Maktab va sinf' },
 ];
 
 function initials(name: string): string {

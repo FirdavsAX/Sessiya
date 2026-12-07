@@ -28,7 +28,8 @@ export default function ArenaPage() {
 
 async function Arena() {
   const [subjects, history] = await Promise.all([getMySubjects(), getDuelHistory()]);
-  const owned = subjects.filter((s) => s.hasAccess).map((s) => ({ id: s.id, name: s.name }));
+  // D117: Duels only in opened subjects of the student's own university or school
+  const owned = subjects.filter((s) => s.hasAccess && s.isOwn).map((s) => ({ id: s.id, name: s.name }));
   return (
     <>
       <CreateDuel subjects={owned} />

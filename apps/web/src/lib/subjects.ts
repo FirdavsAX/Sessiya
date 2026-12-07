@@ -9,8 +9,12 @@ export type SubjectCard = {
   semester: number;
   questionCount: number;
   hasAccess: boolean;
-  /** School subject (D111): free, no code form or samples */
+  /** Free subject (price 0, D116): open to its own university or school, no code form */
   isFree: boolean;
+  /** The subject belongs to a school (D111): `programName` is its grade */
+  isSchool: boolean;
+  /** In the user's own university or school: only these can start a Duel (D117) */
+  isOwn: boolean;
   /** Programme name; for a school subject its grade, e.g. "8-sinf" */
   programName: string;
 };

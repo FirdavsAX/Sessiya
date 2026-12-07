@@ -102,7 +102,7 @@ export default function ProgramsAdmin({
         <div className={styles.facts}>
           <div className={styles.fact}>
             <span>Turi</span>
-            <span>{school ? "Maktab · fanlar bepul" : "Universitet"}</span>
+            <span>{school ? "Maktab" : "Universitet"}</span>
           </div>
           <div className={styles.fact}>
             <span>Slug</span>
@@ -408,7 +408,7 @@ function TermRow({
 
   return (
     <div className={styles.row} data-inactive={!t.isActive || undefined}>
-      <span className={styles.rowTitle}>{school ? "Fanlar · bepul" : termLabel(t)}</span>
+      <span className={styles.rowTitle}>{school ? "Fanlar" : termLabel(t)}</span>
       <Link href={subjects} className={styles.subjectsLink}>
         Fanlar ({t.subjectCount})
       </Link>
@@ -446,7 +446,6 @@ function TermRow({
         <CreateSubject
           termId={t.id}
           inSheet
-          free={school}
           onCreated={(created) => {
             onChange({ ...t, subjectCount: t.subjectCount + 1 });
             setAdding(false);

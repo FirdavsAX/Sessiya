@@ -9,6 +9,7 @@ import { CatalogService } from '../catalog/catalog.service.js';
 import { AccessAdminService } from './access-admin.service.js';
 import { AccessService } from './access.service.js';
 import { CodesService } from './codes.service.js';
+import { DuelService } from '../duel/duel.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
@@ -71,6 +72,23 @@ describe.skipIf(!url)('School section (database)', () => {
     });
     expect(await access.hasAccess(pupil.id, subject.id)).toBe(false);
     expect(await access.subjectIds(pupil.id)).not.toContain(subject.id);
+  });
+
+  it('starts a Duel only in a subject of the creator\'s own institution (D117)', async () => {
+    const duels = new DuelService(school.prisma, access);
+    const [schoolSubject, uniSubject] = await Promise.all([school.subject('Duel 8', 0, true), uni.subject('Duel uni', 30_000, true)]);
+    const pupil = await school.user();
+    await school.profile(pupil.id);
+    await school.grant(pupil.id, uniSubject.id); // bought a subject of another institution
+    for (let i = 1; i <= 25; i++) {
+      await school.question(schoolSubject.id, i, [true, false]);
+      await uni.question(uniSubject.id, i, [true, false]);
+    }
+    await expect(duels.create(pupil.id, uniSubject.id)).rejects.toThrow(UnprocessableEntityException);
+    expect((await duels.create(pupil.id, schoolSubject.id)).inviteCode).toBeTruthy();
+    const mine = await catalog.mine(pupil.id);
+    expect(mine.find((s) => s.id === uniSubject.id)).toMatchObject({ isOwn: false, hasAccess: true });
+    expect(mine.find((s) => s.id === schoolSubject.id)).toMatchObject({ isOwn: true });
   });
 
   it('keeps an unpublished or archived school subject closed', async () => {

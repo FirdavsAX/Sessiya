@@ -28,7 +28,7 @@ export default function AgentSubjects() {
   return (
     <div className={styles.listRows}>
       {list.map((r) => (
-        <ListRow key={r.subject.id} href={`/agent/savollar/${r.subject.id}`} title={r.subject.name} meta={r.label} pill={r.isFree ? <Pill tone="on">Maktab</Pill> : undefined} />
+        <ListRow key={r.subject.id} href={`/agent/savollar/${r.subject.id}`} title={r.subject.name} meta={r.label} pill={r.isSchool ? <Pill tone="on">Maktab</Pill> : undefined} />
       ))}
     </div>
   );

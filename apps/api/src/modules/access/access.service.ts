@@ -49,6 +49,14 @@ export async function isOutsideSchool(db: Db, userId: string, subjectId: string)
   return hit > 0;
 }
 
+/** True when the subject belongs to the university or school of the user's profile (D117). */
+export async function isOwnInstitution(db: Db, userId: string, subjectId: string): Promise<boolean> {
+  const hit = await db.subject.count({
+    where: { id: subjectId, programTerm: { program: { university: { students: { some: { userId } } } } } },
+  });
+  return hit > 0;
+}
+
 /** 422 for actions that sell or grant a subject (codes, manual grants): a free subject is open already (D112). */
 export async function assertSellable(db: Db, subjectId: string): Promise<void> {
   const free = await db.subject.count({ where: { id: subjectId, priceAmount: 0 } });

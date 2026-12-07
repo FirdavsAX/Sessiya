@@ -5,7 +5,7 @@
 
 ## 1. Nima bu
 
-Xayriya va marketing uchun **bepul** bo'lim: maktab → sinf → fanlar ("English 8 Advanced", "English 8 for Certificate") → izohli testlar. Hamma test rejimlari, ball, reyting va duel universitet bo'limidagidek ishlaydi.
+Xayriya va marketing uchun bo'lim (fanlar bepul yoki pullik — admin hal qiladi, D116): maktab → sinf → fanlar ("English 8 Advanced", "English 8 for Certificate") → izohli testlar. Hamma test rejimlari, ball, reyting va duel universitet bo'limidagidek ishlaydi.
 
 ## 2. Tuzilma (D111)
 
@@ -24,7 +24,7 @@ Migratsiya (MQ-2, ruxsatdan keyin): `InstitutionKind` enum, `universities.kind N
 | | O'quvchi (D113) | Admin (D114) | Agent (D115) |
 |---|---|---|---|
 | Ro'yxatdan o'tish | Onboarding: "Maktab o'quvchisiman" → maktab → sinf | — | — |
-| Fanlar | O'z maktabi fanlari, o'z sinfi birinchi; hammasi bepul | Maktab, sinf, fan, import, savollar | — |
+| Fanlar | O'z maktabi fanlari, o'z sinfi birinchi; bepul yoki pullik | Maktab, sinf, fan, import, savollar | — |
 | Kirish | Hisoblanadi (D112), qator yozilmaydi | Kod/grant/qaytarish rad etiladi | Kod va sotuv yo'q |
 | Savollarni tuzatish | — | Ha (D53, D109) | Faqat biriktirilgan maktab fanlarida (D108) |
 | Reyting, duel | O'z maktabi ichida (MQ-3) | — | — |
@@ -36,10 +36,10 @@ Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba
 ### O'quvchi
 | Kadr | Ekran | Mavjud asos | Farqi |
 |---|---|---|---|
-| M·01 | Onboarding: kimsiz? | `/onboarding` | Ikki katta tanlov kartasi: "Talabaman" (universitet, yo'nalish, kurs) va "Maktab o'quvchisiman" (sinf, bepul fanlar) |
+| M·01 | Onboarding: kimsiz? | `/onboarding` | Ikki katta tanlov kartasi: "Talabaman" (universitet, yo'nalish, kurs) va "Maktab o'quvchisiman" (maktab va sinf) |
 | M·02 | Onboarding: maktab va sinf | `/onboarding` combobox | Maktab: qidiruvli combobox (nom + shahar); sinf: chip-tugmalar (7–11) |
-| M·03 | Bosh sahifa | S·01/S·02 | Sarlavha "110-maktab · 8-sinf"; sinf chiplari; qidiruv; fan qatori "Bepul" yashil belgi bilan; pastki tablar o'zgarmaydi |
-| M·04 | Fan sahifasi | S·04 | Kod va namuna kartalari yo'q; yashil banner "Bepul · shu fandan N ball"; rejim kartalari darhol ochiq |
+| M·03 | Bosh sahifa | S·01/S·02 | Sarlavha "110-maktab · 8-sinf"; sinf chiplari; qidiruv; fan qatorida "Bepul", "Sizda bor" yoki narx; pastki tablar o'zgarmaydi |
+| M·04 | Fan sahifasi | S·04 | Bepul fanda kod va namuna kartalari yo'q, rejimlar darhol ochiq; pullik fan universitet fanidek |
 | M·05 | Profil / reyting so'zlari | `/profil`, `/reyting` | "Maktab", "Sinf" |
 
 ### Admin
@@ -47,8 +47,8 @@ Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba
 |---|---|---|---|
 | M·10 | Muassasa qo'shish (sheet) | A·02 + sheet | Tur segmenti: Universitet / Maktab |
 | M·11 | Maktab sahifasi | A·03 | Facts kartasida "Turi: Maktab"; "Sinflar" akkordeoni, "+ Sinf qo'shish"; semestr qatorlari yo'q |
-| M·12 | Maktab fanini qo'shish (sheet) | A·06 | Narx maydoni o'rniga "Bepul" qulflangan qator |
-| M·13 | Fanlar ro'yxati | A·05 | "Maktab" chipi, qatorda "Bepul" |
+| M·12 | Maktab fanini qo'shish (sheet) | A·06 | "Bepul / Pullik" tanlovi, pullik kamida 2 000 so'm (D116) |
+| M·13 | Fanlar ro'yxati | A·05 | Fan nomi qidiruvi, tur filtri, muassasa → sinf/yo'nalish → semestr tanlovlari |
 
 ### Agent
 | Kadr | Ekran | Mavjud asos | Farqi |
@@ -61,6 +61,6 @@ Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba
 2. Lokal bazaga migratsiya: `pnpm db:migrate` (yangi `20261208000000_school_section`, faqat qo'shimcha).
 3. `pnpm dev`, dev login bilan admin sifatida kiring → **Universitetlar va maktablar** → "+ Qo'shish" → Turi: Maktab, faol qiling.
 4. Maktab sahifasida "+ Sinf" (masalan "8-sinf") → "+ Fan qo'shish" (narx yo'q) → savollarni import qiling va nashr qiling.
-5. Boshqa dev foydalanuvchi bilan kiring → onboarding'da "Maktab o'quvchisiman" → maktab → sinf → bosh sahifada bepul fanlar.
+5. Boshqa dev foydalanuvchi bilan kiring → onboarding'da "Maktab o'quvchisiman" → maktab → sinf → bosh sahifada maktab fanlari. Duel sahifasida faqat o'z maktabi fanlari (D117).
 
 Figma "04 · Maktab" hali chizilmagan (Figma ulanishi kutilmoqda); web hozircha mavjud komponentlardan yig'ilgan.
