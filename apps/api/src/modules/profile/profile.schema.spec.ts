@@ -8,6 +8,12 @@ describe('profile schemas', () => {
     expect(updateProfileSchema.safeParse({ universityId: ok.universityId }).success).toBe(false);
   });
 
+  it('takes the terms checkbox only as true (D111)', () => {
+    const ok = { universityId: crypto.randomUUID(), programTermId: crypto.randomUUID() };
+    expect(updateProfileSchema.safeParse({ ...ok, acceptTerms: true }).success).toBe(true);
+    expect(updateProfileSchema.safeParse({ ...ok, acceptTerms: false }).success).toBe(false);
+  });
+
   it('trims the display name and rejects an empty one', () => {
     expect(updateNameSchema.parse({ displayName: '  Ali  ' }).displayName).toBe('Ali');
     expect(updateNameSchema.safeParse({ displayName: '   ' }).success).toBe(false);

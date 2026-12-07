@@ -118,3 +118,9 @@
   color: var(--color-text-subtle);
   text-align: center;
 }
+
+.noteLink {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

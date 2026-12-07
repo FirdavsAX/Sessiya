@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { safeReturnPath } from '@/lib/return-path';
 import { Spinner } from '../spinner';
@@ -255,7 +256,13 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
         </button>
       )}
 
-      <p className={styles.note}>Kirish orqali foydalanish shartlariga rozilik bildirasiz</p>
+      <p className={styles.note}>
+        Kirish orqali{' '}
+        <Link href="/shartlar" target="_blank" className={styles.noteLink}>
+          foydalanish shartlari
+        </Link>
+        ga rozilik bildirasiz
+      </p>
     </div>
   );
 }
