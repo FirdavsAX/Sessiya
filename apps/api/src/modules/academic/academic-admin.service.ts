@@ -50,7 +50,7 @@ export interface AdminTerm {
   course: number;
   semester: number;
   isActive: boolean;
-  /** Subjects in this term (D64), for the "Fanlar (N)" link */
+  /** Live subjects in this term (D64), for the "Fanlar (N)" link: archived and deleted ones are not counted */
   subjectCount: number;
 }
 export interface AdminProgram {
@@ -72,7 +72,8 @@ const termSelect = {
   course: true,
   semester: true,
   isActive: true,
-  _count: { select: { subjects: true } },
+  // Same filter as the term's subject list: archived and deleted subjects are not counted
+  _count: { select: { subjects: { where: { archivedAt: null, deletedAt: null } } } },
 } satisfies Prisma.ProgramTermSelect;
 const programSelect = {
   id: true,
