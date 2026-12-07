@@ -166,7 +166,8 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
     try {
       const res = await fetch('/api/auth/telegram/check', { method: 'POST' });
       if (isConfirmed(res.status)) return signedIn();
-      if (res.status !== 202) {
+      // 202: not confirmed yet; 429: too many checks from this address, try again later (D112)
+      if (res.status !== 202 && res.status !== 429) {
         // Used by another tab (the bot's button) or expired.
         stopPolling();
         if (await isSignedIn()) return signedIn();

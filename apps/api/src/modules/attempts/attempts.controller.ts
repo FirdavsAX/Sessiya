@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { CurrentAuth } from '../auth/auth.guard.js';
+import { RateLimit, perMinute } from '../auth/rate-limit.js';
 import type { AuthContext } from '../auth/sessions.service.js';
 import {
   AttemptsService,
@@ -15,6 +16,8 @@ export class AttemptsController {
   constructor(private readonly attempts: AttemptsService) {}
 
   @Get(':id')
+  // An Endless view carries the whole subject (D99, D112)
+  @RateLimit(perMinute('user', 60))
   view(@CurrentAuth() { user }: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<AttemptView> {
     return this.attempts.view(user.id, id);
   }
@@ -25,6 +28,7 @@ export class AttemptsController {
   }
 
   @Post(':id/finish')
+  @RateLimit(perMinute('user', 30))
   finish(
     @CurrentAuth() { user }: AuthContext,
     @Param('id', ParseUUIDPipe) id: string,

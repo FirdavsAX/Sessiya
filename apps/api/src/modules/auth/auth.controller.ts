@@ -2,14 +2,13 @@ import { Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CurrentAuth } from './auth.guard.js';
+import { RateLimit, clientIp, perMinute } from './rate-limit.js';
 import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from './session-token.js';
 import { SessionsService, type AuthContext } from './sessions.service.js';
 import { WsTicketsService } from './ws-tickets.service.js';
 
 export function requestMeta(req: Request): { userAgent?: string; ipAddress?: string } {
-  const forwarded = req.headers['x-forwarded-for'];
-  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
-  return { userAgent: req.headers['user-agent'], ipAddress: first || req.ip };
+  return { userAgent: req.headers['user-agent'], ipAddress: clientIp(req) };
 }
 
 export interface MeResponse {
@@ -32,6 +31,7 @@ export class AuthController {
   /** One-time ticket for the Duel Socket.IO handshake, valid for 30 seconds (D52). */
   @Post('auth/ws-ticket')
   @HttpCode(201)
+  @RateLimit(perMinute('user', 30))
   async wsTicket(@CurrentAuth() auth: AuthContext): Promise<{ ticket: string; expiresAt: string }> {
     const { ticket, expiresAt } = await this.wsTickets.issue(auth.sessionId);
     return { ticket, expiresAt: expiresAt.toISOString() };
