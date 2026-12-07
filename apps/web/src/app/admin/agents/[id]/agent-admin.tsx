@@ -30,6 +30,7 @@ import {
 } from "../finance-ui";
 import QuestionSubjects from "./question-subjects";
 import styles from "../../admin.module.css";
+import { Loading } from "../../../spinner";
 
 type Agent = { id: string; displayName: string; telegramUsername: string | null; role: Role; status: UserStatus };
 type Data = {
@@ -90,7 +91,7 @@ export default function AgentAdmin({ id }: { id: string }) {
   }
 
   if (error) return <p className={styles.error}>{error}</p>;
-  if (!data) return <p className={styles.muted}>Yuklanmoqda…</p>;
+  if (!data) return <Loading size={32} />;
   const { agent, summary } = data;
   const held = data.codes.filter((c) => c.state === "ASSIGNED" || c.state === "EXPIRED");
 

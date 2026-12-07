@@ -21,6 +21,7 @@ import { PageHeader } from "../../ui";
 import { CreateSubject } from "../../subjects/subjects-admin";
 import { Sheet } from "../../sheet";
 import styles from "../../admin.module.css";
+import { Loading } from "../../../spinner";
 
 const COURSES = [1, 2, 3, 4, 5, 6, 7];
 const SEMESTERS = [1, 2];
@@ -91,7 +92,7 @@ export default function ProgramsAdmin({
 
       {loadError && <p className={styles.error}>{loadError}</p>}
       {programs === null && !loadError && (
-        <p className={styles.muted}>Yuklanmoqda…</p>
+        <Loading size={32} />
       )}
 
       {university && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { initials } from './ui';
@@ -60,6 +61,7 @@ export default function AdminNav({
           {open ? '×' : '☰'}
         </button>
         <Link href={home} className={styles.wordmark} onClick={() => setOpen(false)}>
+          <Image src="/brand/sessiya-emblema.svg" alt="" width={28} height={28} loading="eager" unoptimized />
           Sessiya<span className={styles.dot}>.</span>
         </Link>
         <span className={styles.adminBadge}>{badge}</span>

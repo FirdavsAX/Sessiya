@@ -6,6 +6,7 @@ import { Sheet } from "../sheet";
 import { Field } from "../universities/universities-admin";
 import { Chips, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
+import { Loading } from "../../spinner";
 
 const EXPIRY = [
   { days: 0, label: "Muddatsiz" },
@@ -131,7 +132,7 @@ export default function CodesAdmin() {
       />
 
       {error && <p className={styles.error}>{error}</p>}
-      {subjectId && all === null && <p className={styles.muted}>Yuklanmoqda…</p>}
+      {subjectId && all === null && <Loading size={32} />}
       {all && (
         <>
           <Chips

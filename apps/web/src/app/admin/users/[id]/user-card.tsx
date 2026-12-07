@@ -19,6 +19,7 @@ import { Field } from "../../universities/universities-admin";
 import { Sheet } from "../../sheet";
 import { initials, Pill } from "../../ui";
 import styles from "../../admin.module.css";
+import { Loading } from "../../../spinner";
 
 const ACTION_LABEL: Record<AdminActionType, string> = {
   GRANT_ACCESS: "Kirish berildi",
@@ -85,7 +86,7 @@ export default function UserCardAdmin({
   };
 
   if (!card) {
-    return error ? <p className={styles.error}>{error}</p> : <p className={styles.muted}>Yuklanmoqda…</p>;
+    return error ? <p className={styles.error}>{error}</p> : <Loading size={32} />;
   }
 
   const deleted = card.status === "DELETED";

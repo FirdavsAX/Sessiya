@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getProfile, getRanking, type RankingRow } from '@/lib/api';
 import styles from '../../student.module.css';
+import { Loading } from '../../spinner';
 
 export const metadata: Metadata = { title: 'Reyting · Sessiya' };
 
@@ -16,7 +17,7 @@ export default function RankingPage({ searchParams }: PageProps<'/reyting'>) {
         <h1 className={styles.pageTitle}>Universitet reytingi</h1>
         <p className={styles.subtitle}>O&apos;tgan imtihonlar va yutilgan duellardan olingan ball bo&apos;yicha.</p>
       </div>
-      <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
+      <Suspense fallback={<Loading />}>
         <Ranking searchParams={searchParams} />
       </Suspense>
     </>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { adminApi, type AgentSubjectRow, type SubjectOption } from "@/lib/admin";
 import styles from "../../admin.module.css";
+import { Loading } from "../../../spinner";
 
 /**
  * Subjects whose questions this agent may fix (D108). Adding or removing
@@ -41,7 +42,7 @@ export default function QuestionSubjects({ agentId, canAdd }: { agentId: string;
     setList(r.data);
   }
 
-  if (!list) return error ? <p className={styles.error}>{error}</p> : <p className={styles.muted}>Yuklanmoqda…</p>;
+  if (!list) return error ? <p className={styles.error}>{error}</p> : <Loading size={32} />;
   const free = options.filter((o) => !list.some((r) => r.subject.id === o.id));
 
   return (

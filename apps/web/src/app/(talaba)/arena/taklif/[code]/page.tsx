@@ -4,12 +4,13 @@ import type { Metadata } from 'next';
 import { getDuel, getDuelInvitation } from '@/lib/api';
 import JoinDuel from './join-duel';
 import styles from '../../../../student.module.css';
+import { Loading } from '../../../../spinner';
 
 export const metadata: Metadata = { title: 'Duelga taklif · Sessiya' };
 
 export default function InvitationPage({ params }: PageProps<'/arena/taklif/[code]'>) {
   return (
-    <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
+    <Suspense fallback={<Loading />}>
       <Invitation params={params} />
     </Suspense>
   );

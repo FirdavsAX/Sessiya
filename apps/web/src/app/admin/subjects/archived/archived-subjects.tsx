@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { adminApi, formatDate, formatPrice, type ArchivedSubject } from "@/lib/admin";
 import { ListRow, PageHeader, Pill } from "../../ui";
 import styles from "../../admin.module.css";
+import { Loading } from "../../../spinner";
 
 /** Archived subjects of every university: open one to restore it or delete it for good. */
 export default function ArchivedSubjects() {
@@ -30,7 +31,7 @@ export default function ArchivedSubjects() {
         back={{ href: "/admin/subjects", label: "Fanlar" }}
       />
       {error && <p className={styles.error}>{error}</p>}
-      {!list && !error && <p className={styles.muted}>Yuklanmoqda…</p>}
+      {!list && !error && <Loading size={32} />}
       {list?.length === 0 && <p className={styles.muted}>Arxiv bo&apos;sh.</p>}
       {list && list.length > 0 && (
         <div className={styles.listRows}>

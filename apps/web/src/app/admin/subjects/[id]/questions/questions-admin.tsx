@@ -14,6 +14,7 @@ import {
 } from "@/lib/admin";
 import { Field } from "../../../universities/universities-admin";
 import styles from "../../../admin.module.css";
+import { Loading } from "../../../../spinner";
 
 const STATUS_LABEL: Record<QuestionStatus, string> = {
   DRAFT: "Qoralama",
@@ -136,7 +137,7 @@ export default function QuestionsAdmin({
       </div>
 
       {error && <p className={styles.error}>{error}</p>}
-      {!data && !error && <p className={styles.muted}>Yuklanmoqda…</p>}
+      {!data && !error && <Loading size={32} />}
       {data && (
         <section className={styles.card}>
           <p className={styles.muted}>

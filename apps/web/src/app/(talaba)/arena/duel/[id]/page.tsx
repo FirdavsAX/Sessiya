@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { duelSocketOrigin, getDuel, getMe } from '@/lib/api';
 import { redirectToLogin } from '@/lib/auth-redirect';
 import DuelScreen from './duel-screen';
-import styles from '../../../../student.module.css';
+import { Loading } from '../../../../spinner';
 
 export const metadata: Metadata = { title: 'Duel · Sessiya' };
 
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: 'Duel · Sessiya' };
 // the existing cards until their design exists (decision 2026-12-05).
 export default function DuelPage({ params }: PageProps<'/arena/duel/[id]'>) {
   return (
-    <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
+    <Suspense fallback={<Loading />}>
       <Duel params={params} />
     </Suspense>
   );

@@ -6,6 +6,7 @@ import { OUTCOME_LABEL, formatPoints } from '@/lib/duel';
 import { Badge, meta } from '../../student-ui';
 import CreateDuel from './create-duel';
 import styles from '../../student.module.css';
+import { Loading } from '../../spinner';
 
 export const metadata: Metadata = { title: 'Arena · Sessiya' };
 
@@ -18,7 +19,7 @@ export default function ArenaPage() {
         <h1 className={styles.pageTitle}>Duel arena</h1>
         <p className={styles.subtitle}>Do&apos;stingizni taklif qiling: ikkalangizga bir xil 25 savol, har biriga 30 soniya.</p>
       </div>
-      <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
+      <Suspense fallback={<Loading />}>
         <Arena />
       </Suspense>
     </>

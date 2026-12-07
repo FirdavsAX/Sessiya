@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { adminApi, formatPrice, type AgentRow } from "@/lib/admin";
 import { ListRow, Pill } from "../ui";
 import styles from "../admin.module.css";
+import { Loading } from "../../spinner";
 
 /** Every agent, and former agents with sales on record, with what they owe (D107). */
 export default function AgentsAdmin() {
@@ -23,7 +24,7 @@ export default function AgentsAdmin() {
   }, []);
 
   if (error) return <p className={styles.error}>{error}</p>;
-  if (!list) return <p className={styles.muted}>Yuklanmoqda…</p>;
+  if (!list) return <Loading size={32} />;
   if (!list.length) return <p className={styles.muted}>Agent yo&apos;q. Foydalanuvchi kartasida &quot;Agent qilish&quot; ni bosing.</p>;
 
   const owed = list.reduce((sum, a) => sum + a.balance, 0);
