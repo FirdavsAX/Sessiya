@@ -95,7 +95,7 @@ async function callApi<T>(url: string, method: string, body?: unknown): Promise<
         body === undefined ? undefined : { "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    if (res.ok) return { ok: true, data: (await res.json()) as T };
+    if (res.ok) return { ok: true, data: await readBody<T>(res) };
     return {
       ok: false,
       status: res.status,
@@ -104,6 +104,15 @@ async function callApi<T>(url: string, method: string, body?: unknown): Promise<
   } catch {
     return { ok: false, error: "Tarmoq xatosi. Qayta urinib ko'ring" };
   }
+}
+
+/**
+ * The body of a success. A 204 (revoking access) has none: reading it as JSON
+ * threw, and the form showed a network error although the change was saved.
+ */
+async function readBody<T>(res: Response): Promise<T> {
+  const text = res.status === 204 ? "" : await res.text();
+  return (text ? JSON.parse(text) : undefined) as T;
 }
 
 /** Sends a file (multipart) to the admin API; same error handling as adminApi. */
@@ -171,7 +180,8 @@ export type AdminUserRow = AdminUser & {
 };
 
 type Person = { id: string; displayName: string } | null;
-type SubjectRef = { id: string; name: string };
+/** Archived or deleted after the user got it; the user card says so. */
+type SubjectRef = { id: string; name: string; archivedAt: string | null; deletedAt: string | null };
 export type PurchaseSource = "MANUAL" | "ACTIVATION_CODE";
 export type CardPurchase = {
   id: string;

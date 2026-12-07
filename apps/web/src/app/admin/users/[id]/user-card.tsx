@@ -251,13 +251,15 @@ function AccessList({ card, onAction }: { card: UserCard; onAction: (d: Dialog) 
             </div>
             <p className={styles.muted}>{purchase ? purchaseLine(purchase) : formatDate(a.grantedAt)}</p>
             {!open && !refunded && <p className={styles.muted}>Yopilgan: {formatDate(a.revokedAt!)}</p>}
+            <SubjectGone subject={a.subject} />
             <div className={styles.cardButtons}>
               {open ? (
                 <button type="button" className={styles.ghost} onClick={() => onAction({ kind: "revoke", access: a })}>
                   Kirishni yopish
                 </button>
               ) : (
-                card.status !== "DELETED" && (
+                card.status !== "DELETED" &&
+                !a.subject.archivedAt && (
                   <button
                     type="button"
                     className={styles.ghost}
@@ -283,10 +285,21 @@ function AccessList({ card, onAction }: { card: UserCard; onAction: (d: Dialog) 
             <Pill tone="danger">Qaytarilgan</Pill>
           </div>
           <p className={styles.muted}>{purchaseLine(x)}</p>
+          <SubjectGone subject={x.subject} />
         </section>
       ))}
     </>
   );
+}
+
+/**
+ * A subject archived or deleted after it was opened: the student cannot use it,
+ * and it cannot be opened again. Its history stays on the card.
+ */
+function SubjectGone({ subject }: { subject: CardAccess["subject"] }) {
+  if (subject.deletedAt) return <p className={styles.muted}>Fan o&apos;chirilgan</p>;
+  if (subject.archivedAt) return <p className={styles.muted}>Fan arxivda</p>;
+  return null;
 }
 
 function purchaseLine(x: CardPurchase): string {
