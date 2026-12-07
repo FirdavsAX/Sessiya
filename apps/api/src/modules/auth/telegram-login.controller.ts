@@ -25,12 +25,12 @@ export class TelegramLoginController {
   @Public()
   @Post('auth/telegram/start')
   @HttpCode(200)
-  async start(@Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ url: string }> {
+  async start(@Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ url: string; webUrl: string }> {
     // `next` is optional and only a hint: an unsafe value is dropped, never an error.
     const next = startBodySchema.safeParse(body).data?.next;
-    const { secret, url } = await this.login.start(new Date(), next);
+    const { secret, url, webUrl } = await this.login.start(new Date(), next);
     res.cookie(LOGIN_COOKIE, secret, { ...LOGIN_COOKIE_OPTIONS, maxAge: LOGIN_REQUEST_TTL_MS });
-    return { url };
+    return { url, webUrl };
   }
 
   /**

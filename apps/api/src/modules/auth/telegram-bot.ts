@@ -32,6 +32,17 @@ export const telegramUpdateSchema = z.object({
 export type TelegramUpdate = z.infer<typeof telegramUpdateSchema>;
 export type TelegramUser = z.infer<typeof telegramUserSchema>;
 
+/**
+ * The same bot deep link for Telegram Web (D110): the t.me link needs the
+ * Telegram app, so a student signed in only on web.telegram.org gets this one.
+ * Telegram Web K reads `#?tgaddr=` and opens the bot with its Start button,
+ * which sends `/start <code>` just like the app.
+ */
+export function telegramWebLink(botUsername: string, startCode: string): string {
+  const address = `tg://resolve?domain=${botUsername}&start=${startCode}`;
+  return `https://web.telegram.org/k/#?tgaddr=${encodeURIComponent(address)}`;
+}
+
 type InlineButton = { text: string; callback_data: string } | { text: string; url: string };
 export type InlineKeyboard = { inline_keyboard: InlineButton[][] };
 

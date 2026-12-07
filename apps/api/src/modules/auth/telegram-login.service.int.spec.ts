@@ -128,6 +128,18 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     expect(await login.check('unknown', {}, base)).toEqual({ status: 'gone' });
   });
 
+  it('gives a Telegram Web link with the same start code (D110)', async () => {
+    const { secret, url: link, webUrl } = await login.start(base);
+    const address = new URL(decodeURIComponent(new URL(webUrl).hash.slice('#?tgaddr='.length)));
+    expect(webUrl.startsWith('https://web.telegram.org/k/#?tgaddr=')).toBe(true);
+    expect(address.searchParams.get('domain')).toBe('sessiya_test_bot');
+    expect(address.searchParams.get('start')).toBe(codeOf(link));
+
+    await login.handleUpdate(startCommand(address.searchParams.get('start')!), at(1000));
+    await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(2000));
+    expect(await login.check(secret, {}, at(3000))).toMatchObject({ status: 'ok' });
+  });
+
   it('answers a bare /start with help and ignores other text', async () => {
     await login.handleUpdate({ ...startCommand(''), message: { ...startCommand('').message!, text: '/start' } }, base);
     await login.handleUpdate({ ...startCommand(''), message: { ...startCommand('').message!, text: 'salom' } }, base);
