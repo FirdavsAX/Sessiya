@@ -83,6 +83,19 @@
   cursor: default;
 }
 
+.web {
+  align-self: center;
+  padding: 4px 8px;
+  color: var(--color-telegram);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.web:hover {
+  text-decoration: underline;
+}
 
 .dev {
   height: 40px;

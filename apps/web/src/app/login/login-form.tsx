@@ -11,18 +11,23 @@ const POLL_MS = 2000;
 
 type State = 'idle' | 'waiting' | 'error' | 'expired';
 
-/** What the page does after loading: go to a page (signed in), or show the login link (null on failure). */
-type Prepared = { signedIn: string } | { link: string | null; expired?: boolean };
+/** The bot link: `app` (t.me) needs the Telegram app, `web` opens Telegram Web (D110; absent from an older API). */
+type Links = { app: string; web?: string };
 
-/** Starts a login request for `next`; resolves to the t.me link, or null on failure. */
-async function requestLink(next: string): Promise<string | null> {
+/** What the page does after loading: go to a page (signed in), or show the login links (null on failure). */
+type Prepared = { signedIn: string } | { link: Links | null; expired?: boolean };
+
+/** Starts a login request for `next`; resolves to the bot links, or null on failure. */
+async function requestLink(next: string): Promise<Links | null> {
   try {
     const res = await fetch('/api/auth/telegram/start', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ next }),
     });
-    return res.ok ? ((await res.json()) as { url: string }).url : null;
+    if (!res.ok) return null;
+    const body = (await res.json()) as { url: string; webUrl?: string };
+    return { app: body.url, web: body.webUrl };
   } catch {
     return null;
   }
@@ -103,7 +108,8 @@ function once<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Telegram bot login (D62): the API gives a t.me link and keeps a secret in
+ * Telegram bot login (D62): the API gives a t.me link (and the same in
+ * Telegram Web, D110) and keeps a secret in
  * an HttpOnly cookie; after the student confirms in the bot, polling
  * /api/auth/telegram/check sets the session cookie. `?next=` is the page to
  * open afterwards, `?h=` the bot button's one-time token (D102).
@@ -114,7 +120,7 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
   const next = safeReturnPath(params.get('next')) ?? '/';
   const handoff = params.get('h');
   const [state, setState] = useState<State>('idle');
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<Links | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stopPolling = () => {
@@ -209,7 +215,7 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
       )}
 
       <a
-        href={link ?? undefined}
+        href={link?.app}
         target="_blank"
         rel="noopener noreferrer"
         className={styles.telegram}
@@ -232,6 +238,13 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
           </>
         )}
       </a>
+
+      {link?.web && !waiting && (
+        // Same login, opened in Telegram Web for students without the app (D110).
+        <a href={link.web} target="_blank" rel="noopener noreferrer" className={styles.web} onClick={startWaiting}>
+          Telegram Web orqali kirish
+        </a>
+      )}
 
       {devLogin && (
         <button type="button" className={styles.dev} onClick={loginAsDev} disabled={waiting}>

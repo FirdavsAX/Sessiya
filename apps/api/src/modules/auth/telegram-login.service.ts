@@ -5,7 +5,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { safeReturnPath } from './return-path.js';
 import { hashSessionToken, newSessionToken } from './session-token.js';
 import { SessionsService, type SessionMeta } from './sessions.service.js';
-import { TelegramBot, type InlineKeyboard, type TelegramUpdate, type TelegramUser } from './telegram-bot.js';
+import { TelegramBot, telegramWebLink, type InlineKeyboard, type TelegramUpdate, type TelegramUser } from './telegram-bot.js';
 
 export const LOGIN_REQUEST_TTL_MS = 5 * 60 * 1000;
 const CONFIRM_PREFIX = 'login:';
@@ -55,9 +55,9 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
   /**
    * Starts a login. The secret goes to the browser cookie, the URL opens the
-   * bot. `returnTo` is the page the student wanted (D102); unsafe values are dropped.
+   * bot (`webUrl`: the same in Telegram Web, D110). `returnTo` is the page the student wanted (D102); unsafe values are dropped.
    */
-  async start(now = new Date(), returnTo?: unknown): Promise<{ secret: string; url: string; expiresAt: Date }> {
+  async start(now = new Date(), returnTo?: unknown): Promise<{ secret: string; url: string; webUrl: string; expiresAt: Date }> {
     if (!this.config) throw new ServiceUnavailableException('Telegram login is not configured');
     const secret = newSessionToken();
     const startCode = randomBytes(16).toString('base64url');
@@ -66,7 +66,12 @@ export class TelegramLoginService implements OnApplicationBootstrap {
     await this.prisma.telegramLoginRequest.create({
       data: { secretHash: hashSessionToken(secret), startCode, expiresAt, returnTo: safeReturnPath(returnTo) },
     });
-    return { secret, url: `https://t.me/${this.config.botUsername}?start=${startCode}`, expiresAt };
+    return {
+      secret,
+      url: `https://t.me/${this.config.botUsername}?start=${startCode}`,
+      webUrl: telegramWebLink(this.config.botUsername, startCode),
+      expiresAt,
+    };
   }
 
   /** Called by the browser until the student confirms; a confirmed request gives one session. */
