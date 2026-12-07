@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { safeReturnPath } from '@/lib/return-path';
+import { Spinner } from '../spinner';
 import styles from './login.module.css';
 
 const POLL_MS = 2000;
@@ -221,7 +222,7 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
       >
         {waiting ? (
           <>
-            <Image src="/icons/spinner.svg" alt="" width={16} height={16} className={styles.spinner} unoptimized />
+            <Spinner size={20} light />
             Kirilmoqda…
           </>
         ) : (

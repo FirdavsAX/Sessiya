@@ -15,6 +15,7 @@ import {
 import { Field } from "../../universities/universities-admin";
 import { Sheet } from "../../sheet";
 import styles from "../../admin.module.css";
+import { Loading } from "../../../spinner";
 
 /**
  * One subject: details, exam settings (docs/05, D65) and publishing. An
@@ -42,7 +43,7 @@ export default function SubjectAdmin({
   }, [id]);
 
   if (loadError) return <p className={styles.error}>{loadError}</p>;
-  if (!subject) return <p className={styles.muted}>Yuklanmoqda…</p>;
+  if (!subject) return <Loading size={32} />;
 
   const merge = (s: Subject) => setSubject((d) => d && { ...d, ...s });
   const back = subject.archivedAt

@@ -1,6 +1,7 @@
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { getMe } from '@/lib/api';
 import { safeReturnPath } from '@/lib/return-path';
 import LoginForm from './login-form';
@@ -16,6 +17,7 @@ export default function LoginPage({ searchParams }: PageProps<'/login'>) {
       </Suspense>
 
       <div className={styles.brand}>
+        <Image src="/brand/sessiya-emblema.svg" alt="" width={88} height={88} loading="eager" unoptimized />
         <h1 className={styles.wordmark}>
           Sessiya<span className={styles.dot}>.</span>
         </h1>

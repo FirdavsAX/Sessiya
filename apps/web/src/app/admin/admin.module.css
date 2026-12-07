@@ -36,12 +36,18 @@
 }
 
 .wordmark {
+  display: inline-flex;
+  align-items: center;
   color: var(--color-text);
   font-size: 22px;
   line-height: 30px;
   font-weight: 600;
   letter-spacing: -0.792px;
   text-decoration: none;
+}
+
+.wordmark img {
+  margin-right: 8px;
 }
 
 .dot {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { agentApi, type AgentCustomer } from "@/lib/admin";
 import { CustomerList } from "../../admin/agents/finance-ui";
 import styles from "../../admin/admin.module.css";
+import { Loading } from "../../spinner";
 
 export default function AgentCustomers() {
   const [list, setList] = useState<AgentCustomer[] | null>(null);
@@ -22,6 +23,6 @@ export default function AgentCustomers() {
   }, []);
 
   if (error) return <p className={styles.error}>{error}</p>;
-  if (!list) return <p className={styles.muted}>Yuklanmoqda…</p>;
+  if (!list) return <Loading size={32} />;
   return <CustomerList list={list} />;
 }

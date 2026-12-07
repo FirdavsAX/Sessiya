@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { Me } from '@/lib/api';
 import LogoutButton from './logout-button';
@@ -13,6 +14,7 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
   return (
     <header className={styles.topBar}>
       <Link href="/" className={styles.wordmark}>
+        <Image src="/brand/sessiya-emblema.svg" alt="" width={30} height={30} loading="eager" unoptimized />
         Sessiya<span>.</span>
       </Link>
       {children}

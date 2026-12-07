@@ -14,6 +14,7 @@ import {
 import { Sheet } from "../../admin/sheet";
 import { Chips } from "../../admin/ui";
 import styles from "../../admin/admin.module.css";
+import { Loading } from "../../spinner";
 
 type Tab = "sales" | "unconfirmed" | "handovers";
 type Data = { summary: AgentSummary; sales: AgentSaleRow[]; handovers: AgentHandover[] };
@@ -50,7 +51,7 @@ export default function AgentReport() {
     <>
       <PeriodChips value={period} onChange={setPeriod} />
       {error && <p className={styles.error}>{error}</p>}
-      {!data && !error && <p className={styles.muted}>Yuklanmoqda…</p>}
+      {!data && !error && <Loading size={32} />}
       {data && (
         <>
           <SummaryFacts s={data.summary} period={period} />

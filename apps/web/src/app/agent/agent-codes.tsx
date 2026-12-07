@@ -6,6 +6,7 @@ import { Sheet } from "../admin/sheet";
 import { Field } from "../admin/universities/universities-admin";
 import { Chips, Pill } from "../admin/ui";
 import styles from "../admin/admin.module.css";
+import { Loading } from "../spinner";
 
 type Tab = "ASSIGNED" | "SOLD" | "REDEEMED" | "OTHER";
 type Dialog = { kind: "sale" | "cash"; code: AgentCode } | null;
@@ -61,7 +62,7 @@ export default function AgentCodes() {
   return (
     <>
       {error && <p className={styles.error}>{error}</p>}
-      {list === null && !error && <p className={styles.muted}>Yuklanmoqda…</p>}
+      {list === null && !error && <Loading size={32} />}
       {list && (
         <>
           {unconfirmed > 0 && (

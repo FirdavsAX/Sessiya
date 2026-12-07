@@ -16,5 +16,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // Pages only: not the API rewrite, Next's own files or public assets.
-  matcher: ['/((?!api/|_next/|icons/|favicon\\.ico).*)'],
+  matcher: ['/((?!api/|_next/|icons/|brand/|icon\\.svg|apple-icon\\.png|favicon\\.ico).*)'],
 };

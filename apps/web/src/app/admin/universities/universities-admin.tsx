@@ -6,6 +6,7 @@ import { adminApi, slugify, type University } from '@/lib/admin';
 import { Sheet } from '../sheet';
 import { ListRow, PageHeader, Pill } from '../ui';
 import styles from '../admin.module.css';
+import { Loading } from '../../spinner';
 
 export type Draft = { name: string; city: string; slug: string };
 const EMPTY: Draft = { name: '', city: '', slug: '' };
@@ -42,7 +43,7 @@ export default function UniversitiesAdmin() {
       />
 
       {loadError && <p className={styles.error}>{loadError}</p>}
-      {list === null && !loadError && <p className={styles.muted}>Yuklanmoqda…</p>}
+      {list === null && !loadError && <Loading size={32} />}
       {list?.length === 0 && <p className={styles.muted}>Hali universitet yo&apos;q.</p>}
       {list && list.length > 0 && (
         <div className={styles.listRows}>

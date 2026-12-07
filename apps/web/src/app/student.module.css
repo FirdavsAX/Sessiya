@@ -24,12 +24,18 @@
 }
 
 .wordmark {
+  display: inline-flex;
+  align-items: center;
   font-size: 22px;
   line-height: 30px;
   font-weight: 600;
   letter-spacing: -0.8px;
   color: var(--color-text);
   text-decoration: none;
+}
+
+.wordmark img {
+  margin-right: 8px;
 }
 
 .wordmark span {

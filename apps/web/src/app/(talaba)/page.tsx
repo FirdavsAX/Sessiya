@@ -5,6 +5,7 @@ import { getCatalog, getMySubjects } from '@/lib/api';
 import { meta } from '../student-ui';
 import CatalogList from './catalog-list';
 import styles from '../student.module.css';
+import { Loading } from '../spinner';
 
 export const metadata: Metadata = { title: 'Fanlar · Sessiya' };
 
@@ -13,7 +14,7 @@ export default function SubjectsPage({ searchParams }: PageProps<'/'>) {
   return (
     <>
       <h1 className={styles.pageTitle}>Fanlar</h1>
-      <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
+      <Suspense fallback={<Loading />}>
         <Subjects searchParams={searchParams} />
       </Suspense>
     </>
@@ -37,7 +38,7 @@ async function Subjects({ searchParams }: { searchParams: Promise<Record<string,
           Katalog
         </Link>
       </nav>
-      <Suspense fallback={<p className={styles.empty}>Yuklanmoqda…</p>}>
+      <Suspense fallback={<Loading />}>
         {catalog ? <Catalog /> : <MySubjects subjects={mine} />}
       </Suspense>
     </>

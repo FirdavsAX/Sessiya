@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { adminApi, ROLE_LABEL, type AdminUserRow } from "@/lib/admin";
 import { Chips, ListRow, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
+import { Loading } from "../../spinner";
 
 type Filter = "all" | "blocked" | "admins" | "agents";
 const FILTERS: { value: Filter; label: string }[] = [
@@ -58,7 +59,7 @@ export default function UsersAdmin() {
       <Chips value={filter} options={FILTERS} onChange={setFilter} />
 
       {error && <p className={styles.error}>{error}</p>}
-      {list === null && !error && <p className={styles.muted}>Yuklanmoqda…</p>}
+      {list === null && !error && <Loading size={32} />}
       {list?.length === 0 && <p className={styles.muted}>Hech kim topilmadi.</p>}
       {list && list.length > 0 && (
         <div className={styles.listRows}>

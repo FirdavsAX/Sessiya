@@ -15,6 +15,7 @@ import { Field } from "../universities/universities-admin";
 import { Sheet } from "../sheet";
 import { Chips, ListRow, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
+import { Loading } from "../../spinner";
 
 type Query = { university?: string; program?: string; term?: string };
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -179,7 +180,7 @@ export default function SubjectsAdmin({
 
       {term &&
         (subjectList === null ? (
-          <p className={styles.muted}>Yuklanmoqda…</p>
+          <Loading size={32} />
         ) : subjectList.length === 0 ? (
           <p className={styles.muted}>Bu semestrda hali fan yo&apos;q.</p>
         ) : (

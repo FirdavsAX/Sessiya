@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import type { Option } from '@/lib/api';
 import Combobox from './combobox';
+import { Spinner } from '../spinner';
 import styles from './onboarding.module.css';
 
 // A programme's course + semester, added by the admin (D63).
@@ -224,14 +225,7 @@ export default function OnboardingForm({
         >
           {saving ? (
             <>
-              <Image
-                className={styles.spinner}
-                src="/icons/spinner-dark.svg"
-                alt=""
-                width={16}
-                height={16}
-                unoptimized
-              />
+              <Spinner size={20} light />
               Saqlanmoqda…
             </>
           ) : (
