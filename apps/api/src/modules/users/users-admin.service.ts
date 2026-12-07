@@ -28,16 +28,20 @@ const userSelect = {
 } satisfies Prisma.UserSelect;
 export type AdminUser = Prisma.UserGetPayload<{ select: typeof userSelect }>;
 
-/** List rows also show the university and how many subjects are open (Figma A·11). */
+/**
+ * List rows also show the university and how many subjects are open (Figma A·11).
+ * An archived or deleted subject is not counted: the student cannot use it.
+ */
 const listSelect = {
   ...userSelect,
   profile: { select: { university: { select: { name: true } } } },
-  _count: { select: { subjectAccess: { where: { revokedAt: null } } } },
+  _count: { select: { subjectAccess: { where: { revokedAt: null, subject: { archivedAt: null, deletedAt: null } } } } },
 } satisfies Prisma.UserSelect;
 export type AdminUserRow = Prisma.UserGetPayload<{ select: typeof listSelect }>;
 
 const person = { select: { id: true, displayName: true } } as const;
-const subjectName = { select: { id: true, name: true } } as const;
+/** The card marks a subject that was archived or deleted after it was opened. */
+const subjectName = { select: { id: true, name: true, archivedAt: true, deletedAt: true } } as const;
 
 /** Everything the admin user card shows (#35). */
 const cardSelect = {

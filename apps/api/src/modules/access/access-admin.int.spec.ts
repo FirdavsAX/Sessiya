@@ -2,6 +2,8 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { DbFixture } from '../../test/db-fixtures.js';
 import { AccessAdminService } from './access-admin.service.js';
+import { SubjectsAdminService } from '../academic/subjects-admin.service.js';
+import { UsersAdminService } from '../users/users-admin.service.js';
 import { AccessService } from './access.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -10,11 +12,15 @@ describe.skipIf(!url)('AccessAdminService (database)', () => {
   let db: DbFixture;
   let admin: AccessAdminService;
   let access: AccessService;
+  let subjects: SubjectsAdminService;
+  let users: UsersAdminService;
 
   beforeAll(() => {
     db = new DbFixture(url!);
     admin = new AccessAdminService(db.prisma);
     access = new AccessService(db.prisma);
+    subjects = new SubjectsAdminService(db.prisma);
+    users = new UsersAdminService(db.prisma);
   });
   afterAll(() => db.cleanup());
 
@@ -82,4 +88,30 @@ describe.skipIf(!url)('AccessAdminService (database)', () => {
       admin.grant(a.id, '00000000-0000-4000-8000-000000000000', { subjectId: subject.id }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
+
+  it.each(['archived', 'deleted'] as const)(
+    'closes access to a %s subject, keeps the purchase, and the card marks the subject',
+    async (state) => {
+      const [a, user, subject] = await Promise.all([db.user('ADMIN', 'Admin'), db.user(), db.subject()]);
+      const purchase = await admin.grant(a.id, user.id, { subjectId: subject.id });
+      await subjects.archive(subject.id, a.id);
+      // With a purchase it is history: permanent delete only sets deleted_at
+      if (state === 'deleted') expect(await subjects.remove(subject.id, a.id)).toEqual({ id: subject.id, removed: false });
+      expect((await users.list({ q: user.telegramId!.toString() }))[0]?._count.subjectAccess).toBe(0);
+
+      await admin.revoke(a.id, user.id, subject.id, { note: 'fan yopildi' });
+      const row = await db.prisma.subjectAccess.findUniqueOrThrow({
+        where: { userId_subjectId: { userId: user.id, subjectId: subject.id } },
+      });
+      expect(row.revokedAt).not.toBeNull();
+      expect(await db.prisma.purchase.findUniqueOrThrow({ where: { id: purchase.id } })).toMatchObject({ status: 'PAID' });
+      await expect(admin.revoke(a.id, user.id, subject.id, {})).rejects.toBeInstanceOf(NotFoundException);
+      expect((await journal(user.id)).map((j) => j.action)).toEqual(['GRANT_ACCESS', 'REVOKE_ACCESS']);
+
+      const card = await users.card(user.id);
+      const marks = { archivedAt: expect.any(Date), deletedAt: state === 'deleted' ? expect.any(Date) : null };
+      expect(card.subjectAccess).toMatchObject([{ subject: { id: subject.id, ...marks } }]);
+      expect(card.purchases).toMatchObject([{ id: purchase.id, subject: marks }]);
+    },
+  );
 });
