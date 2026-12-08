@@ -1,4 +1,6 @@
-# Sessiya hujjatlari
+# Asosan hujjatlari
+
+> Brend nomi **Asosan** (avvalgi nomi Sessiya), domen `asosan.uz` (D118).
 
 Bu papka loyihaning kelishilgan xususiyatlarini saqlaydi. Kod yozishdan oldin har bir hujjat birga ko'rib chiqiladi va tasdiqlanadi.
 

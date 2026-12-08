@@ -2,9 +2,9 @@
 
 > Holat: **Qoralama**. Har bir bo'limdagi belgilar: ✅ tasdiqlangan, 💡 taklif, ❓ ochiq savol.
 
-## 1. Sessiya nima
+## 1. Asosan nima
 
-✅ Sessiya — universitet talabalari uchun imtihonga tayyorlanish va raqobatli o'rganish platformasi. Talaba o'z universiteti fanlarini sotib oladi, savollar bazasi bo'yicha mashq qiladi, imtihon simulyatsiyasini topshiradi va tayyorgarlik darajasini kuzatadi.
+✅ Asosan (avvalgi nomi Sessiya) — universitet talabalari uchun imtihonga tayyorlanish va raqobatli o'rganish platformasi. Talaba o'z universiteti fanlarini sotib oladi, savollar bazasi bo'yicha mashq qiladi, imtihon simulyatsiyasini topshiradi va tayyorgarlik darajasini kuzatadi.
 
 ## 2. Ishga tushirish
 

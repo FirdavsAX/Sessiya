@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import AgentAdmin from "./agent-admin";
 
-export const metadata: Metadata = { title: "Agent · Admin · Sessiya" };
+export const metadata: Metadata = { title: "Agent · Admin · Asosan" };
 
 export default function AgentPage({ params }: PageProps<"/admin/agents/[id]">) {
   return (

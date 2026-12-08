@@ -2,7 +2,7 @@ import Image from 'next/image';
 import styles from './spinner.module.css';
 
 /**
- * The Sessiya brand spinner (public/brand). `light` is the white variant for
+ * The Asosan brand spinner (public/brand). `light` is the white variant for
  * coloured buttons; `block` centres it as a page or section loading state.
  */
 export function Spinner({ size = 20, light = false }: { size?: number; light?: boolean }) {

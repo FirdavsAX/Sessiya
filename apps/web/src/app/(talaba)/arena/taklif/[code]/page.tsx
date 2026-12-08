@@ -7,7 +7,7 @@ import JoinDuel from './join-duel';
 import styles from '../../../../student.module.css';
 import { Loading } from '../../../../spinner';
 
-export const metadata: Metadata = { title: 'Duelga taklif · Sessiya' };
+export const metadata: Metadata = { title: 'Duelga taklif · Asosan' };
 
 export default function InvitationPage({ params }: PageProps<'/arena/taklif/[code]'>) {
   return (

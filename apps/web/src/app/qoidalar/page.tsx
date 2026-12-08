@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { LegalPage, type LegalSection } from '../legal-page';
 
-export const metadata: Metadata = { title: 'Platforma qoidalari · Sessiya' };
+export const metadata: Metadata = { title: 'Platforma qoidalari · Asosan' };
 
 const sections: LegalSection[] = [
   {

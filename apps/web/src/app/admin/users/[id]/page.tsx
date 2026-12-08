@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getMe } from "@/lib/api";
 import UserCardAdmin from "./user-card";
 
-export const metadata: Metadata = { title: "Foydalanuvchi · Admin · Sessiya" };
+export const metadata: Metadata = { title: "Foydalanuvchi · Admin · Asosan" };
 
 export default function UserPage({ params }: PageProps<"/admin/users/[id]">) {
   return (

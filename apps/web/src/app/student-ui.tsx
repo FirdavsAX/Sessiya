@@ -15,7 +15,7 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
     <header className={styles.topBar}>
       <Link href="/" className={styles.wordmark}>
         <Image src="/brand/sessiya-emblema.svg" alt="" width={30} height={30} loading="eager" unoptimized />
-        Sessiya<span>.</span>
+        Asosan<span>.</span>
       </Link>
       {children}
       <details className={styles.menu}>

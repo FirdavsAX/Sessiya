@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "../../admin/ui";
 import AgentCustomers from "./agent-customers";
 
-export const metadata: Metadata = { title: "Mijozlar · Agent · Sessiya" };
+export const metadata: Metadata = { title: "Mijozlar · Agent · Asosan" };
 
 /** Students who redeemed this agent's codes (D107). */
 export default function AgentCustomersPage() {

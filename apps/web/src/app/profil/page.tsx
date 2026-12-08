@@ -10,7 +10,7 @@ import Devices from './devices';
 import { meta } from '../student-ui';
 import styles from '../student.module.css';
 
-export const metadata: Metadata = { title: 'Profil · Sessiya' };
+export const metadata: Metadata = { title: 'Profil · Asosan' };
 
 const num = (n: number) => String(Math.round(n * 100) / 100);
 

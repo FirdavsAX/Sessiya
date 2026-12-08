@@ -13,13 +13,13 @@ const CONFIRM_PREFIX = 'login:';
 const START_COMMAND = /^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{1,64}))?$/;
 
 export const BOT_TEXT = {
-  help: "Sessiya'ga kirish uchun saytda «Telegram orqali kirish» tugmasini bosing.",
+  help: "Asosan'ga kirish uchun saytda «Telegram orqali kirish» tugmasini bosing.",
   /**
    * Names the browser that asked and when (D113): someone who sent the student
    * their own login link would get the student's account on confirm.
    */
   confirm: (device: string, time: string) =>
-    `Sessiya saytiga kirish so'rovi.\n\nQurilma: ${device}\nVaqt: ${time} (Toshkent)\n\n` +
+    `Asosan saytiga kirish so'rovi.\n\nQurilma: ${device}\nVaqt: ${time} (Toshkent)\n\n` +
     "Faqat hozir saytda «Telegram orqali kirish» tugmasini o'zingiz bosgan bo'lsangiz va qurilma sizniki bo'lsa, tasdiqlang. " +
     "Bu havolani sizga kimdir yuborgan bo'lsa, tasdiqlamang: tasdiqlasangiz, u sizning hisobingizga kiradi.",
   confirmButton: '✅ Kirishni tasdiqlash',
