@@ -24,6 +24,7 @@ import {
   tally,
   winnerPoints,
 } from './duel-rules.js';
+import { DUEL_POINTS_PER_PAIR_PER_DAY, tashkentDayStart } from '../profile/points-limits.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -634,7 +635,9 @@ export class DuelService {
     const winnerId = winnerRole === 'PLAYER_ONE' ? duel.creatorId : winnerRole === 'PLAYER_TWO' ? duel.opponentId : null;
     // docs/08, D93: only the winner gets points, 2.4 per own correct answer
     // (also after a technical defeat); a draw gives none.
-    const points = winnerRole ? winnerPoints(winnerRole === 'PLAYER_ONE' ? one.correct : two.correct) : 0;
+    // D114: the same two players get points from at most 10 Duels a Tashkent day
+    const earned = winnerRole ? winnerPoints(winnerRole === 'PLAYER_ONE' ? one.correct : two.correct) : 0;
+    const points = earned > 0 && duel.opponentId && (await this.pairAtDailyLimit(tx, duel.creatorId, duel.opponentId, now)) ? 0 : earned;
     const done = await tx.duel.updateMany({
       where: { id: duel.id, status: 'IN_PROGRESS' },
       data: {
@@ -653,6 +656,28 @@ export class DuelService {
       },
     });
     if (done.count !== 1) throw new ConflictException('Duel allaqachon yakunlangan');
+  }
+
+  /**
+   * True when Duels between these two players (either side) already gave
+   * points DUEL_POINTS_PER_PAIR_PER_DAY times today. The pair lock makes two
+   * Duels of the same pair that finish together count one after the other.
+   */
+  private async pairAtDailyLimit(tx: Tx, a: string, b: string, now: Date): Promise<boolean> {
+    const [x, y] = [a, b].sort();
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`duel-points:${x}:${y}`}, 0))`;
+    const today = await tx.duel.count({
+      where: {
+        status: 'COMPLETED',
+        winnerPoints: { gt: 0 },
+        finishedAt: { gte: tashkentDayStart(now) },
+        OR: [
+          { creatorId: x, opponentId: y },
+          { creatorId: y, opponentId: x },
+        ],
+      },
+    });
+    return today >= DUEL_POINTS_PER_PAIR_PER_DAY;
   }
 
   private playerIds(d: { creatorId: string; opponentId: string | null }): string[] {
