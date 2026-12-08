@@ -7,10 +7,10 @@ import { logAdminAction } from '../access/admin-journal.js';
 
 export const listUsersSchema = z.object({
   q: z.string().trim().max(100).optional(),
-  role: z.enum(['STUDENT', 'AGENT', 'ADMIN', 'SUPER_ADMIN']).optional(),
+  role: z.enum(['STUDENT', 'AGENT', 'TEACHER', 'ADMIN', 'SUPER_ADMIN']).optional(),
   status: z.enum(['ACTIVE', 'BLOCKED', 'DELETED']).optional(),
 });
-export const setRoleSchema = z.object({ role: z.enum(['STUDENT', 'AGENT', 'ADMIN']) });
+export const setRoleSchema = z.object({ role: z.enum(['STUDENT', 'AGENT', 'TEACHER', 'ADMIN']) });
 export const blockSchema = z.object({ note: z.string().trim().max(500).optional() });
 
 export type ListUsers = z.infer<typeof listUsersSchema>;
@@ -138,6 +138,25 @@ export class UsersAdminService {
         if (held) throw new ConflictException(`The agent still holds ${held} unsold codes; take them back first`);
         // Question rights go with the role; a new agent role starts with none (D108).
         await tx.agentSubject.deleteMany({ where: { agentId: id } });
+      }
+      // A teacher's subjects go with the role, and pending submissions are withdrawn (D118).
+      if (target.role === 'TEACHER') {
+        const rows = await tx.teacherSubject.findMany({ where: { teacherId: id }, select: { subjectId: true } });
+        await tx.teacherSubject.deleteMany({ where: { teacherId: id } });
+        for (const { subjectId } of rows) {
+          await logAdminAction(tx, {
+            adminId: actor.id,
+            action: 'UNASSIGN_TEACHER_SUBJECT',
+            targetType: 'users',
+            targetId: id,
+            targetUserId: id,
+            details: { subjectId, reason: 'role' },
+          });
+        }
+        await tx.questionSubmission.updateMany({
+          where: { teacherId: id, status: 'PENDING' },
+          data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+        });
       }
       const user = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
       await logAdminAction(tx, {

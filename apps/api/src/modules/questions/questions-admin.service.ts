@@ -127,6 +127,17 @@ export class QuestionsAdminService {
       .catch(notFound);
   }
 
+  /** The subject of a question that is not permanently deleted; 404 otherwise. */
+  async subjectOf(id: string): Promise<string> {
+    const { subjectId } = await this.prisma.question
+      .findUniqueOrThrow({
+        where: { id, deletedAt: null },
+        select: { subjectId: true },
+      })
+      .catch(notFound);
+    return subjectId;
+  }
+
   /**
    * Hides a question from new attempts; old attempts keep showing it. A sample
    * is replaced. Admins only, written to the journal (agents cannot, D108).
