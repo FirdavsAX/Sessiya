@@ -15,6 +15,8 @@ import {
   type SubjectOption,
   type UserCard,
 } from "@/lib/admin";
+import QuestionSubjects from "../../agents/[id]/question-subjects";
+import DesktopAccessBlock from "./desktop-access";
 import { Field } from "../../universities/universities-admin";
 import { Sheet } from "../../sheet";
 import { initials, Pill } from "../../ui";
@@ -35,6 +37,13 @@ const ACTION_LABEL: Record<AdminActionType, string> = {
   REVERSE_HANDOVER: "Pul qabul qilish bekor qilindi",
   ASSIGN_AGENT_SUBJECT: "Agentga savol fani berildi",
   UNASSIGN_AGENT_SUBJECT: "Agentdan savol fani olindi",
+  ASSIGN_TEACHER_SUBJECT: "O'qituvchiga fan berildi",
+  UNASSIGN_TEACHER_SUBJECT: "O'qituvchidan fan olindi",
+  PUBLISH_SUBMISSION: "O'qituvchi savollari nashr qilindi",
+  REJECT_SUBMISSION: "O'qituvchi savollari rad etildi",
+  ISSUE_DESKTOP_CODE: "Savolchi o'rnatish kodi berildi",
+  REVOKE_DESKTOP_CODE: "Savolchi o'rnatish kodi bekor qilindi",
+  REVOKE_DESKTOP_ACTIVATION: "Savolchi kompyuteri bekor qilindi",
   CHANGE_ROLE: "Rol o'zgardi",
   BLOCK_USER: "Bloklandi",
   UNBLOCK_USER: "Blokdan chiqarildi",
@@ -124,7 +133,11 @@ export default function UserCardAdmin({
           <div>
             <div className={styles.listTitle}>{card.displayName}</div>
             <div className={styles.listMeta}>
-              {p ? `${p.university.name} · ${p.programTerm.program.name} · ${termLabel(p.programTerm)}` : "Profil to'ldirilmagan"}
+              {p
+                ? p.university.kind === "SCHOOL"
+                  ? `${p.university.name} · ${p.programTerm.program.name} · o'quvchi`
+                  : `${p.university.name} · ${p.programTerm.program.name} · ${termLabel(p.programTerm)}`
+                : "Profil to'ldirilmagan"}
             </div>
           </div>
         </div>
@@ -167,6 +180,22 @@ export default function UserCardAdmin({
         )}
       </div>
       <AccessList card={card} onAction={setDialog} />
+
+      {card.role === "TEACHER" && (
+        <>
+          <h2 className={styles.sectionTitle}>Fanlar</h2>
+          <QuestionSubjects kind="teachers" userId={card.id} canAdd={!deleted} />
+        </>
+      )}
+
+      {/* D127: TEACHER and AGENT by any admin; ADMIN only by the super admin */}
+      {!deleted &&
+        (card.role === "TEACHER" || card.role === "AGENT" || (card.role === "ADMIN" && isSuperAdmin)) && (
+          <>
+            <h2 className={styles.sectionTitle}>Savolchi</h2>
+            <DesktopAccessBlock userId={card.id} />
+          </>
+        )}
 
       <h2 className={styles.sectionTitle}>Amallar tarixi</h2>
       <Journal card={card} />
@@ -336,14 +365,20 @@ function Journal({ card }: { card: UserCard }) {
   );
 }
 
-/** Role changes the API allows (D67, D104); taking admin away is the super admin's. */
-const ROLE_ACTIONS: Record<"STUDENT" | "AGENT" | "ADMIN", { to: "STUDENT" | "AGENT" | "ADMIN"; label: string }[]> = {
+/** Role changes the API allows (D67, D104, D126); taking admin away is the super admin's. */
+type ManagedRole = "STUDENT" | "AGENT" | "TEACHER" | "ADMIN";
+const ROLE_ACTIONS: Record<ManagedRole, { to: ManagedRole; label: string }[]> = {
   STUDENT: [
     { to: "AGENT", label: "Agent qilish" },
+    { to: "TEACHER", label: "O'qituvchi qilish" },
     { to: "ADMIN", label: "Admin qilish" },
   ],
   AGENT: [
     { to: "STUDENT", label: "Agentlikdan olish" },
+    { to: "ADMIN", label: "Admin qilish" },
+  ],
+  TEACHER: [
+    { to: "STUDENT", label: "O'qituvchilikdan olish" },
     { to: "ADMIN", label: "Admin qilish" },
   ],
   ADMIN: [{ to: "STUDENT", label: "Adminlikdan olish" }],
@@ -388,7 +423,8 @@ function GrantForm({ userId, preset, onDone }: { userId: string; preset?: string
     let active = true;
     void adminApi<SubjectOption[]>("/subjects").then((r) => {
       if (!active) return;
-      if (r.ok) setSubjects(r.data);
+      // School subjects are free: no codes or grants (D120)
+      if (r.ok) setSubjects(r.data.filter((s) => !s.isFree));
       else setError(r.error);
     });
     return () => {

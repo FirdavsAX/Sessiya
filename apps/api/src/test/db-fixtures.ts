@@ -1,6 +1,6 @@
 // Helpers for database tests (*.int.spec.ts). Not part of the build.
 import { randomInt } from 'node:crypto';
-import type { UserRole } from '../generated/prisma/client.js';
+import type { InstitutionKind, UserRole } from '../generated/prisma/client.js';
 import { loadEnv } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -19,7 +19,8 @@ export class DbFixture {
   private universityId?: string;
   private readonly userIds: string[] = [];
 
-  constructor(url: string) {
+  /** `kind` SCHOOL makes the fixture's institution a school (D119). */
+  constructor(url: string, private readonly kind: InstitutionKind = 'UNIVERSITY') {
     this.prisma = new PrismaService(loadEnv({ NODE_ENV: 'test', DATABASE_URL: url }));
   }
 
@@ -28,12 +29,18 @@ export class DbFixture {
   private term(): Promise<string> {
     this.termPromise ??= (async () => {
       this.universityId = (
-        await this.prisma.university.create({ data: { slug: this.tag, name: this.tag, city: 'Termiz' } })
+        await this.prisma.university.create({ data: { slug: this.tag, name: this.tag, city: 'Termiz', kind: this.kind } })
       ).id;
       const program = await this.prisma.program.create({ data: { universityId: this.universityId, name: 'P' } });
       return (await this.prisma.programTerm.create({ data: { programId: program.id, course: 1, semester: 1 } })).id;
     })();
     return this.termPromise;
+  }
+
+  /** The fixture's university (or school) id. */
+  async institution(): Promise<string> {
+    await this.term();
+    return this.universityId!;
   }
 
   /** A subject; hidden from the catalog unless `isPublished`. */
@@ -108,6 +115,11 @@ export class DbFixture {
     await p.subjectAccess.deleteMany({ where: { userId: users } });
     const codes = { OR: [{ createdById: users }, { redeemedById: users }, { agentId: users }] };
     await p.agentSubject.deleteMany({ where: { OR: [{ agentId: users }, { assignedById: users }] } });
+    await p.desktopActivation.deleteMany({ where: { OR: [{ userId: users }, { revokedById: users }, { code: { createdById: users } }] } });
+    await p.desktopSetupCode.deleteMany({ where: { OR: [{ userId: users }, { createdById: users }, { revokedById: users }] } });
+    await p.desktopAuthEvent.deleteMany({ where: { userId: users } });
+    await p.questionSubmission.deleteMany({ where: { OR: [{ teacherId: users }, { reviewedById: users }] } });
+    await p.teacherSubject.deleteMany({ where: { OR: [{ teacherId: users }, { assignedById: users }] } });
     // Test-only cleanup: question rows of fixture subjects go later, with their subject.
     await p.question.updateMany({ where: { createdById: users }, data: { createdById: null } });
     await p.agentHandover.deleteMany({ where: { agentId: users, reversesId: { not: null } } });

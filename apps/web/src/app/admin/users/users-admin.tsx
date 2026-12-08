@@ -6,12 +6,13 @@ import { Chips, ListRow, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
 import { Loading } from "../../spinner";
 
-type Filter = "all" | "blocked" | "admins" | "agents";
+type Filter = "all" | "blocked" | "admins" | "agents" | "teachers";
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "Hammasi" },
   { value: "blocked", label: "Bloklangan" },
   { value: "admins", label: "Adminlar" },
   { value: "agents", label: "Agentlar" },
+  { value: "teachers", label: "O'qituvchilar" },
 ];
 
 /** Figma A·11: search by name, @username or Telegram id; a row opens the user card. */
@@ -28,6 +29,7 @@ export default function UsersAdmin() {
     if (filter === "blocked") params.set("status", "BLOCKED");
     if (filter === "admins") params.set("role", "ADMIN");
     if (filter === "agents") params.set("role", "AGENT");
+    if (filter === "teachers") params.set("role", "TEACHER");
     const t = setTimeout(() => {
       void adminApi<AdminUserRow[]>(`/users?${params.toString()}`).then((r) => {
         if (!active) return;

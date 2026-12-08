@@ -9,11 +9,12 @@ import {
   termLabel,
   type Program,
   type Subject,
+  type SubjectOption,
   type University,
 } from "@/lib/admin";
 import { Field } from "../universities/universities-admin";
 import { Sheet } from "../sheet";
-import { Chips, ListRow, PageHeader, Pill } from "../ui";
+import { Chips, ListRow, PageHeader, Pill, PriceField, priceReady } from "../ui";
 import styles from "../admin.module.css";
 import { Loading } from "../../spinner";
 
@@ -74,10 +75,21 @@ export default function SubjectsAdmin({
     };
   }, [query.university]);
 
+  const programList =
+    programs && programs.for === query.university ? programs.list : null;
+  const program = programList?.find((p) => p.id === query.program);
+  // A school grade has one hidden term (D119): choosing the grade chooses it
+  const isSchool =
+    universities?.find((u) => u.id === query.university)?.kind === "SCHOOL";
+  const term = isSchool
+    ? program?.terms[0]
+    : program?.terms.find((t) => t.id === query.term);
+  const termId = term?.id;
+
   useEffect(() => {
-    if (!query.term) return;
+    if (!termId) return;
     let active = true;
-    const id = query.term;
+    const id = termId;
     void adminApi<Subject[]>(`/terms/${id}/subjects`).then((r) => {
       if (!active) return;
       if (r.ok) setSubjects({ for: id, list: r.data });
@@ -86,7 +98,7 @@ export default function SubjectsAdmin({
     return () => {
       active = false;
     };
-  }, [query.term]);
+  }, [termId]);
 
   const go = (next: Query) => {
     const q = Object.fromEntries(
@@ -97,19 +109,40 @@ export default function SubjectsAdmin({
     );
   };
 
-  const programList =
-    programs && programs.for === query.university ? programs.list : null;
-  const program = programList?.find((p) => p.id === query.program);
-  const term = program?.terms.find((t) => t.id === query.term);
   const subjectList = term && subjects?.for === term.id ? subjects.list : null;
 
   const [adding, setAdding] = useState(false);
+  // Type filter for the institution list, and a name search over every subject
+  const [kind, setKind] = useState<"" | University["kind"]>("");
+  const [search, setSearch] = useState("");
+  const [allSubjects, setAllSubjects] = useState<SubjectOption[] | null>(null);
+  const needle = search.trim().toLocaleLowerCase("uz");
+  const searching = needle !== "";
+  useEffect(() => {
+    if (!searching || allSubjects) return;
+    let active = true;
+    void adminApi<SubjectOption[]>("/subjects").then((r) => {
+      if (!active) return;
+      if (r.ok) setAllSubjects(r.data);
+      else setError(r.error);
+    });
+    return () => {
+      active = false;
+    };
+  }, [searching, allSubjects]);
+  const found =
+    searching && allSubjects
+      ? allSubjects.filter((s) =>
+          `${s.name} ${s.code ?? ""}`.toLocaleLowerCase("uz").includes(needle),
+        )
+      : null;
+  const current = universities?.find((u) => u.id === query.university);
 
   return (
     <>
       <PageHeader
         title="Fanlar"
-        subtitle="Har fan alohida sotiladi va o'z sozlamalariga ega. Fan bitta kurs va semestrga tegishli."
+        subtitle="Fan bepul yoki pullik (kamida 2 000 so'm). Fan bitta semestrga, maktabda sinfga tegishli."
         action={
           <div className={styles.actions}>
             <Link href="/admin/subjects/archived" className={styles.ghostLink}>
@@ -128,42 +161,126 @@ export default function SubjectsAdmin({
         }
       />
 
-      {universities && universities.length > 0 && (
-        <Chips
-          value={query.university ?? ""}
-          options={universities.map((u) => ({ value: u.id, label: u.name }))}
-          onChange={(university) => go({ university })}
+      <div className={styles.pickers}>
+        <input
+          type="search"
+          className={styles.input}
+          placeholder="Fan nomini qidiring (hamma muassasalardan)"
+          aria-label="Fan nomini qidiring"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
         />
+        {!searching && universities && universities.length > 0 && (
+          <>
+            {universities.some((u) => u.kind === "SCHOOL") && (
+              <Chips
+                value={kind}
+                options={[
+                  { value: "", label: "Hammasi" },
+                  { value: "UNIVERSITY", label: "Universitetlar" },
+                  { value: "SCHOOL", label: "Maktablar" },
+                ]}
+                onChange={(k) => {
+                  setKind(k);
+                  if (k && current && current.kind !== k) go({});
+                }}
+              />
+            )}
+            <div className={styles.pickerRow}>
+              <Field label="Muassasa">
+                <select
+                  className={styles.input}
+                  value={query.university ?? ""}
+                  onChange={(e) => go({ university: e.target.value })}
+                >
+                  <option value="">Tanlang…</option>
+                  {(["UNIVERSITY", "SCHOOL"] as const)
+                    .filter((k) => !kind || k === kind)
+                    .map((k) => {
+                      const group = universities.filter((u) => u.kind === k);
+                      return group.length === 0 ? null : (
+                        <optgroup key={k} label={k === "SCHOOL" ? "Maktablar" : "Universitetlar"}>
+                          {group.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.name} · {u.city}
+                            </option>
+                          ))}
+                        </optgroup>
+                      );
+                    })}
+                </select>
+              </Field>
+              <Field label={isSchool ? "Sinf" : "Yo'nalish"}>
+                <select
+                  className={styles.input}
+                  value={program?.id ?? ""}
+                  disabled={!programList || programList.length === 0}
+                  onChange={(e) => go({ university: query.university, program: e.target.value })}
+                >
+                  <option value="">Tanlang…</option>
+                  {programList?.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {isSchool ? ` (${p.terms[0]?.subjectCount ?? 0} fan)` : ""}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {!isSchool && (
+                <Field label="Kurs va semestr">
+                  <select
+                    className={styles.input}
+                    value={term?.id ?? ""}
+                    disabled={!program || program.terms.length === 0}
+                    onChange={(e) => go({ ...query, term: e.target.value })}
+                  >
+                    <option value="">Tanlang…</option>
+                    {program?.terms.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {termLabel(t)} ({t.subjectCount} fan)
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {searching && (
+        found === null ? (
+          <Loading size={32} />
+        ) : found.length === 0 ? (
+          <p className={styles.muted}>Hech narsa topilmadi.</p>
+        ) : (
+          <div className={styles.listRows}>
+            {found.map((s) => (
+              <ListRow
+                key={s.id}
+                href={`/admin/subjects/${s.id}`}
+                title={s.name}
+                meta={[s.code, s.isFree ? "Bepul" : formatPrice(s.priceAmount), s.place].filter(Boolean).join(" · ")}
+              />
+            ))}
+          </div>
+        )
       )}
-      {programList && programList.length > 0 && (
-        <Chips
-          value={program?.id ?? ""}
-          options={programList.map((p) => ({ value: p.id, label: p.name }))}
-          onChange={(p) => go({ university: query.university, program: p })}
-        />
-      )}
-      {program && program.terms.length > 0 && (
-        <Chips
-          value={term?.id ?? ""}
-          options={program.terms.map((t) => ({
-            value: t.id,
-            label: `${termLabel(t)} (${t.subjectCount})`,
-          }))}
-          onChange={(t) => go({ ...query, term: t })}
-        />
-      )}
-      {universities?.length === 0 && (
+
+      {!searching && universities?.length === 0 && (
         <p className={styles.muted}>
           Avval <Link href="/admin/universities">universitet</Link>{" "}
           qo&apos;shing.
         </p>
       )}
-      {programList?.length === 0 && (
+      {!searching && programList?.length === 0 && (
         <p className={styles.muted}>
-          Bu universitetda hali yo&apos;nalish yo&apos;q.
+          {isSchool
+            ? "Bu maktabda hali sinf yo'q."
+            : "Bu universitetda hali yo'nalish yo'q."}
         </p>
       )}
-      {program && program.terms.length === 0 && (
+      {!searching && !isSchool && program && program.terms.length === 0 && (
         <p className={styles.muted}>
           Bu yo&apos;nalishga kurs va semestr{" "}
           <Link href={`/admin/universities/${query.university}`}>
@@ -172,17 +289,19 @@ export default function SubjectsAdmin({
           qo&apos;shiladi.
         </p>
       )}
-      {!query.university && universities && universities.length > 0 && (
-        <p className={styles.muted}>Universitet, yo&apos;nalish va semestrni tanlang.</p>
+      {!searching && !query.university && universities && universities.length > 0 && (
+        <p className={styles.muted}>Universitet, yo&apos;nalish va semestrni (maktabda sinfni) tanlang.</p>
       )}
 
       {error && <p className={styles.error}>{error}</p>}
 
-      {term &&
+      {!searching && term &&
         (subjectList === null ? (
           <Loading size={32} />
         ) : subjectList.length === 0 ? (
-          <p className={styles.muted}>Bu semestrda hali fan yo&apos;q.</p>
+          <p className={styles.muted}>
+            {isSchool ? "Bu sinfda hali fan yo'q." : "Bu semestrda hali fan yo'q."}
+          </p>
         ) : (
           <div className={styles.listRows}>
             {subjectList.map((s) => (
@@ -190,7 +309,7 @@ export default function SubjectsAdmin({
                 key={s.id}
                 href={`/admin/subjects/${s.id}`}
                 title={s.name}
-                meta={[s.code, formatPrice(s.priceAmount), `${s.questionCount} savol`]
+                meta={[s.code, s.priceAmount === 0 ? "Bepul" : formatPrice(s.priceAmount), `${s.questionCount} savol`]
                   .filter(Boolean)
                   .join(" · ")}
                 pill={
@@ -208,7 +327,7 @@ export default function SubjectsAdmin({
       {term && (
         <Sheet
           open={adding}
-          title={`Yangi fan · ${termLabel(term)}`}
+          title={`Yangi fan · ${isSchool ? (program?.name ?? "") : termLabel(term)}`}
           onClose={() => setAdding(false)}
         >
           <CreateSubject
@@ -239,15 +358,14 @@ export function CreateSubject({
   const [price, setPrice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const amount = Number(price);
-  const ready = name.trim() !== "" && Number.isInteger(amount) && amount > 0;
+  const ready = name.trim() !== "" && priceReady(price);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     const r = await adminApi<Subject>(`/terms/${termId}/subjects`, "POST", {
       name,
-      priceAmount: amount,
+      priceAmount: Number(price),
     });
     setBusy(false);
     if (!r.ok)
@@ -272,14 +390,7 @@ export function CreateSubject({
             onChange={(e) => setName(e.target.value)}
           />
         </Field>
-        <Field label="Narx (so'm)" small={!inSheet}>
-          <input
-            className={styles.input}
-            inputMode="numeric"
-            value={price}
-            onChange={(e) => setPrice(e.target.value.replace(/\D/g, ""))}
-          />
-        </Field>
+        <PriceField price={price} onChange={setPrice} small={!inSheet} />
         <button
           type="submit"
           className={styles.button}

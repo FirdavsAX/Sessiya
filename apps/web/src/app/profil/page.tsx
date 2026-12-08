@@ -49,7 +49,9 @@ async function Profile() {
             <h1 className={styles.pageTitle}>{me.displayName}</h1>
             {profile && (
               <p className={styles.rowMeta}>
-                {meta(profile.university.name, profile.program.name, `${profile.term.course}-kurs`)}
+                {profile.university.kind === 'SCHOOL'
+                  ? meta(profile.university.name, profile.program.name)
+                  : meta(profile.university.name, profile.program.name, `${profile.term.course}-kurs`)}
               </p>
             )}
             <Link href="/onboarding?edit=1" className={styles.textLink}>
@@ -65,7 +67,7 @@ async function Profile() {
           <p className={styles.rowMeta}>O&apos;tgan imtihonlar va yutilgan duellardan</p>
           {ranking.me && (
             <p className={styles.rowMeta}>
-              Universitet reytingida <Link href="/reyting" className={styles.textLink}>{ranking.me.position}-o&apos;rin</Link>
+              {profile?.university.kind === 'SCHOOL' ? 'Maktab' : 'Universitet'} reytingida <Link href="/reyting" className={styles.textLink}>{ranking.me.position}-o&apos;rin</Link>
             </p>
           )}
         </section>

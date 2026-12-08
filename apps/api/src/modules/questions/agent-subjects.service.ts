@@ -5,25 +5,14 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { logAdminAction } from "../access/admin-journal.js";
-
-const subjectSelect = {
-  id: true,
-  name: true,
-  programTerm: {
-    select: {
-      course: true,
-      semester: true,
-      program: {
-        select: { name: true, university: { select: { name: true } } },
-      },
-    },
-  },
-} as const;
+import { subjectLabel, subjectLabelSelect } from "./subject-label.js";
 
 export interface AgentSubjectRow {
   subject: { id: string; name: string };
-  /** "Uni · Program · 1-kurs 2-semestr" */
+  /** "Uni · Program · 1-kurs 2-semestr", or "Maktab · 110-maktab · 8-sinf" for a school subject (D123) */
   label: string;
+  /** School subject (D119): fixed by agents like any other (D123) */
+  isSchool: boolean;
   assignedAt: Date;
 }
 
@@ -43,12 +32,12 @@ export class AgentSubjectsService {
         agentId,
         subject: { deletedAt: null, ...(openOnly && { archivedAt: null }) },
       },
-      select: { createdAt: true, subject: { select: subjectSelect } },
+      select: { createdAt: true, subject: { select: subjectLabelSelect } },
       orderBy: { subject: { name: "asc" } },
     });
-    return rows.map(({ createdAt, subject: { programTerm: t, ...s } }) => ({
+    return rows.map(({ createdAt, subject: { programTerm, ...s } }) => ({
       subject: s,
-      label: `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`,
+      ...subjectLabel({ programTerm }),
       assignedAt: createdAt,
     }));
   }

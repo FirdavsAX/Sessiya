@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import styles from './admin.module.css';
+import { MIN_PAID_PRICE, parsePrice } from '@/lib/admin';
 
 /** "Aziz Rahimov" → "AR" for the round avatars in Figma lists. */
 export function initials(name: string): string {
@@ -103,4 +104,56 @@ export function Chips<T extends string>({
       ))}
     </div>
   );
+}
+
+/**
+ * Free or paid (D124), for any subject. Paid needs at least MIN_PAID_PRICE so'm.
+ * `price` is the input text; "0" means free.
+ */
+export function PriceField({
+  price,
+  onChange,
+  small,
+}: {
+  price: string;
+  onChange: (price: string) => void;
+  small?: boolean;
+}) {
+  const free = price === "0";
+  const amount = parsePrice(price);
+  const tooLow = !free && amount !== null && amount < MIN_PAID_PRICE;
+  return (
+    <div className={`${styles.field} ${small ? styles.small : ""}`}>
+      <span className={styles.label}>Narx</span>
+      <Chips
+        value={free ? "free" : "paid"}
+        options={[
+          { value: "free", label: "Bepul" },
+          { value: "paid", label: "Pullik" },
+        ]}
+        onChange={(v) => onChange(v === "free" ? "0" : "")}
+      />
+      {!free && (
+        <input
+          className={styles.input}
+          inputMode="numeric"
+          aria-label="Narx (so'm)"
+          placeholder={`Kamida ${MIN_PAID_PRICE} so'm`}
+          value={price}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+        />
+      )}
+      {tooLow && (
+        <span className={styles.hint}>
+          Kamida {MIN_PAID_PRICE} so&apos;m. Arzonroq bo&apos;lsa, «Bepul»ni tanlang.
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** True when the price text is valid for D124: "0" (free) or at least MIN_PAID_PRICE. */
+export function priceReady(price: string): boolean {
+  const amount = parsePrice(price);
+  return amount === 0 || (amount !== null && amount >= MIN_PAID_PRICE);
 }

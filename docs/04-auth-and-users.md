@@ -43,7 +43,7 @@ Telegram webhook `localhost` ga yetib kelmaydi. Faqat `NODE_ENV=development` va 
 
 ## 4. Rollar ✅ (D20, D104)
 
-`STUDENT`, `AGENT`, `ADMIN`, `SUPER_ADMIN`. `AGENT`: sotuv vakili, admin emas: admin panelga kira olmaydi, o'z paneli `/agent` (D104). Har qanday admin talabani agent qiladi va agentlikdan oladi. Endpoint'lar rol bilan himoyalanadi; `SUPER_ADMIN` hamma narsaga kira oladi. Birinchi `SUPER_ADMIN` (Firdavs) server buyrug'i orqali tayinlanadi, keyingi adminlarni panelning "Foydalanuvchilar" sahifasida tayinlash mumkin: har qanday admin talabani admin qiladi, adminlikdan olishni faqat `SUPER_ADMIN` qiladi (D67).
+`STUDENT`, `AGENT`, `TEACHER`, `ADMIN`, `SUPER_ADMIN`. `AGENT`: sotuv vakili, admin emas: admin panelga kira olmaydi, o'z paneli `/agent` (D104, savol tuzatish D108). `TEACHER` (O'qituvchi): admin biriktirgan fanlar uchun Sessiya Savolchi ilovasida savol yozadi va tekshiruvga yuboradi, admin panel va agent paneliga kira olmaydi; har qanday admin talabani o'qituvchi qiladi va o'qituvchilikdan oladi (D126). Har qanday admin talabani agent qiladi va agentlikdan oladi. Endpoint'lar rol bilan himoyalanadi; `SUPER_ADMIN` hamma narsaga kira oladi. Birinchi `SUPER_ADMIN` (Firdavs) server buyrug'i orqali tayinlanadi, keyingi adminlarni panelning "Foydalanuvchilar" sahifasida tayinlash mumkin: har qanday admin talabani admin qiladi, adminlikdan olishni faqat `SUPER_ADMIN` qiladi (D67).
 
 ## 5. Talaba profili ✅ (D33, D34)
 
@@ -61,3 +61,16 @@ Muhim qoidalar:
 - ✅ Profil **hech narsani cheklamaydi**: talaba istalgan fanni, istalgan kurs uchun sotib ola oladi (D34).
 - ✅ Profil o'zgarsa (universitet ham), xaridlar va kirish huquqlari o'zgarmaydi.
 - ✅ Akkauntni o'chirish faqat admin orqali; talaba uchun o'chirish tugmasi yo'q (D36).
+
+## Asosan Savolchi: o'rnatish kodi (D127)
+
+Kompyuter ilovasi (o'qituvchilar savol yozadi) bitta o'rnatuvchi bilan tarqatiladi va admin bergan bir martalik o'rnatish kodi bilan ochiladi.
+
+1. Admin foydalanuvchi kartasida ("Savolchi" bloki) kod beradi. Kod bir marta ko'rsatiladi, `XXXX-XXXX-XXXX-XXXX` ko'rinishida, 72 soat amal qiladi. Foydalanuvchi oldin saytga Telegram orqali kirgan va unga o'qituvchi yoki agent roli berilgan bo'lishi kerak.
+2. Ilova birinchi ochilganda kodni so'raydi va tekshiradi (`POST /api/auth/desktop/code/check`).
+3. Foydalanuvchi odatdagidek Telegram orqali kiradi; ilova sessiya cookie'sini saqlaydi.
+4. Ilova `POST /api/auth/desktop/activate` bilan kompyuterni faollashtiradi va faollashtirish tokenini oladi; keyin har so'rovda `X-Savolchi-Activation` sarlavhasini yuboradi.
+5. Keyingi kirishlar faqat Telegram orqali; o'sha kompyuterga yangi kod kerak emas. Admin kompyuterni bekor qilsa, ilova yana kod so'raydi.
+
+Login va parol yo'q. Kod kirish vositasi emas: u faqat bitta kompyuterni Telegram orqali tasdiqlangan bitta foydalanuvchiga bog'laydi, boshqa akkaunt bilan ishlamaydi.
+

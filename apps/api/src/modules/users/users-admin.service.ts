@@ -4,13 +4,14 @@ import type { Prisma, User, UserRole } from '../../generated/prisma/client.js';
 import { notFound } from '../../prisma/prisma-errors.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { logAdminAction } from '../access/admin-journal.js';
+import { revokeDesktopAccess } from '../desktop/desktop-access.service.js';
 
 export const listUsersSchema = z.object({
   q: z.string().trim().max(100).optional(),
-  role: z.enum(['STUDENT', 'AGENT', 'ADMIN', 'SUPER_ADMIN']).optional(),
+  role: z.enum(['STUDENT', 'AGENT', 'TEACHER', 'ADMIN', 'SUPER_ADMIN']).optional(),
   status: z.enum(['ACTIVE', 'BLOCKED', 'DELETED']).optional(),
 });
-export const setRoleSchema = z.object({ role: z.enum(['STUDENT', 'AGENT', 'ADMIN']) });
+export const setRoleSchema = z.object({ role: z.enum(['STUDENT', 'AGENT', 'TEACHER', 'ADMIN']) });
 export const blockSchema = z.object({ note: z.string().trim().max(500).optional() });
 
 export type ListUsers = z.infer<typeof listUsersSchema>;
@@ -50,7 +51,7 @@ const cardSelect = {
   avatarUrl: true,
   profile: {
     select: {
-      university: { select: { id: true, name: true } },
+      university: { select: { id: true, name: true, kind: true } },
       programTerm: { select: { course: true, semester: true, program: { select: { id: true, name: true } } } },
     },
   },
@@ -139,6 +140,27 @@ export class UsersAdminService {
         // Question rights go with the role; a new agent role starts with none (D108).
         await tx.agentSubject.deleteMany({ where: { agentId: id } });
       }
+      // A teacher's subjects go with the role, and pending submissions are withdrawn (D126).
+      if (target.role === 'TEACHER') {
+        const rows = await tx.teacherSubject.findMany({ where: { teacherId: id }, select: { subjectId: true } });
+        await tx.teacherSubject.deleteMany({ where: { teacherId: id } });
+        for (const { subjectId } of rows) {
+          await logAdminAction(tx, {
+            adminId: actor.id,
+            action: 'UNASSIGN_TEACHER_SUBJECT',
+            targetType: 'users',
+            targetId: id,
+            targetUserId: id,
+            details: { subjectId, reason: 'role' },
+          });
+        }
+        await tx.questionSubmission.updateMany({
+          where: { teacherId: id, status: 'PENDING' },
+          data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
+        });
+      }
+      // A student keeps no Savolchi code or activated PC (D127).
+      if (role === 'STUDENT') await revokeDesktopAccess(tx, id, actor.id);
       const user = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
       await logAdminAction(tx, {
         adminId: actor.id,
@@ -179,6 +201,7 @@ export class UsersAdminService {
         data: { status: 'DELETED', displayName: DELETED_NAME, telegramUsername: null, avatarUrl: null, telegramId: null },
         select: userSelect,
       });
+      await revokeDesktopAccess(tx, id, actor.id, now);
       await tx.session.updateMany({
         where: { userId: id, revokedAt: null },
         data: { revokedAt: now, revokeReason: 'USER_DELETED' },
@@ -195,6 +218,7 @@ export class UsersAdminService {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();
       const user = await tx.user.update({ where: { id }, data: { status: 'BLOCKED' }, select: userSelect });
+      await revokeDesktopAccess(tx, id, actor.id, now);
       await tx.session.updateMany({
         where: { userId: id, revokedAt: null },
         data: { revokedAt: now, revokeReason: 'USER_BLOCKED' },

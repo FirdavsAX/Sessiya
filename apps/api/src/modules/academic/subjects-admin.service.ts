@@ -4,9 +4,10 @@ import {
   Injectable,
 } from "@nestjs/common";
 import { z } from "zod";
-import { Prisma } from "../../generated/prisma/client.js";
+import { Prisma, type InstitutionKind } from "../../generated/prisma/client.js";
 import { notFound, unique } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { isValidPrice, MIN_PAID_PRICE } from "../access/access.service.js";
 import { logAdminAction } from "../access/admin-journal.js";
 import { syncSamples } from "../questions/question-samples.js";
 import { examTotalFor, PASS_PERCENT } from "./exam-rules.js";
@@ -37,8 +38,13 @@ const subjectFields = z.object({
   name,
   code: optionalText(30),
   description: optionalText(2000),
-  /** Whole so'm */
-  priceAmount: z.number().int().min(1).max(100_000_000),
+  /** Whole so'm: 0 = free, otherwise at least 2 000 (D124), for any institution */
+  priceAmount: z
+    .number()
+    .int()
+    .min(0)
+    .max(100_000_000)
+    .refine(isValidPrice, `Price must be 0 (free) or at least ${MIN_PAID_PRICE}`),
   isPublished: z.boolean().optional(),
   ...settings,
 });
@@ -104,7 +110,7 @@ export interface AdminSubjectDetail extends AdminSubject {
     semester: number;
     program: { id: string; name: string };
   };
-  university: { id: string; name: string };
+  university: { id: string; name: string; kind: InstitutionKind };
 }
 
 const DUPLICATE_SUBJECT = "This term already has a subject with this name";
@@ -115,7 +121,15 @@ const DUPLICATE_SUBJECT = "This term already has a subject with this name";
  * it for everyone; only an archived subject can be deleted for good (D109).
  * Attempts copy the settings when they start, so a change affects new attempts only.
  */
-export type SubjectOption = { id: string; name: string; code: string | null; priceAmount: number; place: string };
+export type SubjectOption = {
+  id: string;
+  name: string;
+  code: string | null;
+  priceAmount: number;
+  place: string;
+  /** Free subject (price 0, D124): pickers for codes and grants leave it out */
+  isFree: boolean;
+};
 
 /** A row of the archive (admin "Arxiv" section). */
 export type ArchivedSubject = SubjectOption & { archivedAt: Date; questionCount: number };
@@ -131,12 +145,14 @@ const ACTIVE = { archivedAt: null, deletedAt: null } as const;
 
 const placeSelect = {
   programTerm: {
-    select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true } } } } },
+    select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true, kind: true } } } } },
   },
 } satisfies Prisma.SubjectSelect;
 type PlaceRow = Prisma.SubjectGetPayload<{ select: typeof placeSelect }>;
 const placeOf = ({ programTerm: t }: PlaceRow): string =>
-  `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`;
+  t.program.university.kind === "SCHOOL"
+    ? `${t.program.university.name} · ${t.program.name}`
+    : `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`;
 
 @Injectable()
 export class SubjectsAdminService {
@@ -149,7 +165,11 @@ export class SubjectsAdminService {
       select: { id: true, name: true, code: true, priceAmount: true, ...placeSelect },
       orderBy: [{ name: "asc" }],
     });
-    return rows.map(({ programTerm, ...s }) => ({ ...s, place: placeOf({ programTerm }) }));
+    return rows.map(({ programTerm, ...s }) => ({
+      ...s,
+      place: placeOf({ programTerm }),
+      isFree: s.priceAmount === 0,
+    }));
   }
 
   /** Archived subjects, newest first; permanently deleted ones are not listed. */
@@ -164,6 +184,7 @@ export class SubjectsAdminService {
       archivedAt: archivedAt!,
       questionCount: _count.questions,
       place: placeOf({ programTerm }),
+      isFree: s.priceAmount === 0,
     }));
   }
 
@@ -221,7 +242,7 @@ export class SubjectsAdminService {
                 select: {
                   id: true,
                   name: true,
-                  university: { select: { id: true, name: true } },
+                  university: { select: { id: true, name: true, kind: true } },
                 },
               },
             },

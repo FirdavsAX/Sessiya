@@ -13,6 +13,7 @@ import {
   type SubjectSettings,
 } from "@/lib/admin";
 import { Field } from "../../universities/universities-admin";
+import { PriceField, priceReady } from "../../ui";
 import { Sheet } from "../../sheet";
 import styles from "../../admin.module.css";
 import { Loading } from "../../../spinner";
@@ -65,8 +66,10 @@ export default function SubjectAdmin({
         </Link>
         <h1 className={styles.title}>{subject.name}</h1>
         <p className={styles.muted}>
-          {subject.university.name} · {subject.term.program.name} ·{" "}
-          {termLabel(subject.term)}
+          {subject.university.name} · {subject.term.program.name}
+          {subject.university.kind === "SCHOOL"
+            ? " · Maktab fani"
+            : ` · ${termLabel(subject.term)}`}
         </p>
       </div>
 
@@ -375,7 +378,7 @@ function Details({
   const { patch, error, saved, busy } = usePatch(s.id, onChange);
   const amount = Number(form.price);
   const ready =
-    form.name.trim() !== "" && Number.isInteger(amount) && amount > 0;
+    form.name.trim() !== "" && priceReady(form.price);
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -408,16 +411,11 @@ function Details({
           />
           <span className={styles.hint}>Faqat admin ko&apos;radi</span>
         </Field>
-        <Field label="Narx (so'm)" small>
-          <input
-            className={styles.input}
-            inputMode="numeric"
-            value={form.price}
-            onChange={(e) =>
-              setForm({ ...form, price: e.target.value.replace(/\D/g, "") })
-            }
-          />
-        </Field>
+        <PriceField
+          price={form.price}
+          small
+          onChange={(price) => setForm({ ...form, price })}
+        />
       </div>
       <div className={styles.form}>
         <Field label="Tavsif (ixtiyoriy)">

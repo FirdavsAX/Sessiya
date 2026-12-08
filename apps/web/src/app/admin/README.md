@@ -30,6 +30,9 @@ A·07–08 Import · A·09 Savollar · A·10 Savol · A·11 Foydalanuvchilar (se
 A·12 Foydalanuvchi sahifasi · A·13 Kirish berish (sheet) · A·14 Qaytarish (sheet) ·
 A·15 Faollashtirish kodlari.
 
+Not in Figma, approved by Firdavs (D126): **Tekshiruv navbati** (`/admin/submissions`), a list
+with chips and the review page in the import page's layout (A·07–08).
+
 Tokens: `globals.css` (`--color-primary` #f28c28, `--color-accent` #97480c, borders #eaeaea).
 
 ## M5 screens (read once from Figma)

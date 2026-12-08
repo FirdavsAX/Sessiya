@@ -1138,3 +1138,22 @@ a.menuItem:hover,
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* Subjects page (D124 feedback): search + type filter + institution / grade / term selects */
+.pickers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pickerRow {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+@media (min-width: 720px) {
+  .pickerRow {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

@@ -6,7 +6,7 @@
 
 - ✅ Har fan alohida sotiladi (D10). Narxni admin belgilaydi (so'mda).
 - ✅ Kirish muddatsiz (D16).
-- ✅ "Talaba bu fanga kira oladimi?" savoliga faqat `SubjectAccess` jadvali javob beradi.
+- ✅ "Talaba bu fanga kira oladimi?" savoliga faqat `SubjectAccess` jadvali javob beradi. **Yagona istisno — bepul fanlar (narx 0, D120/D124, `feature/maktab`)**: profili o'sha universitet yoki maktabda bo'lgan foydalanuvchiga `AccessService` da hisoblanadi, qator yozilmaydi; kod, grant va sotuv yo'q. Pullik fan (maktab fani ham) odatdagidek. Pullik fan narxi kamida 2 000 so'm.
 - ✅ Talaba istalgan fanni sotib oladi, kursi yoki yo'nalishidan qat'i nazar (D34).
 - Sotib olinmagan fanda talaba fan sahifasini, savollar sonini va mavzularni ko'radi, hamda Practice'da 10 ta namuna savolni ishlay oladi (D37, 05-hujjat).
 

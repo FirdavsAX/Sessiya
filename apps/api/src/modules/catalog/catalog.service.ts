@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AccessService, OPEN_SUBJECT } from '../access/access.service.js';
+import { AccessService, isOutsideSchool, OPEN_SUBJECT } from '../access/access.service.js';
 
 /** One row of the catalog or of "my subjects" (Figma S·01, S·02). */
 export interface SubjectCard {
@@ -13,6 +13,14 @@ export interface SubjectCard {
   semester: number;
   questionCount: number;
   hasAccess: boolean;
+  /** Free subject (price 0, D124): open to its own university or school, no code form */
+  isFree: boolean;
+  /** The subject belongs to a school (D119): then `programName` is its grade */
+  isSchool: boolean;
+  /** In the user's own university or school: only these can start a Duel (D125) */
+  isOwn: boolean;
+  /** Programme name; for a school subject the grade, e.g. "8-sinf" */
+  programName: string;
 }
 
 /** The subject page (Figma S·03, S·04). Never carries questions or answers. */
@@ -27,7 +35,7 @@ const cardSelect = {
   name: true,
   code: true,
   priceAmount: true,
-  programTerm: { select: { course: true, semester: true } },
+  programTerm: { select: { course: true, semester: true, program: { select: { name: true, universityId: true, university: { select: { kind: true } } } } } },
 } satisfies Prisma.SubjectSelect;
 
 type CardRow = Prisma.SubjectGetPayload<{ select: typeof cardSelect }>;
@@ -86,12 +94,21 @@ export class CatalogService {
         examQuestionCount: true,
         examTimeLimitMinutes: true,
         examPassPercent: true,
-        programTerm: { select: { course: true, semester: true, isActive: true, program: { select: { isActive: true } } } },
+        programTerm: {
+          select: {
+            course: true,
+            semester: true,
+            isActive: true,
+            program: { select: { isActive: true, name: true, universityId: true, university: { select: { kind: true } } } },
+          },
+        },
       },
     });
     const hasAccess = !!row && (await this.access.hasAccess(userId, subjectId));
     const isListed = !!row && row.isPublished && row.programTerm.isActive && row.programTerm.program.isActive;
-    if (!row || (!isListed && !hasAccess)) throw new NotFoundException('Subject not found');
+    // A school subject is visible only inside its school, unless the user has access (D120)
+    const outside = !!row && !hasAccess && (await isOutsideSchool(this.prisma, userId, subjectId));
+    if (!row || (!isListed && !hasAccess) || outside) throw new NotFoundException('Subject not found');
 
     const published = { subjectId, status: 'PUBLISHED' } as const;
     const [questionCount, sampleCount] = await Promise.all([
@@ -100,7 +117,7 @@ export class CatalogService {
     ]);
 
     return {
-      ...toCard(row, questionCount, hasAccess),
+      ...toCard(row, questionCount, hasAccess, await this.ownInstitution(userId)),
       description: row.description,
       sampleCount,
       exam: {
@@ -114,20 +131,27 @@ export class CatalogService {
   private async cards(userId: string, rows: CardRow[], accessIds?: Set<string>): Promise<SubjectCard[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const [counts, open] = await Promise.all([
+    const [counts, open, own] = await Promise.all([
       this.prisma.question.groupBy({
         by: ['subjectId'],
         where: { subjectId: { in: ids }, status: 'PUBLISHED' },
         _count: { _all: true },
       }),
       accessIds ?? this.access.subjectIds(userId).then((list) => new Set(list)),
+      this.ownInstitution(userId),
     ]);
     const perSubject = new Map(counts.map((c) => [c.subjectId, c._count._all]));
-    return rows.map((r) => toCard(r, perSubject.get(r.id) ?? 0, open.has(r.id)));
+    return rows.map((r) => toCard(r, perSubject.get(r.id) ?? 0, open.has(r.id), own));
+  }
+
+  /** The university or school of the user's profile, if any. */
+  private async ownInstitution(userId: string): Promise<string | null> {
+    const profile = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { universityId: true } });
+    return profile?.universityId ?? null;
   }
 }
 
-function toCard(row: CardRow, questionCount: number, hasAccess: boolean): SubjectCard {
+function toCard(row: CardRow, questionCount: number, hasAccess: boolean, ownInstitution: string | null): SubjectCard {
   return {
     id: row.id,
     name: row.name,
@@ -137,5 +161,9 @@ function toCard(row: CardRow, questionCount: number, hasAccess: boolean): Subjec
     semester: row.programTerm.semester,
     questionCount,
     hasAccess,
+    isFree: row.priceAmount === 0,
+    isSchool: row.programTerm.program.university.kind === 'SCHOOL',
+    isOwn: row.programTerm.program.universityId === ownInstitution,
+    programName: row.programTerm.program.name,
   };
 }

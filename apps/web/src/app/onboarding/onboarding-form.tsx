@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import type { Option } from '@/lib/api';
+import type { Institution, InstitutionKind, Option } from '@/lib/api';
 import Combobox from './combobox';
 import { Spinner } from '../spinner';
 import styles from './onboarding.module.css';
@@ -16,6 +16,12 @@ type ProgramOption = Option & { terms: Term[] };
 const termLabel = (t: Term) => `${t.course}-kurs ${t.semester}-semestr`;
 
 type Errors = Partial<Record<'university' | 'program' | 'term' | 'terms' | 'name' | 'form', string>>;
+
+/** Who the user is (D121): a university student or a school pupil. Pupils pick school → grade. */
+const KINDS: { kind: InstitutionKind; title: string; hint: string }[] = [
+  { kind: 'UNIVERSITY', title: 'Talabaman', hint: 'Universitet, yo\'nalish, kurs' },
+  { kind: 'SCHOOL', title: "Maktab o'quvchisiman", hint: 'Maktab va sinf' },
+];
 
 function initials(name: string): string {
   return name
@@ -33,11 +39,18 @@ export default function OnboardingForm({
   requireTerms = false,
 }: {
   displayName: string;
-  universities: Option[];
+  universities: Institution[];
   redirectTo?: string;
   /** Registration (D111): the terms of use and platform rules must be accepted before the profile is saved. */
   requireTerms?: boolean;
 }) {
+  // The choice shows only once an admin has added a school (D121)
+  const hasSchools = universities.some((u) => u.kind === 'SCHOOL');
+  const [kind, setKind] = useState<InstitutionKind>('UNIVERSITY');
+  const isSchool = kind === 'SCHOOL';
+  const institutions = universities
+    .filter((u) => u.kind === kind)
+    .map((u) => (isSchool ? { id: u.id, name: `${u.name} · ${u.city}` } : { id: u.id, name: u.name }));
   const router = useRouter();
   const [name, setName] = useState(displayName);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
@@ -51,6 +64,16 @@ export default function OnboardingForm({
 
   const termsOk = !requireTerms || accepted;
   const complete = university !== null && program !== null && term !== null && termsOk;
+
+  function chooseKind(next: InstitutionKind) {
+    if (next === kind) return;
+    setKind(next);
+    setUniversity(null);
+    setPrograms(null);
+    setProgram(null);
+    setTerm(null);
+    setErrors((e) => ({ ...e, university: undefined, program: undefined, term: undefined, form: undefined }));
+  }
 
   async function chooseUniversity(option: Option) {
     if (option.id === university?.id) return;
@@ -92,8 +115,8 @@ export default function OnboardingForm({
     if (!complete) {
       setErrors((e) => ({
         ...e,
-        university: university ? undefined : 'Universitetni tanlang',
-        program: university && !program ? "Yo'nalishni tanlang" : undefined,
+        university: university ? undefined : isSchool ? 'Maktabni tanlang' : 'Universitetni tanlang',
+        program: university && !program ? (isSchool ? 'Sinfni tanlang' : "Yo'nalishni tanlang") : undefined,
         term: program && !term ? 'Kurs va semestrni tanlang' : undefined,
         terms: termsOk ? undefined : 'Davom etish uchun shartlarga rozilik bildiring',
       }));
@@ -167,14 +190,77 @@ export default function OnboardingForm({
           {errors.name && <p className={styles.fieldError}>{errors.name}</p>}
 
           <div className={styles.fields}>
+            {hasSchools && (
+              <div className={styles.field} role="radiogroup" aria-labelledby="kind-label">
+                <span id="kind-label" className={styles.label}>
+                  Kimsiz?
+                </span>
+                <div className={styles.kinds}>
+                  {KINDS.map((k) => (
+                    <button
+                      key={k.kind}
+                      type="button"
+                      role="radio"
+                      aria-checked={kind === k.kind}
+                      className={styles.kind}
+                      onClick={() => chooseKind(k.kind)}
+                    >
+                      <span className={styles.kindTitle}>{k.title}</span>
+                      <span className={styles.kindHint}>{k.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <Combobox
-              label="Universitet"
-              placeholder="Universitet nomini qidiring"
-              options={universities}
+              key={kind}
+              label={isSchool ? 'Maktab' : 'Universitet'}
+              placeholder={isSchool ? 'Maktab nomini yoki shaharni qidiring' : 'Universitet nomini qidiring'}
+              options={institutions}
               value={university}
               onChange={chooseUniversity}
               error={errors.university}
             />
+            {isSchool ? (
+              <div className={styles.field} role="radiogroup" aria-labelledby="grade-label">
+                <span id="grade-label" className={styles.label}>
+                  Sinf
+                </span>
+                {programs === null || programs.length === 0 ? (
+                  <p className={styles.placeholder}>
+                    {university === null
+                      ? 'Avval maktabni tanlang'
+                      : programs === null
+                        ? 'Yuklanmoqda…'
+                        : "Bu maktabga hali sinf qo'shilmagan"}
+                  </p>
+                ) : (
+                  <div className={styles.grades}>
+                    {programs.map((g) => (
+                      <button
+                        key={g.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={program?.id === g.id}
+                        disabled={g.terms.length === 0}
+                        className={styles.year}
+                        data-error={errors.program ? 'true' : undefined}
+                        onClick={() => {
+                          // A grade has one hidden term (D119): choosing the grade chooses it
+                          setProgram(g);
+                          setTerm(g.terms[0] ?? null);
+                          setErrors((e) => ({ ...e, program: undefined, term: undefined }));
+                        }}
+                      >
+                        {g.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {errors.program && <p className={styles.fieldError}>{errors.program}</p>}
+              </div>
+            ) : (
+              <>
             <Combobox
               label="Yo'nalish"
               placeholder={university ? "Yo'nalish nomini qidiring" : 'Avval universitetni tanlang'}
@@ -188,7 +274,6 @@ export default function OnboardingForm({
               }}
               error={errors.program}
             />
-
             <div className={styles.field} role="radiogroup" aria-labelledby="term-label">
               <span id="term-label" className={styles.label}>
                 Kurs va semestr
@@ -219,6 +304,8 @@ export default function OnboardingForm({
               )}
               {errors.term && <p className={styles.fieldError}>{errors.term}</p>}
             </div>
+              </>
+            )}
           </div>
 
           {requireTerms && (

@@ -9,11 +9,15 @@ export type Me = {
   displayName: string;
   telegramUsername: string | null;
   avatarUrl: string | null;
-  role: 'STUDENT' | 'AGENT' | 'ADMIN' | 'SUPER_ADMIN';
+  role: 'STUDENT' | 'AGENT' | 'TEACHER' | 'ADMIN' | 'SUPER_ADMIN';
   profileCompleted: boolean;
 };
 
 export type Option = { id: string; name: string };
+
+/** University or school (D119). */
+export type InstitutionKind = 'UNIVERSITY' | 'SCHOOL';
+export type Institution = Option & { city: string; kind: InstitutionKind };
 
 /** GET an API path with the user's session. Null when there is no valid session. */
 async function apiGet<T>(path: string): Promise<T | null> {
@@ -35,7 +39,8 @@ export function getMe(): Promise<Me | null> {
 }
 
 export type ProfileView = {
-  university: Option;
+  /** The pupil's school when `kind` is SCHOOL (D121): then `program` is the grade and the term is hidden */
+  university: Institution;
   program: Option;
   term: { id: string; course: number; semester: number };
 };
@@ -72,8 +77,8 @@ export async function getDevices(): Promise<DeviceView[]> {
 }
 
 /** Active universities for the onboarding form. */
-export async function getUniversities(): Promise<Option[]> {
-  return (await apiGet<Option[]>('/universities')) ?? [];
+export async function getUniversities(): Promise<Institution[]> {
+  return (await apiGet<Institution[]>('/universities')) ?? [];
 }
 
 import type { SubjectCard, SubjectView } from './subjects';

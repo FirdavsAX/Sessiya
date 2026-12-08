@@ -218,7 +218,7 @@ export class DuelService {
     await this.assertCanPlay(userId, subjectId);
     const where = await this.duelSubjectWhere(userId);
     if (!where || !(await this.prisma.subject.count({ where: { AND: [where, { id: subjectId }] } }))) {
-      throw new ForbiddenException('Duel faqat o‘z universitetingizdagi olingan fandan ochiladi');
+      throw new ForbiddenException('Duel faqat o‘z universitetingiz yoki maktabingizdagi olingan fandan ochiladi');
     }
     const published = await this.prisma.question.count({ where: { subjectId, status: 'PUBLISHED' } });
     if (published < DUEL_QUESTION_COUNT) throw new BadRequestException('Duel uchun fanda kamida 25 ta savol kerak');

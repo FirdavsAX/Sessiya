@@ -62,7 +62,7 @@ describe.skipIf(!url)('UsersAdminService (database)', () => {
 
     // Admins first, then agents, then students.
     await make('STUDENT', 'St5');
-    const rank = { SUPER_ADMIN: 3, ADMIN: 2, AGENT: 1, STUDENT: 0 } as const;
+    const rank = { SUPER_ADMIN: 4, ADMIN: 3, TEACHER: 2, AGENT: 1, STUDENT: 0 } as const;
     const ranks = (await users.list({ q: tag })).map((u) => rank[u.role]);
     expect(ranks).toEqual([...ranks].sort((x, y) => y - x));
     expect(ranks).toEqual(expect.arrayContaining([1, 0]));

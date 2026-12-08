@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { agentApi, type AgentSubjectRow } from "@/lib/admin";
-import { ListRow } from "../../admin/ui";
+import { ListRow, Pill } from "../../admin/ui";
 import styles from "../../admin/admin.module.css";
 import { Loading } from "../../spinner";
 
@@ -28,7 +28,7 @@ export default function AgentSubjects() {
   return (
     <div className={styles.listRows}>
       {list.map((r) => (
-        <ListRow key={r.subject.id} href={`/agent/savollar/${r.subject.id}`} title={r.subject.name} meta={r.label} />
+        <ListRow key={r.subject.id} href={`/agent/savollar/${r.subject.id}`} title={r.subject.name} meta={r.label} pill={r.isSchool ? <Pill tone="on">Maktab</Pill> : undefined} />
       ))}
     </div>
   );

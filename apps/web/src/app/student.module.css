@@ -88,6 +88,15 @@
   color: var(--color-text-muted);
 }
 
+/* D126: the teacher's one-line pointer to the desktop app */
+.menuNote {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
 .menuItem {
   display: block;
   width: 100%;
@@ -831,4 +840,30 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* D121: grade chips on a school pupil's subject list (same look as the admin chips) */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-accent);
+  font-weight: 600;
 }
