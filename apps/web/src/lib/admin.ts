@@ -231,6 +231,9 @@ export type AdminActionType =
   | "UNASSIGN_TEACHER_SUBJECT"
   | "PUBLISH_SUBMISSION"
   | "REJECT_SUBMISSION"
+  | "ISSUE_DESKTOP_CODE"
+  | "REVOKE_DESKTOP_CODE"
+  | "REVOKE_DESKTOP_ACTIVATION"
   | "CHANGE_ROLE"
   | "BLOCK_USER"
   | "UNBLOCK_USER"
@@ -431,6 +434,31 @@ export type ImportPreview = {
     duplicate: boolean;
   }[];
 };
+/** Savolchi setup code and activated PCs of a user (D127). */
+export type DesktopAccess = {
+  liveCode: {
+    hint: string;
+    createdAt: string;
+    expiresAt: string;
+    expired: boolean;
+    createdBy: { id: string; displayName: string };
+  } | null;
+  activations: {
+    id: string;
+    deviceName: string | null;
+    appVersion: string | null;
+    createdAt: string;
+    lastSeenAt: string | null;
+    revokedAt: string | null;
+  }[];
+};
+/** The plain code: only in the answer that issued it. */
+export type DesktopCodeIssued = { code: string; hint: string; expiresAt: string; downloadUrl: string | null };
+export type DesktopEventPage = {
+  items: { type: string; ip: string | null; userAgent: string | null; reason: string | null; createdAt: string }[];
+  total: number;
+};
+
 /** Teachers' files waiting for review (D126). */
 export type SubmissionStatus = "PENDING" | "PUBLISHED" | "PARTIALLY_PUBLISHED" | "REJECTED" | "WITHDRAWN";
 export type ReviewDecision = "PUBLISHED" | "SKIPPED_BY_ADMIN" | "SKIPPED_DUPLICATE" | "SKIPPED_ERROR";

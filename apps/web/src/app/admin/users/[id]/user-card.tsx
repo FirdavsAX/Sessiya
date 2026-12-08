@@ -16,6 +16,7 @@ import {
   type UserCard,
 } from "@/lib/admin";
 import QuestionSubjects from "../../agents/[id]/question-subjects";
+import DesktopAccessBlock from "./desktop-access";
 import { Field } from "../../universities/universities-admin";
 import { Sheet } from "../../sheet";
 import { initials, Pill } from "../../ui";
@@ -40,6 +41,9 @@ const ACTION_LABEL: Record<AdminActionType, string> = {
   UNASSIGN_TEACHER_SUBJECT: "O'qituvchidan fan olindi",
   PUBLISH_SUBMISSION: "O'qituvchi savollari nashr qilindi",
   REJECT_SUBMISSION: "O'qituvchi savollari rad etildi",
+  ISSUE_DESKTOP_CODE: "Savolchi o'rnatish kodi berildi",
+  REVOKE_DESKTOP_CODE: "Savolchi o'rnatish kodi bekor qilindi",
+  REVOKE_DESKTOP_ACTIVATION: "Savolchi kompyuteri bekor qilindi",
   CHANGE_ROLE: "Rol o'zgardi",
   BLOCK_USER: "Bloklandi",
   UNBLOCK_USER: "Blokdan chiqarildi",
@@ -183,6 +187,15 @@ export default function UserCardAdmin({
           <QuestionSubjects kind="teachers" userId={card.id} canAdd={!deleted} />
         </>
       )}
+
+      {/* D127: TEACHER and AGENT by any admin; ADMIN only by the super admin */}
+      {!deleted &&
+        (card.role === "TEACHER" || card.role === "AGENT" || (card.role === "ADMIN" && isSuperAdmin)) && (
+          <>
+            <h2 className={styles.sectionTitle}>Savolchi</h2>
+            <DesktopAccessBlock userId={card.id} />
+          </>
+        )}
 
       <h2 className={styles.sectionTitle}>Amallar tarixi</h2>
       <Journal card={card} />
