@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { BadRequestException, Injectable } from "@nestjs/common";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { notFound } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { findDuplicates, type Duplicate } from "./import/duplicates.js";
@@ -39,6 +40,39 @@ export interface ImportResult {
   skippedDuplicates: number;
   firstNumber: number | null;
   lastNumber: number | null;
+}
+
+export type PublishDecision =
+  | "PUBLISHED"
+  | "SKIPPED_BY_ADMIN"
+  | "SKIPPED_DUPLICATE"
+  | "SKIPPED_ERROR";
+
+/** What happened to one question of the file, by its `at` (D118). */
+export interface PublishItem {
+  at: number;
+  decision: PublishDecision;
+  number?: number;
+  questionId?: string;
+}
+
+export interface PublishResult extends ImportResult {
+  skippedByAdmin: number;
+  items: PublishItem[];
+}
+
+/** Like ImportPreview, with the full question for an admin's review (D118). */
+export interface ImportReview extends Omit<ImportPreview, "questions"> {
+  questions: {
+    at: number;
+    type: ParsedQuestion["type"];
+    text: string;
+    explanation: string | null;
+    options: { text: string; correct: boolean }[];
+    duplicate: boolean;
+    /** Earlier copy in the same file; null when not a duplicate or already in the subject */
+    firstAt: number | null;
+  }[];
 }
 
 const PREVIEW_TEXT = 200;
@@ -84,98 +118,182 @@ export class QuestionImportService {
     includeDuplicates: readonly number[],
     adminId: string,
   ): Promise<ImportResult> {
-    const { result, duplicates } = await this.read(subjectId, file);
+    const { result } = await this.read(subjectId, file);
     if (result.errors.some((e) => e.at === 0))
       throw new BadRequestException(result.errors[0]!.message);
-    const include = new Set(includeDuplicates);
-    const skip = new Set(
+    const { items: _items, skippedByAdmin: _skipped, ...summary } =
+      await this.prisma.$transaction(
+        (tx) =>
+          this.publishParsed(tx, subjectId, result, {
+            createdById: adminId,
+            includeDuplicates,
+          }),
+        { timeout: 60_000, maxWait: 10_000 },
+      );
+    return summary;
+  }
+
+  /**
+   * Publishes parsed questions inside the caller's transaction (admin import
+   * and a teacher's submission, D118). Locks the subject first: one import at
+   * a time per subject keeps question numbers gap-free (D70), and duplicates
+   * are found against the bank as it is under the lock. `skip` are positions
+   * the admin chose not to publish.
+   */
+  async publishParsed(
+    tx: Prisma.TransactionClient,
+    subjectId: string,
+    result: ParseResult,
+    opts: {
+      createdById: string;
+      includeDuplicates?: readonly number[];
+      skip?: readonly number[];
+    },
+  ): Promise<PublishResult> {
+    await tx.$executeRaw`SELECT 1 FROM subjects WHERE id = ${subjectId}::uuid FOR UPDATE`;
+    const duplicates = await findBankDuplicates(tx, subjectId, result);
+    const include = new Set(opts.includeDuplicates ?? []);
+    const byAdmin = new Set(opts.skip ?? []);
+    const asDuplicate = new Set(
       duplicates.filter((d) => !include.has(d.at)).map((d) => d.at),
     );
-    const questions = result.questions.filter((q) => !skip.has(q.at));
-    if (questions.length === 0) {
-      return {
-        created: 0,
-        skippedErrors: result.errors.length,
-        skippedDuplicates: skip.size,
-        firstNumber: null,
-        lastNumber: null,
-      };
+    const questions = result.questions.filter(
+      (q) => !byAdmin.has(q.at) && !asDuplicate.has(q.at),
+    );
+    const skippedByAdmin = result.questions.filter((q) =>
+      byAdmin.has(q.at),
+    ).length;
+    const skippedDuplicates = result.questions.filter(
+      (q) => !byAdmin.has(q.at) && asDuplicate.has(q.at),
+    ).length;
+
+    let first: number | null = null;
+    const created = new Map<number, { number: number; questionId: string }>();
+    if (questions.length > 0) {
+      const max = await tx.question.aggregate({
+        where: { subjectId },
+        _max: { position: true },
+      });
+      const start = (max._max.position ?? 0) + 1;
+      const rows = questions.map((q, i) => ({
+        id: randomUUID(),
+        q,
+        position: start + i,
+      }));
+      await tx.question.createMany({
+        data: rows.map(({ id, q, position }) => ({
+          id,
+          subjectId,
+          position,
+          type: q.type,
+          status: "PUBLISHED" as const,
+          text: q.text,
+          explanation: q.explanation,
+          contentHash: q.contentHash,
+          createdById: opts.createdById,
+        })),
+      });
+      await tx.questionOption.createMany({
+        data: rows.flatMap(({ id, q }) =>
+          q.options.map((o, j) => ({
+            questionId: id,
+            position: j + 1,
+            text: o.text,
+            isCorrect: o.correct,
+          })),
+        ),
+      });
+      await syncSamples(tx, subjectId);
+      first = start;
+      for (const r of rows)
+        created.set(r.q.at, { number: r.position, questionId: r.id });
     }
 
-    const { first, last } = await this.prisma.$transaction(
-      async (tx) => {
-        // One import at a time per subject keeps question numbers gap-free (D70).
-        await tx.$executeRaw`SELECT 1 FROM subjects WHERE id = ${subjectId}::uuid FOR UPDATE`;
-
-        const max = await tx.question.aggregate({
-          where: { subjectId },
-          _max: { position: true },
-        });
-        const start = (max._max.position ?? 0) + 1;
-        const rows = questions.map((q, i) => ({
-          id: randomUUID(),
-          q,
-          position: start + i,
-        }));
-        await tx.question.createMany({
-          data: rows.map(({ id, q, position }) => ({
-            id,
-            subjectId,
-            position,
-            type: q.type,
-            status: "PUBLISHED" as const,
-            text: q.text,
-            explanation: q.explanation,
-            contentHash: q.contentHash,
-            createdById: adminId,
-          })),
-        });
-        await tx.questionOption.createMany({
-          data: rows.flatMap(({ id, q }) =>
-            q.options.map((o, j) => ({
-              questionId: id,
-              position: j + 1,
-              text: o.text,
-              isCorrect: o.correct,
-            })),
-          ),
-        });
-        await syncSamples(tx, subjectId);
-        return { first: start, last: start + questions.length - 1 };
-      },
-      { timeout: 60_000, maxWait: 10_000 },
-    );
+    const items: PublishItem[] = [
+      ...result.questions.map((q): PublishItem => {
+        const made = created.get(q.at);
+        if (made) return { at: q.at, decision: "PUBLISHED", ...made };
+        return {
+          at: q.at,
+          decision: byAdmin.has(q.at) ? "SKIPPED_BY_ADMIN" : "SKIPPED_DUPLICATE",
+        };
+      }),
+      ...result.errors
+        .filter((e) => e.at > 0)
+        .map((e): PublishItem => ({ at: e.at, decision: "SKIPPED_ERROR" })),
+    ].sort((a, b) => a.at - b.at);
 
     return {
       created: questions.length,
       skippedErrors: result.errors.length,
-      skippedDuplicates: skip.size,
+      skippedDuplicates,
+      skippedByAdmin,
       firstNumber: first,
-      lastNumber: last,
+      lastNumber: first === null ? null : first + questions.length - 1,
+      items,
     };
   }
 
-  private async read(subjectId: string, file: UploadedImport) {
-    await this.prisma.subject
-      .findUniqueOrThrow({ where: { id: subjectId, deletedAt: null }, select: { id: true } })
-      .catch(notFound);
+  /**
+   * Everything an admin needs to review a file (D118): full text, options
+   * with correct marks and explanation, unlike the cut-down import preview.
+   */
+  async review(subjectId: string, file: UploadedImport): Promise<ImportReview> {
+    const { format, result, duplicates } = await this.read(subjectId, file);
+    const dup = new Map(duplicates.map((d) => [d.at, d.firstAt]));
+    return {
+      format,
+      valid: result.questions.length,
+      errors: result.errors,
+      warnings: result.warnings,
+      duplicates,
+      questions: result.questions.map((q) => ({
+        at: q.at,
+        type: q.type,
+        text: q.text,
+        explanation: q.explanation,
+        options: q.options,
+        duplicate: dup.has(q.at),
+        firstAt: dup.get(q.at) ?? null,
+      })),
+    };
+  }
+
+  /** Reads a file without the database: format from the name (`.json` → JSON). */
+  parse(file: UploadedImport): { format: "text" | "json"; result: ParseResult } {
     const content = decodeUtf8(file.buffer);
     const format: "text" | "json" = /\.json$/i.test(file.originalname)
       ? "json"
       : "text";
     const result: ParseResult =
       format === "json" ? parseJsonFormat(content) : parseTextFormat(content);
+    return { format, result };
+  }
 
-    const live = await this.prisma.question.findMany({
-      where: { subjectId, status: { not: "ARCHIVED" } },
-      select: { contentHash: true },
-    });
-    const duplicates = findDuplicates(
-      result.questions,
-      new Set(live.map((q) => q.contentHash)),
-    );
+  private async read(subjectId: string, file: UploadedImport) {
+    await this.prisma.subject
+      .findUniqueOrThrow({ where: { id: subjectId, deletedAt: null }, select: { id: true } })
+      .catch(notFound);
+    const { format, result } = this.parse(file);
+    const duplicates = await findBankDuplicates(this.prisma, subjectId, result);
     return { format, result, duplicates };
   }
+}
+
+/** Duplicates in the file and against the subject's non-archived questions. */
+async function findBankDuplicates(
+  db: Prisma.TransactionClient,
+  subjectId: string,
+  result: ParseResult,
+): Promise<Duplicate[]> {
+  const live = await db.question.findMany({
+    where: { subjectId, status: { not: "ARCHIVED" } },
+    select: { contentHash: true },
+  });
+  return findDuplicates(
+    result.questions,
+    new Set(live.map((q) => q.contentHash)),
+  );
 }
 
 function decodeUtf8(buffer: Buffer): string {
