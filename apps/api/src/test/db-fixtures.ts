@@ -115,6 +115,8 @@ export class DbFixture {
     await p.subjectAccess.deleteMany({ where: { userId: users } });
     const codes = { OR: [{ createdById: users }, { redeemedById: users }, { agentId: users }] };
     await p.agentSubject.deleteMany({ where: { OR: [{ agentId: users }, { assignedById: users }] } });
+    await p.questionSubmission.deleteMany({ where: { OR: [{ teacherId: users }, { reviewedById: users }] } });
+    await p.teacherSubject.deleteMany({ where: { OR: [{ teacherId: users }, { assignedById: users }] } });
     // Test-only cleanup: question rows of fixture subjects go later, with their subject.
     await p.question.updateMany({ where: { createdById: users }, data: { createdById: null } });
     await p.agentHandover.deleteMany({ where: { agentId: users, reversesId: { not: null } } });

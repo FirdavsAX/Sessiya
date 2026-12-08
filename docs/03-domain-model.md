@@ -65,6 +65,8 @@ Fan bitta semestrga tegishli (D64); `subjects` va `topics` M3 da qo'shildi. Fan 
 | **Topic** | `subjectId`, `name`, `position` | Import faylidagi `#` qatoridan yaratiladi |
 | **Question** | `subjectId`, `topicId?`, `position`, `type` (SINGLE_CHOICE/MULTIPLE_CHOICE), `status` (DRAFT/PUBLISHED/ARCHIVED; import darhol PUBLISHED, D69), `text`, `explanation?`, `contentHash`, `isSample`, `replacesId?`, `createdById?` | DRAFT da tahrirlanadi, PUBLISHED bo'lgach o'zgarmaydi. Tuzatish — nusxa (`replacesId` eski savolga), eskisi ARCHIVED (D53). Versiyalar jadvali yo'q; `createdById` = shu versiyani kim yaratgan (D108) |
 | **AgentSubject** | `agentId`, `subjectId`, `assignedById`, `createdAt` | Agent savollarini tuzata oladigan fan (D108). Olib tashlash = qatorni o'chirish (jurnalga) |
+| **TeacherSubject** | `teacherId`, `subjectId`, `assignedById`, `createdAt` | O'qituvchi savol yozadigan fan (D118). Olib tashlash = qatorni o'chirish (jurnalga) |
+| **QuestionSubmission** | `subjectId`, `teacherId`, `clientRequestId` (o'qituvchi bo'yicha unikal), `status` (PENDING/PUBLISHED/PARTIALLY_PUBLISHED/REJECTED/WITHDRAWN), `fileName`, `content` (≤ 10 MB), `contentSha256`, `questionCount`, `title?`, `note?`, `reviewedById?`, `reviewedAt?`, `adminComment?`, `reviewNotes?` (JSON, `at` bo'yicha), `createdCount?`, `firstNumber?`, `lastNumber?` | O'qituvchi yuborgan fayl (D118). Nashrgacha savollar bazasiga tegmaydi; admin nashri import bilan bir xil (D69, D70) |
 | **QuestionOption** | `questionId`, `position`, `text`, `isCorrect` | Nashrdan keyin o'zgarmaydi; savol o'chirilmaydi (`ON DELETE RESTRICT`) |
 
 Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bilan.

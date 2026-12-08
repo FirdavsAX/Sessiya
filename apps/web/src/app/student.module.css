@@ -88,6 +88,15 @@
   color: var(--color-text-muted);
 }
 
+/* D118: the teacher's one-line pointer to the desktop app */
+.menuNote {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+
 .menuItem {
   display: block;
   width: 100%;
