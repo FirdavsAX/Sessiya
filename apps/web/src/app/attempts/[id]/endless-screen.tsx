@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { MODE_LABEL, type AttemptView } from '@/lib/attempts';
+import { MODE_LABEL, type AttemptQuestion, type AttemptView } from '@/lib/attempts';
 import { Check, Clock, Close, Radio } from './icons';
 import styles from './question-screen.module.css';
 
@@ -23,12 +23,20 @@ const shuffle = <T,>(items: T[]): T[] => {
   return a;
 };
 
+/** Ask for the next batch when fewer new questions than this wait in the queue (D116). */
+const PREFETCH_BELOW = 5;
+
 function restore(attempt: AttemptView): Run {
   const ids = new Set(attempt.questions.map((q) => q.questionId));
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey(attempt.id)) ?? 'null') as Run | null;
-    // Questions unpublished since are dropped from the queue
-    if (saved?.queue) return { ...saved, queue: saved.queue.filter((id) => ids.has(id)), shown: saved.shown && ids.has(saved.shown) ? saved.shown : null };
+    if (saved?.queue) {
+      // Only questions served to this run count; a served one the saved queue missed goes to its end
+      const queue = saved.queue.filter((id) => ids.has(id));
+      const solved = new Set(saved.events.filter((e) => e.ok).map((e) => e.q));
+      const missing = [...ids].filter((id) => !queue.includes(id) && !solved.has(id));
+      return { ...saved, queue: [...queue, ...shuffle(missing)], shown: saved.shown && ids.has(saved.shown) ? saved.shown : null };
+    }
   } catch {}
   return { queue: shuffle([...ids]), events: [], shown: null };
 }
@@ -36,8 +44,11 @@ function restore(attempt: AttemptView): Run {
 /**
  * Endless (D99), the same look as the question screen. The queue is kept in
  * this browser: a wrong answer goes back to the end of the queue, a correct one
- * is done for this run. Checking uses the key that came with the questions; the
- * answers go to the server once, when the student stops or the queue is empty.
+ * is done for this run. Questions come in batches of 30 (D116): the next batch
+ * is asked for while a few new ones are still waiting, and the server may say
+ * to wait a little. Checking uses the key that came with the questions; the
+ * answers go to the server once, when the student stops or every question of
+ * the subject is solved.
  */
 export default function EndlessScreen({ attempt }: { attempt: AttemptView }) {
   const hydrated = useSyncExternalStore(
@@ -50,8 +61,12 @@ export default function EndlessScreen({ attempt }: { attempt: AttemptView }) {
 
 function EndlessRun({ attempt }: { attempt: AttemptView }) {
   const router = useRouter();
-  const byId = useMemo(() => new Map(attempt.questions.map((q) => [q.questionId, q])), [attempt.questions]);
+  const [byId, setById] = useState(() => new Map(attempt.questions.map((q) => [q.questionId, q])));
   const [run, setRun] = useState<Run>(() => restore(attempt));
+  /** All questions of the subject were served (an empty batch came back) */
+  const [exhausted, setExhausted] = useState(attempt.totalQuestions > 0 && byId.size >= attempt.totalQuestions);
+  const [waitUntil, setWaitUntil] = useState<number | null>(null);
+  const loading = useRef(false);
   const [picked, setPicked] = useState<string[]>([]);
   const [exit, setExit] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -93,8 +108,43 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
   const checked = run.shown && last?.q === run.shown ? last : null;
   const selected = checked ? checked.sel : picked;
 
-  // Every question answered correctly: the last "Keyingi" ends the run by itself (D99)
-  const done = run.queue.length === 0;
+  // New questions still waiting in the queue: the next batch is asked for below PREFETCH_BELOW (D116)
+  const answered = useMemo(() => new Set(run.events.map((e) => e.q)), [run.events]);
+  const fresh = run.queue.filter((id) => !answered.has(id)).length;
+  const wantMore = !exhausted && fresh < PREFETCH_BELOW;
+
+  useEffect(() => {
+    if (!wantMore || loading.current) return;
+    const wait = waitUntil ? waitUntil - Date.now() : 0;
+    const timer = setTimeout(async () => {
+      loading.current = true;
+      try {
+        const res = await fetch(`/api/attempts/${attempt.id}/endless/next`, { method: 'POST' });
+        if (res.status === 429) {
+          const body = (await res.json().catch(() => ({}))) as { retryAfterSeconds?: number };
+          setWaitUntil(Date.now() + Math.max(1, body.retryAfterSeconds ?? 5) * 1000);
+          return;
+        }
+        if (!res.ok) throw new Error(String(res.status));
+        const { questions } = (await res.json()) as { questions: AttemptQuestion[] };
+        setWaitUntil(null);
+        if (questions.length === 0) return setExhausted(true);
+        setById((m) => new Map([...m, ...questions.map((q) => [q.questionId, q] as const)]));
+        setRun((r) => ({ ...r, queue: [...r.queue, ...shuffle(questions.map((q) => q.questionId).filter((id) => !r.queue.includes(id)))] }));
+      } catch {
+        // Network trouble: try again in a few seconds
+        setWaitUntil(Date.now() + 5_000);
+      } finally {
+        loading.current = false;
+      }
+    }, Math.max(0, wait));
+    return () => clearTimeout(timer);
+  }, [wantMore, waitUntil, attempt.id, run.queue.length]);
+
+  // Every question of the subject answered correctly: the last "Keyingi" ends the run by itself (D99)
+  const done = run.queue.length === 0 && exhausted;
+  // The queue ran dry before the next batch came
+  const waiting = run.queue.length === 0 && !exhausted;
 
   const stats = useMemo(() => {
     let current = 0;
@@ -126,7 +176,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
   }
 
   const solved = new Set(run.events.filter((e) => e.ok).map((e) => e.q)).size;
-  const total = attempt.questions.length;
+  const total = attempt.totalQuestions;
 
   return (
     <div className={styles.screen}>
@@ -145,7 +195,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
         <section className={styles.progress}>
           <div className={styles.progressTop}>
             <div>
-              <p className={styles.counter}>{q ? `Savol № ${q.number}` : 'Yakunlanmoqda'}</p>
+              <p className={styles.counter}>{q ? `Savol № ${q.number}` : waiting ? 'Savollar yuklanmoqda' : 'Yakunlanmoqda'}</p>
               <p className={styles.sub}>
                 {solved} / {total} to&apos;g&apos;ri yechildi
               </p>
@@ -233,7 +283,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
           <button
             type="button"
             className={styles.primary}
-            disabled={!checked || busy}
+            disabled={!checked || busy || (waiting && !done)}
             onClick={() => (done ? void finish(run.events) : setRun((r) => ({ ...r, shown: null })))}
           >
             {done ? 'Yakunlash' : 'Keyingi →'}

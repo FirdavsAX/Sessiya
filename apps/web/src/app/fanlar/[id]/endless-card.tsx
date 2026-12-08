@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useStart } from '@/lib/use-start';
 import styles from '../../student.module.css';
 
-/** Endless (D41, D59): the whole subject in random order, no time limit; continues the unfinished run. */
+/** Endless (D41, D59): the whole subject in random order, no time limit; continues the unfinished run. 5 new runs a day (D116). */
 export default function EndlessCard({ subjectId }: { subjectId: string }) {
   const router = useRouter();
   const { busy, begin, fail } = useStart();
@@ -24,7 +24,14 @@ export default function EndlessCard({ subjectId }: { subjectId: string }) {
       router.push(`/attempts/${id}`);
     } catch (e) {
       if (signal.aborted) return;
-      setError(e instanceof Error && e.message === '400' ? "Savollar hozircha yo'q" : "Boshlab bo'lmadi. Qayta urinib ko'ring.");
+      const status = e instanceof Error ? e.message : '';
+      setError(
+        status === '400'
+          ? "Savollar hozircha yo'q"
+          : status === '429'
+            ? "Bugun bu fandan Endless'ni 5 marta boshladingiz. Ertaga yana boshlashingiz mumkin."
+            : "Boshlab bo'lmadi. Qayta urinib ko'ring.",
+      );
       fail();
     }
   }

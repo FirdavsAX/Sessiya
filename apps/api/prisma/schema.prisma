@@ -673,6 +673,8 @@ model AttemptQuestion {
   /// Exam result, partial credit (not points)
   score             Decimal? @db.Decimal(6, 2)
   isFullyCorrect    Boolean? @map("is_fully_correct")
+  /// Endless only: when this question was served in a batch (D116)
+  servedAt          DateTime? @map("served_at")
 
   attempt  TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   question Question    @relation(fields: [questionId], references: [id], onDelete: Restrict)
