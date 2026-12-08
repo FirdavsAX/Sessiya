@@ -80,7 +80,9 @@ export default function OnboardingForm({
       setNameDraft(null);
       setErrors((e) => ({ ...e, name: undefined }));
     } else {
-      setErrors((e) => ({ ...e, name: "Ismni saqlab bo'lmadi" }));
+      // 400: a reserved word such as "admin" or "Sessiya" (D115)
+      const message = res.status === 400 ? "Bu ismni tanlab bo'lmaydi" : "Ismni saqlab bo'lmadi";
+      setErrors((e) => ({ ...e, name: message }));
     }
   }
 

@@ -13,8 +13,19 @@ export const updateProfileSchema = z.object({
 });
 export type UpdateProfile = z.infer<typeof updateProfileSchema>;
 
+/**
+ * Words a student's name may not contain (D115): nobody may look like the
+ * site's staff in the ranking or a Duel. Whole words, any case.
+ */
+const RESERVED_NAME = /(^|[^\p{L}])(admin|administrator|moderator|sessiya|support)([^\p{L}]|$)/iu;
+
 export const updateNameSchema = z.object({
-  displayName: z.string().trim().min(1).max(100),
+  displayName: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .refine((name) => !RESERVED_NAME.test(name), { message: 'This name is reserved' }),
 });
 
 export interface Option {
