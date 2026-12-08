@@ -155,4 +155,24 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: BigInt(telegramId) } });
     expect(user.displayName).toBe('Ali V.');
   });
+
+  it('tells the student in the bot which device a login over the limit signed out (D35)', async () => {
+    const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: BigInt(telegramId) } });
+    await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: base, revokeReason: 'LOGOUT' } });
+    const sessions = new SessionsService(prisma);
+    const phone = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+    await sessions.create(user.id, { userAgent: phone }, at(0));
+    await sessions.create(user.id, {}, at(1000));
+
+    const first = await login.start(base);
+    await login.handleUpdate(pressConfirm(`login:${codeOf(first.url)}`), at(2000));
+    expect((await login.check(first.secret, {}, at(3000))).status).toBe('ok');
+    expect(bot.sent).toEqual([]); // the third device closes nothing
+
+    const fourth = await login.start(base);
+    await login.handleUpdate(pressConfirm(`login:${codeOf(fourth.url)}`), at(4000));
+    const firefox = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
+    expect((await login.check(fourth.secret, { userAgent: firefox }, at(5000))).status).toBe('ok');
+    expect(bot.sent).toEqual([{ chatId: telegramId, text: BOT_TEXT.evicted('Firefox · Windows', ['Chrome · Android']), button: undefined }]);
+  });
 });
