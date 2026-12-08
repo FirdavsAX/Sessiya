@@ -63,6 +63,14 @@ export async function getRanking(page = 1, limit = 50): Promise<RankingView> {
   return (await apiGet<RankingView>(`/ranking?page=${page}&limit=${limit}`)) ?? { items: [], total: 0, page, limit, me: null };
 }
 
+/** One signed-in device of the account, for "Qurilmalarim" (docs/04 §2). */
+export type DeviceView = { id: string; device: string; createdAt: string; lastUsedAt: string; current: boolean };
+
+/** The account's active sessions, this device first. */
+export async function getDevices(): Promise<DeviceView[]> {
+  return (await apiGet<DeviceView[]>('/me/sessions')) ?? [];
+}
+
 /** Active universities for the onboarding form. */
 export async function getUniversities(): Promise<Option[]> {
   return (await apiGet<Option[]>('/universities')) ?? [];

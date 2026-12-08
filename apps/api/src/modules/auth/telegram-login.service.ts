@@ -27,6 +27,14 @@ export const BOT_TEXT = {
   backButton: '🌐 Saytga qaytish',
   expired: 'Bu havola eskirgan. Saytda «Telegram orqali kirish» tugmasini qaytadan bosing.',
   blocked: 'Hisobingiz bloklangan.',
+  /**
+   * After a login that went over the 3-device limit (D35): the closed device
+   * is named, so a student whose account someone else uses sees it at once.
+   */
+  evicted: (device: string, closed: string[]) =>
+    `🔐 Hisobingizga yangi qurilmadan kirildi: ${device}.\n\n` +
+    `Bir vaqtda ko'pi bilan 3 ta qurilmada kirish mumkin, shuning uchun ${closed.join(', ')} qurilmasidagi sessiya yopildi.\n\n` +
+    "Bu siz bo'lmasangiz, saytda Profil → «Qurilmalarim» bo'limida begona qurilmalarni chiqaring.",
 };
 
 export type CheckResult = { status: 'pending' } | { status: 'gone' } | { status: 'ok'; token: string; expiresAt: Date; returnTo: string };
@@ -95,7 +103,8 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
     const user = await this.prisma.user.update({ where: { id: request.userId }, data: { lastLoginAt: now } });
     if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
-    return { status: 'ok', ...(await this.sessions.create(user.id, meta, now)), returnTo: request.returnTo ?? '/' };
+    const session = await this.openSession(user, meta, now);
+    return { status: 'ok', token: session.token, expiresAt: session.expiresAt, returnTo: request.returnTo ?? '/' };
   }
 
   /**
@@ -118,8 +127,22 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
     const user = await this.prisma.user.update({ where: { id: request.userId }, data: { lastLoginAt: now } });
     if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
+    const session = await this.openSession(user, meta, now);
+    return { status: 'ok', token: session.token, expiresAt: session.expiresAt, returnTo: request.returnTo ?? '/' };
+  }
+
+  /**
+   * Opens the session and, when it closed another device (D35), tells the
+   * student in the bot. A failed message never fails the login.
+   */
+  private async openSession(user: { id: string; telegramId: bigint | null }, meta: SessionMeta, now: Date) {
     const session = await this.sessions.create(user.id, meta, now);
-    return { status: 'ok', ...session, returnTo: request.returnTo ?? '/' };
+    if (session.evicted.length > 0 && this.bot && user.telegramId !== null) {
+      await this.bot
+        .sendMessage(Number(user.telegramId), BOT_TEXT.evicted(deviceLabel(meta.userAgent), session.evicted))
+        .catch((err: unknown) => this.logger.warn(`Device limit notice failed: ${String(err)}`));
+    }
+    return session;
   }
 
   /** Handles one webhook update: `/start <code>` and the confirm button. */

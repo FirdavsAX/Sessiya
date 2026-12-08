@@ -84,6 +84,8 @@ enum SessionRevokeReason {
   SESSION_LIMIT
   USER_BLOCKED
   USER_DELETED
+  /// The student signed this device out from "Qurilmalarim" (docs/04 §2).
+  REVOKED_BY_USER
 }
 
 /// One login on one device, identified by an HttpOnly cookie holding a random

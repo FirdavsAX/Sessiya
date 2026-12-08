@@ -1,10 +1,10 @@
-import { Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
+import { Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Post, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { CurrentAuth } from './auth.guard.js';
 import { RateLimit, clientIp, perMinute } from './rate-limit.js';
 import { SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from './session-token.js';
-import { SessionsService, type AuthContext } from './sessions.service.js';
+import { SessionsService, type AuthContext, type DeviceView } from './sessions.service.js';
 import { WsTicketsService } from './ws-tickets.service.js';
 
 export function requestMeta(req: Request): { userAgent?: string; ipAddress?: string } {
@@ -42,6 +42,26 @@ export class AuthController {
   async logout(@CurrentAuth() auth: AuthContext, @Res({ passthrough: true }) res: Response): Promise<void> {
     await this.sessions.revoke(auth.sessionId);
     res.clearCookie(SESSION_COOKIE, SESSION_COOKIE_OPTIONS);
+  }
+
+  /** "Qurilmalarim": the user's active sessions, this device first (docs/04 §2). */
+  @Get('me/sessions')
+  devices(@CurrentAuth() auth: AuthContext): Promise<DeviceView[]> {
+    return this.sessions.list(auth);
+  }
+
+  @Delete('me/sessions/:id')
+  @HttpCode(204)
+  @RateLimit(perMinute('user', 20))
+  async revokeDevice(@CurrentAuth() auth: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.sessions.revokeOwn(auth, id);
+  }
+
+  @Post('me/sessions/revoke-others')
+  @HttpCode(200)
+  @RateLimit(perMinute('user', 10))
+  async revokeOtherDevices(@CurrentAuth() auth: AuthContext): Promise<{ revoked: number }> {
+    return { revoked: await this.sessions.revokeOthers(auth) };
   }
 
   @Get('me')
