@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { devLoginEnabled, loadEnv } from './env.js';
+import { devLoginEnabled, loadEnv, savolchiVersion } from './env.js';
 
 describe('loadEnv', () => {
   it('applies defaults', () => {
@@ -17,5 +17,26 @@ describe('loadEnv', () => {
     expect(devLoginEnabled(loadEnv(db))).toBe(false);
     expect(devLoginEnabled(loadEnv({ ...db, AUTH_DEV_LOGIN_ENABLED: 'true' }))).toBe(true);
     expect(devLoginEnabled(loadEnv({ ...db, NODE_ENV: 'production', AUTH_DEV_LOGIN_ENABLED: 'true' }))).toBe(false);
+  });
+
+  it('reads the Savolchi version notice, with defaults (D118)', () => {
+    const db = { DATABASE_URL: 'postgresql://localhost/sessiya' };
+    expect(savolchiVersion(loadEnv(db))).toEqual({ latestVersion: '0.0.0', minVersion: '0.0.0', downloadUrl: null, sha256: null, releasedAt: null });
+    const env = loadEnv({
+      ...db,
+      SAVOLCHI_LATEST_VERSION: '1.2.0',
+      SAVOLCHI_MIN_VERSION: '1.0.0',
+      SAVOLCHI_DOWNLOAD_URL: 'https://example.com/savolchi.exe',
+      SAVOLCHI_SHA256: 'A'.repeat(64),
+      SAVOLCHI_RELEASED_AT: '2026-12-09T10:00:00Z',
+    });
+    expect(savolchiVersion(env)).toEqual({
+      latestVersion: '1.2.0',
+      minVersion: '1.0.0',
+      downloadUrl: 'https://example.com/savolchi.exe',
+      sha256: 'a'.repeat(64),
+      releasedAt: '2026-12-09T10:00:00Z',
+    });
+    expect(() => loadEnv({ ...db, SAVOLCHI_MIN_VERSION: 'v1' })).toThrow(/SAVOLCHI_MIN_VERSION/);
   });
 });

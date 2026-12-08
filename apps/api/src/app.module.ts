@@ -11,8 +11,9 @@ import { AccessModule } from './modules/access/access.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AttemptsModule } from './modules/attempts/attempts.module.js';
 import { DuelModule } from './modules/duel/duel.module.js';
+import { DesktopModule } from './modules/desktop/desktop.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule],
+  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule, DesktopModule],
 })
 export class AppModule {}
