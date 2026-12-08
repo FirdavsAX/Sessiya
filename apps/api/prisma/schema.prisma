@@ -27,6 +27,10 @@ enum UserRole {
   /// Sales representative: sells the activation codes an admin assigns to
   /// them, edits questions of subjects assigned to them. Not an admin (D104).
   AGENT
+  /// O'qituvchi: writes questions in the Sessiya Savolchi desktop app for
+  /// subjects assigned to them and submits them for review; an admin
+  /// publishes. Never publishes, archives or fixes directly (D118).
+  TEACHER
   ADMIN
   SUPER_ADMIN
 }
@@ -71,6 +75,10 @@ model User {
   agentSubjects     AgentSubject[]         @relation("AgentSubjectAgent")
   agentSubjectsSet  AgentSubject[]         @relation("AgentSubjectAssignedBy")
   questionsCreated  Question[]             @relation("QuestionAuthor")
+  teacherSubjects     TeacherSubject[]     @relation("TeacherSubjectTeacher")
+  teacherSubjectsSet  TeacherSubject[]     @relation("TeacherSubjectAssignedBy")
+  submissions         QuestionSubmission[] @relation("SubmissionTeacher")
+  submissionsReviewed QuestionSubmission[] @relation("SubmissionReviewer")
   purchasesMade     Purchase[]             @relation("PurchaseCreatedBy")
   refunds           Purchase[]             @relation("PurchaseRefundedBy")
   attempts          TestAttempt[]
@@ -251,6 +259,8 @@ model Subject {
   codes             ActivationCode[]
   agentSales        AgentSale[]
   agentSubjects     AgentSubject[]
+  teacherSubjects   TeacherSubject[]
+  submissions       QuestionSubmission[]
   attempts          TestAttempt[]
   practiceSummaries PracticeSummary[]
   duels             Duel[]
@@ -552,6 +562,78 @@ model AgentSubject {
   @@map("agent_subjects")
 }
 
+/// Subjects a teacher may write questions for (D118). Removing a row takes the right away.
+model TeacherSubject {
+  teacherId    String   @map("teacher_id") @db.Uuid
+  subjectId    String   @map("subject_id") @db.Uuid
+  assignedById String   @map("assigned_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  teacher    User    @relation("TeacherSubjectTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  subject    Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  assignedBy User    @relation("TeacherSubjectAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@id([teacherId, subjectId])
+  @@index([subjectId])
+  @@map("teacher_subjects")
+}
+
+enum SubmissionStatus {
+  /// Waiting for an admin
+  PENDING
+  /// Every valid question was published
+  PUBLISHED
+  /// Some published, the rest skipped (by the admin, as duplicates or errors)
+  PARTIALLY_PUBLISHED
+  REJECTED
+  /// The teacher took it back before review (or lost the role)
+  WITHDRAWN
+}
+
+/// A teacher's questions file waiting for review (D118). Kept exactly as sent
+/// and read again at publish; nothing enters `questions` before an admin publishes.
+model QuestionSubmission {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectId       String           @map("subject_id") @db.Uuid
+  teacherId       String           @map("teacher_id") @db.Uuid
+  /// Client-generated UUID; makes "submit" safe to retry after a network error
+  clientRequestId String           @map("client_request_id") @db.Uuid
+  status          SubmissionStatus @default(PENDING)
+  fileName        String           @map("file_name")
+  /// The file as sent, ≤ 10 MB (D69)
+  content         Bytes
+  /// sha256 hex of content
+  contentSha256   String           @map("content_sha256")
+  /// Valid questions in the file when it was sent
+  questionCount   Int              @map("question_count")
+  /// Teacher's short label, e.g. the draft name (≤ 200)
+  title           String?
+  /// Teacher's note to the admin (≤ 2000)
+  note            String?
+  createdAt       DateTime         @default(now()) @map("created_at")
+  withdrawnAt     DateTime?        @map("withdrawn_at")
+  reviewedById    String?          @map("reviewed_by_id") @db.Uuid
+  reviewedAt      DateTime?        @map("reviewed_at")
+  /// Required on reject (≤ 2000)
+  adminComment    String?          @map("admin_comment")
+  /// Per question, by `at` (1-based position in the file):
+  /// [{ at, decision: PUBLISHED | SKIPPED_BY_ADMIN | SKIPPED_DUPLICATE | SKIPPED_ERROR, number?, questionId?, comment? }]
+  reviewNotes     Json?            @map("review_notes")
+  createdCount    Int?             @map("created_count")
+  firstNumber     Int?             @map("first_number")
+  lastNumber      Int?             @map("last_number")
+
+  subject    Subject @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  teacher    User    @relation("SubmissionTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  reviewedBy User?   @relation("SubmissionReviewer", fields: [reviewedById], references: [id], onDelete: Restrict)
+
+  @@unique([teacherId, clientRequestId])
+  @@index([status, createdAt])
+  @@index([subjectId, status])
+  @@index([teacherId, createdAt])
+  @@map("question_submissions")
+}
+
 enum AdminActionType {
   GRANT_ACCESS
   REVOKE_ACCESS
@@ -566,6 +648,10 @@ enum AdminActionType {
   REVERSE_HANDOVER
   ASSIGN_AGENT_SUBJECT
   UNASSIGN_AGENT_SUBJECT
+  ASSIGN_TEACHER_SUBJECT
+  UNASSIGN_TEACHER_SUBJECT
+  PUBLISH_SUBMISSION
+  REJECT_SUBMISSION
   CHANGE_ROLE
   BLOCK_USER
   UNBLOCK_USER
