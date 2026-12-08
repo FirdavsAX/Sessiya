@@ -12,6 +12,7 @@ export type NavItem = { href: string; label: string; hint: string };
 const ADMIN_MENU: NavItem[] = [
   { href: '/admin/universities', label: 'Universitetlar va maktablar', hint: "Yo'nalishlar, sinflar, kurs va semestrlar" },
   { href: '/admin/subjects', label: 'Fanlar', hint: 'Sozlamalar va savollar' },
+  { href: '/admin/submissions', label: 'Tekshiruv navbati', hint: "O'qituvchilar yuborgan savollar" },
   { href: '/admin/users', label: 'Foydalanuvchilar', hint: 'Kirish, bloklash va rollar' },
   { href: '/admin/codes', label: 'Faollashtirish kodlari', hint: 'Fan uchun bir martalik kodlar' },
   { href: '/admin/agents', label: 'Agentlar', hint: 'Kodlar, sotuvlar va pul' },

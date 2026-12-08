@@ -431,6 +431,54 @@ export type ImportPreview = {
     duplicate: boolean;
   }[];
 };
+/** Teachers' files waiting for review (D118). */
+export type SubmissionStatus = "PENDING" | "PUBLISHED" | "PARTIALLY_PUBLISHED" | "REJECTED" | "WITHDRAWN";
+export type ReviewDecision = "PUBLISHED" | "SKIPPED_BY_ADMIN" | "SKIPPED_DUPLICATE" | "SKIPPED_ERROR";
+export type SubmissionRow = {
+  id: string;
+  subject: { id: string; name: string; label: string; isSchool: boolean };
+  teacher: { id: string; displayName: string; telegramUsername: string | null };
+  status: SubmissionStatus;
+  title: string | null;
+  questionCount: number;
+  createdAt: string;
+  reviewedAt: string | null;
+  withdrawnAt: string | null;
+  createdCount: number | null;
+  firstNumber: number | null;
+  lastNumber: number | null;
+};
+export type SubmissionDetail = SubmissionRow & {
+  note: string | null;
+  adminComment: string | null;
+  reviewedBy: { id: string; displayName: string | null } | null;
+  reviewNotes: { at: number; decision: ReviewDecision; number?: number; comment?: string }[] | null;
+  /** The file read again now against the bank; null if the subject was deleted */
+  review: {
+    valid: number;
+    errors: ImportIssue[];
+    warnings: ImportIssue[];
+    duplicates: { at: number; firstAt: number | null }[];
+    questions: {
+      at: number;
+      type: QuestionType;
+      text: string;
+      explanation: string | null;
+      options: { text: string; correct: boolean }[];
+      duplicate: boolean;
+      firstAt: number | null;
+    }[];
+  } | null;
+};
+export type SubmissionPage = { items: SubmissionRow[]; total: number; page: number; pageSize: number };
+export const SUBMISSION_STATUS_LABEL: Record<SubmissionStatus, string> = {
+  PENDING: "Kutilmoqda",
+  PUBLISHED: "Nashr qilingan",
+  PARTIALLY_PUBLISHED: "Qisman nashr",
+  REJECTED: "Rad etilgan",
+  WITHDRAWN: "Qaytarib olingan",
+};
+
 export type ImportResult = {
   created: number;
   skippedErrors: number;
