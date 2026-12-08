@@ -158,7 +158,7 @@ export default function AgentAdmin({ id }: { id: string }) {
         />
       )}
       {tab === "customers" && <CustomerList list={data.customers} />}
-      {tab === "subjects" && <QuestionSubjects agentId={agent.id} canAdd={agent.role === "AGENT"} />}
+      {tab === "subjects" && <QuestionSubjects kind="agents" userId={agent.id} canAdd={agent.role === "AGENT"} />}
       <Breakdown s={summary} />
 
       <Sheet open={dialog?.kind === "handover"} title="Pul qabul qilindi" onClose={() => setDialog(null)}>

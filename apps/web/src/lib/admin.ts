@@ -171,7 +171,7 @@ export const MIN_PAID_PRICE = 2000;
 export const parsePrice = (text: string): number | null =>
   /^\d+$/.test(text) ? Number(text) : null;
 
-export type Role = "STUDENT" | "AGENT" | "ADMIN" | "SUPER_ADMIN";
+export type Role = "STUDENT" | "AGENT" | "TEACHER" | "ADMIN" | "SUPER_ADMIN";
 export type AdminUser = {
   id: string;
   displayName: string;
@@ -227,6 +227,10 @@ export type AdminActionType =
   | "REVERSE_HANDOVER"
   | "ASSIGN_AGENT_SUBJECT"
   | "UNASSIGN_AGENT_SUBJECT"
+  | "ASSIGN_TEACHER_SUBJECT"
+  | "UNASSIGN_TEACHER_SUBJECT"
+  | "PUBLISH_SUBMISSION"
+  | "REJECT_SUBMISSION"
   | "CHANGE_ROLE"
   | "BLOCK_USER"
   | "UNBLOCK_USER"
@@ -371,6 +375,7 @@ export function formatDate(iso: string, withTime = false): string {
 export const ROLE_LABEL: Record<Role, string> = {
   STUDENT: "Talaba",
   AGENT: "Agent",
+  TEACHER: "O'qituvchi",
   ADMIN: "Admin",
   SUPER_ADMIN: "Super admin",
 };
@@ -402,6 +407,8 @@ export type AgentSubjectRow = {
   isSchool: boolean;
   assignedAt: string;
 };
+/** A teacher's subject (D118): the agent row plus the archive mark and the live bank size. */
+export type TeacherSubjectRow = AgentSubjectRow & { archived: boolean; liveQuestionCount: number };
 export type QuestionPage = {
   items: AdminQuestion[];
   total: number;

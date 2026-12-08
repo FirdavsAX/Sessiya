@@ -37,6 +37,12 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
               Agent paneli
             </Link>
           )}
+          {me.role === 'TEACHER' && (
+            // D118: a teacher writes questions in the desktop app; the site stays the student view.
+            <p className={styles.menuNote}>
+              Siz o&apos;qituvchisiz. Savollarni Sessiya Savolchi ilovasida yozing va tekshiruvga yuboring.
+            </p>
+          )}
           <LogoutButton className={`${styles.menuItem} ${styles.menuDanger}`} />
         </div>
       </details>
