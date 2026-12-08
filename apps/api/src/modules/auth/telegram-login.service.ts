@@ -2,6 +2,7 @@ import { ForbiddenException, Inject, Injectable, Logger, Optional, ServiceUnavai
 import { randomBytes } from 'node:crypto';
 import { ENV, telegramConfig, type Env, type TelegramConfig } from '../../config/env.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { deviceLabel, tashkentTime } from './device-label.js';
 import { safeReturnPath } from './return-path.js';
 import { hashSessionToken, newSessionToken } from './session-token.js';
 import { SessionsService, type SessionMeta } from './sessions.service.js';
@@ -13,8 +14,14 @@ const START_COMMAND = /^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{1,64}))?$/;
 
 export const BOT_TEXT = {
   help: "Sessiya'ga kirish uchun saytda «Telegram orqali kirish» tugmasini bosing.",
-  confirm:
-    "Sessiya saytiga kirish so'rovi.\n\nAgar hozir saytda «Telegram orqali kirish» tugmasini o'zingiz bosgan bo'lsangiz, tasdiqlang. Aks holda bu xabarga e'tibor bermang.",
+  /**
+   * Names the browser that asked and when (D113): someone who sent the student
+   * their own login link would get the student's account on confirm.
+   */
+  confirm: (device: string, time: string) =>
+    `Sessiya saytiga kirish so'rovi.\n\nQurilma: ${device}\nVaqt: ${time} (Toshkent)\n\n` +
+    "Faqat hozir saytda «Telegram orqali kirish» tugmasini o'zingiz bosgan bo'lsangiz va qurilma sizniki bo'lsa, tasdiqlang. " +
+    "Bu havolani sizga kimdir yuborgan bo'lsa, tasdiqlamang: tasdiqlasangiz, u sizning hisobingizga kiradi.",
   confirmButton: '✅ Kirishni tasdiqlash',
   confirmed: "✅ Kirish tasdiqlandi. Saytga qaytish uchun pastdagi tugmani bosing.",
   backButton: '🌐 Saytga qaytish',
@@ -57,14 +64,14 @@ export class TelegramLoginService implements OnApplicationBootstrap {
    * Starts a login. The secret goes to the browser cookie, the URL opens the
    * bot (`webUrl`: the same in Telegram Web, D110). `returnTo` is the page the student wanted (D102); unsafe values are dropped.
    */
-  async start(now = new Date(), returnTo?: unknown): Promise<{ secret: string; url: string; webUrl: string; expiresAt: Date }> {
+  async start(now = new Date(), returnTo?: unknown, userAgent?: string): Promise<{ secret: string; url: string; webUrl: string; expiresAt: Date }> {
     if (!this.config) throw new ServiceUnavailableException('Telegram login is not configured');
     const secret = newSessionToken();
     const startCode = randomBytes(16).toString('base64url');
     const expiresAt = new Date(now.getTime() + LOGIN_REQUEST_TTL_MS);
     await this.prisma.telegramLoginRequest.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - 60 * 60 * 1000) } } });
     await this.prisma.telegramLoginRequest.create({
-      data: { secretHash: hashSessionToken(secret), startCode, expiresAt, returnTo: safeReturnPath(returnTo) },
+      data: { secretHash: hashSessionToken(secret), startCode, expiresAt, returnTo: safeReturnPath(returnTo), requestedFrom: deviceLabel(userAgent), createdAt: now },
     });
     return {
       secret,
@@ -126,7 +133,8 @@ export class TelegramLoginService implements OnApplicationBootstrap {
       if (!code) return this.bot.sendMessage(message.chat.id, BOT_TEXT.help);
       const request = await this.openRequest(code, now);
       if (!request) return this.bot.sendMessage(message.chat.id, BOT_TEXT.expired);
-      return this.bot.sendMessage(message.chat.id, BOT_TEXT.confirm, {
+      const text = BOT_TEXT.confirm(request.requestedFrom ?? deviceLabel(undefined), tashkentTime(request.createdAt));
+      return this.bot.sendMessage(message.chat.id, text, {
         inline_keyboard: [[{ text: BOT_TEXT.confirmButton, callback_data: CONFIRM_PREFIX + code }]],
       });
     }

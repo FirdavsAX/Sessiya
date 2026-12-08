@@ -66,12 +66,13 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
   });
 
   it('logs in after the student confirms in the bot, exactly once', async () => {
-    const { secret, url: link } = await login.start(base);
+    const { secret, url: link } = await login.start(base, undefined, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36');
     expect(link).toMatch(/^https:\/\/t\.me\/sessiya_test_bot\?start=[A-Za-z0-9_-]{22}$/);
     expect(await login.check(secret, {}, at(1000))).toEqual({ status: 'pending' });
 
     await login.handleUpdate(startCommand(codeOf(link)), at(2000));
-    expect(bot.sent[0]).toMatchObject({ text: BOT_TEXT.confirm, button: `login:${codeOf(link)}` });
+    // The confirm message names the browser that asked and when, in Tashkent time (D113)
+    expect(bot.sent[0]).toMatchObject({ text: BOT_TEXT.confirm('Chrome · Windows', '17:00'), button: `login:${codeOf(link)}` });
     expect(await login.check(secret, {}, at(3000))).toEqual({ status: 'pending' });
 
     await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(4000));

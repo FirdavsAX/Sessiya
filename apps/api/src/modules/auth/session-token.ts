@@ -4,6 +4,13 @@ import type { CookieOptions } from 'express';
 /** `__Host-` makes browsers require Secure, Path=/ and no Domain (D52). */
 export const SESSION_COOKIE = '__Host-sid';
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** An admin's session lives a day (D113): the panel makes codes and admins. */
+export const ADMIN_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** How long a session of this role may live from its creation. */
+export function sessionTtlMs(role: string): number {
+  return role === 'ADMIN' || role === 'SUPER_ADMIN' ? ADMIN_SESSION_TTL_MS : SESSION_TTL_MS;
+}
 /** `last_used_at` is written at most this often (D52). */
 export const LAST_USED_UPDATE_MS = 5 * 60 * 1000;
 export const MAX_ACTIVE_SESSIONS = 3;

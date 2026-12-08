@@ -24,7 +24,7 @@ Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, `t.me` havolasin
 
 ## 2. Sessiyalar ✅ (D52, P4)
 
-- Login'dan keyin API tasodifiy token yaratadi va uni `HttpOnly; Secure; SameSite=Lax` cookie'ga yozadi (`Domain` atributisiz, 30 kun). Bazada faqat SHA-256 xeshi saqlanadi. JWT va refresh token yo'q.
+- Login'dan keyin API tasodifiy token yaratadi va uni `HttpOnly; Secure; SameSite=Lax` cookie'ga yozadi (`Domain` atributisiz, 30 kun; ADMIN va SUPER_ADMIN uchun 24 soat, D113). Bazada faqat SHA-256 xeshi saqlanadi. JWT va refresh token yo'q.
 - Har so'rovda sessiya bazadan tekshiriladi: yopilgan, muddati o'tgan yoki bloklangan foydalanuvchining sessiyasi darhol ishlamay qoladi.
 - `last_used_at` faqat oldingi yangilanishdan 5 daqiqadan ko'p o'tgan bo'lsa yangilanadi (bazaga yozuvni kamaytirish uchun).
 - GET so'rovlar holatni o'zgartirmaydi; holat o'zgartiruvchi amallar POST/PATCH/DELETE bilan (SameSite=Lax himoyasi shunga tayanadi).
