@@ -24,7 +24,7 @@ export default function LoginPage({ searchParams }: PageProps<'/login'>) {
         <p className={styles.tagline}>Imtihonlarga tayyorlan, natijangni kuzat</p>
       </div>
 
-      {/* Reads ?next= and ?h= (D102). */}
+      {/* Reads ?next= and #h= (D102, D117). */}
       <Suspense fallback={null}>
         <LoginForm devLogin={process.env.NODE_ENV === 'development'} />
       </Suspense>

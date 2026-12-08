@@ -78,7 +78,7 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(4000));
     expect(bot.answers).toEqual([BOT_TEXT.confirmed]);
     // The confirmed message gets a button back to the site's login page, with a one-time handoff token.
-    expect(bot.edits).toEqual([{ text: BOT_TEXT.confirmed, url: expect.stringMatching(/^https:\/\/sessiya\.example\/login\?h=[A-Za-z0-9_-]{43}$/) }]);
+    expect(bot.edits).toEqual([{ text: BOT_TEXT.confirmed, url: expect.stringMatching(/^https:\/\/sessiya\.example\/login#h=[A-Za-z0-9_-]{43}$/) }]);
 
     const result = await login.check(secret, {}, at(5000));
     expect(result.status).toBe('ok');
@@ -92,7 +92,7 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     expect(bot.edits.at(-1)).toEqual({ text: BOT_TEXT.expired, url: undefined });
   });
 
-  const handoffOf = () => new URL(bot.edits.at(-1)!.url!).searchParams.get('h')!;
+  const handoffOf = () => new URLSearchParams(new URL(bot.edits.at(-1)!.url!).hash.slice(1)).get('h')!;
 
   it('signs in the browser the bot button opens, once, and returns to the wanted page (D102)', async () => {
     const { secret, url: link } = await login.start(base, '/fanlar/abc?tab=katalog');

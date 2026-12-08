@@ -77,6 +77,27 @@ describe.skipIf(!url)('CodesService (database)', () => {
     expect(blocked).toMatchObject({ status: 429 });
   });
 
+  it('lets only 5 of many parallel wrong codes through (security audit L1)', async () => {
+    const [user, subject] = await Promise.all([db.user(), db.subject()]);
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, () => codes.redeem(user.id, { code: 'SES-2222-2222', subjectId: subject.id })),
+    );
+    const statuses = results.map((r) => (r.status === 'rejected' ? (r.reason as HttpException).getStatus() : 200));
+    expect(statuses.filter((s) => s === 404)).toHaveLength(5);
+    expect(statuses.filter((s) => s === 429)).toHaveLength(7);
+  });
+
+  it('does not count a right code as a wrong one', async () => {
+    const [a, user, subject] = await Promise.all([db.user('ADMIN', 'Admin'), db.user(), db.subject()]);
+    for (let i = 0; i < 4; i++) {
+      await expect(codes.redeem(user.id, { code: 'SES-2222-2222', subjectId: subject.id })).rejects.toBeInstanceOf(NotFoundException);
+    }
+    const [c] = await codes.create(a.id, subject.id, { count: 1 });
+    await codes.redeem(user.id, { code: c.code, subjectId: subject.id });
+    // Still one wrong try left: the right code took no slot.
+    await expect(codes.redeem(user.id, { code: 'SES-2222-2222', subjectId: subject.id })).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('refuses a code of another subject and opens nothing (D103)', async () => {
     const [a, user, anatomy, histology] = await Promise.all([
       db.user('ADMIN', 'Admin'),

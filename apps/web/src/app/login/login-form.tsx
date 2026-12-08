@@ -113,13 +113,14 @@ function once<T>(run: () => Promise<T>): Promise<T> {
  * Telegram Web, D110) and keeps a secret in
  * an HttpOnly cookie; after the student confirms in the bot, polling
  * /api/auth/telegram/check sets the session cookie. `?next=` is the page to
- * open afterwards, `?h=` the bot button's one-time token (D102).
+ * open afterwards, `#h=` the bot button's one-time token (D102; `?h=` from
+ * links sent before the token moved to the fragment, security audit L9).
  */
 export default function LoginForm({ devLogin }: { devLogin: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const next = safeReturnPath(params.get('next')) ?? '/';
-  const handoff = params.get('h');
+  const queryHandoff = params.get('h');
   const [state, setState] = useState<State>('idle');
   const [link, setLink] = useState<Links | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -146,6 +147,7 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
   // up front so the button is a plain link and no popup blocker gets in the way.
   useEffect(() => {
     let active = true;
+    const handoff = new URLSearchParams(window.location.hash.slice(1)).get('h') ?? queryHandoff;
     // The token is single-use: keep it out of history and later reloads.
     if (handoff) window.history.replaceState(null, '', next === '/' ? '/login' : `/login?next=${encodeURIComponent(next)}`);
     void once(() => prepare(next, handoff)).then((result) => {
