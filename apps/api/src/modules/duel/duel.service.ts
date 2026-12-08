@@ -5,7 +5,6 @@ import {
   GoneException,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
