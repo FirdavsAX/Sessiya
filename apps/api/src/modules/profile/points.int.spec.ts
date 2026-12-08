@@ -22,6 +22,8 @@ describe.skipIf(!url)('PointsService (database)', () => {
     const { id } = await attempts.start({
       userId, subjectId, mode, questionIds: [q.id], config: { totalPoints: 1.2, passPercent: 70 },
     });
+    // Taken over a minute, not in a few milliseconds (D114)
+    await db.prisma.testAttempt.update({ where: { id }, data: { startedAt: new Date(Date.now() - 60_000) } });
     const pick = q.options.filter((o) => o.isCorrect === correct).map((o) => o.id).slice(0, 1);
     await attempts.finish(userId, id, { answers: [{ questionId: q.id, selectedOptionIds: pick }] });
   }

@@ -8,7 +8,7 @@ Icons exported from Figma: `public/icons/back.svg`, `lock.svg`, `check.svg`,
 ## Shell (S·01, S·02)
 
 - **Top bar**: min-height 63px, padding 14px 20px, bottom border #eaeaea. Left wordmark
-  "Sessiya" 22px semibold (-0.8px) + "." in #97480c. Right monogram: 34px circle #f0f0ee,
+  "Asosan" 22px semibold (-0.8px) + "." in #97480c. Right monogram: 34px circle #f0f0ee,
   initials 11px semibold #686868.
 - **Content**: padding 24px 20px 28px, gap 24px.
 - **Bottom tab bar**: top border, padding 8px 12px 20px, gap 8px. Tabs "Bosh sahifa",

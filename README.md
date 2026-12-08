@@ -1,4 +1,6 @@
-# Sessiya
+# Asosan
+
+> Brend nomi **Asosan** (avvalgi nomi Sessiya), domen `asosan.uz` (D118). Repo, paket va baza nomlari `sessiya` bo'lib qoladi.
 
 Universitet talabalari uchun imtihonga tayyorlanish va raqobatli o'rganish platformasi.
 
@@ -48,4 +50,4 @@ Keyingi adminlarni SUPER_ADMIN panel orqali tayinlaydi (M3).
 - Build command: `corepack enable && pnpm install --frozen-lockfile && pnpm --filter "@sessiya/api..." build && pnpm --filter @sessiya/api db:deploy`
 - Start command: `node apps/api/dist/main.js`
 - Health check path: `/api/health`
-- Environment: `DATABASE_URL` (Neon pooled), `DIRECT_DATABASE_URL` (Neon direct, migratsiyalar uchun), `NODE_ENV=production`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` (`sessiya_app_bot`), `TELEGRAM_WEBHOOK_SECRET` (o'zingiz yaratgan tasodifiy satr: 32+ belgi, faqat harf, raqam, `_` va `-`). Render o'zi beradigan `RENDER_EXTERNAL_URL` bo'yicha API ishga tushganda bot webhook'ini `/api/telegram/webhook` ga ulaydi. `WEB_URL` (sayt manzili, masalan `https://sessiya-five.vercel.app`) berilsa, bot tasdiqdan keyin "Saytga qaytish" tugmasini ko'rsatadi
+- Environment: `DATABASE_URL` (Neon pooled), `DIRECT_DATABASE_URL` (Neon direct, migratsiyalar uchun), `NODE_ENV=production`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME` (`sessiya_app_bot`), `TELEGRAM_WEBHOOK_SECRET` (o'zingiz yaratgan tasodifiy satr: 32+ belgi, faqat harf, raqam, `_` va `-`). Render o'zi beradigan `RENDER_EXTERNAL_URL` bo'yicha API ishga tushganda bot webhook'ini `/api/telegram/webhook` ga ulaydi. `WEB_URL` (sayt manzili, masalan `https://sessiya-five.vercel.app`, domen ulangach `https://asosan.uz`) berilsa, bot tasdiqdan keyin "Saytga qaytish" tugmasini ko'rsatadi. `WEB_EXTRA_ORIGINS` (ixtiyoriy, vergul bilan): saytning boshqa manzillari (masalan eski `*.vercel.app`), Duel soketi ulardan ham ulanadi

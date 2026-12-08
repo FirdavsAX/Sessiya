@@ -68,6 +68,14 @@ export async function getRanking(page = 1, limit = 50): Promise<RankingView> {
   return (await apiGet<RankingView>(`/ranking?page=${page}&limit=${limit}`)) ?? { items: [], total: 0, page, limit, me: null };
 }
 
+/** One signed-in device of the account, for "Qurilmalarim" (docs/04 §2). */
+export type DeviceView = { id: string; device: string; createdAt: string; lastUsedAt: string; current: boolean };
+
+/** The account's active sessions, this device first. */
+export async function getDevices(): Promise<DeviceView[]> {
+  return (await apiGet<DeviceView[]>('/me/sessions')) ?? [];
+}
+
 /** Active universities for the onboarding form. */
 export async function getUniversities(): Promise<Institution[]> {
   return (await apiGet<Institution[]>('/universities')) ?? [];
@@ -169,6 +177,11 @@ export function getDuel(id: string): Promise<DuelView | null> {
 /** What an invitation link shows before joining. */
 export function getDuelInvitation(code: string): Promise<DuelInvitation | null> {
   return apiGetOrNull<DuelInvitation>(`/duels/invite/${encodeURIComponent(code)}`);
+}
+
+/** Subjects the student may open a Duel on: owned and of their university (API decides). */
+export async function getDuelSubjects(): Promise<{ id: string; name: string }[]> {
+  return (await apiGet<{ id: string; name: string }[]>('/duels/subjects')) ?? [];
 }
 
 /** Finished and cancelled Duels, newest first. */

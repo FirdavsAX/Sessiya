@@ -74,7 +74,7 @@ export default function SubmissionsAdmin() {
     <>
       <PageHeader
         title="Tekshiruv navbati"
-        subtitle="O'qituvchilar Sessiya Savolchi ilovasidan yuborgan savollar. Nashr qilingan savollar darhol bazaga qo'shiladi."
+        subtitle="O'qituvchilar Asosan Savolchi ilovasidan yuborgan savollar. Nashr qilingan savollar darhol bazaga qo'shiladi."
       />
       <Chips value={filter} options={FILTERS} onChange={setFilter} />
       {error && <p className={styles.error}>{error}</p>}

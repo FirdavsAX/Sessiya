@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import SubmissionsAdmin from "./submissions-admin";
 
 export const metadata: Metadata = {
-  title: "Tekshiruv navbati · Admin · Sessiya",
+  title: "Tekshiruv navbati · Admin · Asosan",
 };
 
 export default function SubmissionsPage() {

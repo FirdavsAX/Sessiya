@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import QuestionsAdmin from "../../../admin/subjects/[id]/questions/questions-admin";
 
-export const metadata: Metadata = { title: "Savollar · Agent · Sessiya" };
+export const metadata: Metadata = { title: "Savollar · Agent · Asosan" };
 
 /** The admin's questions screen in agent mode: fix only (D108). The API checks the subject. */
 export default function AgentSubjectQuestionsPage({ params }: PageProps<"/agent/savollar/[id]">) {

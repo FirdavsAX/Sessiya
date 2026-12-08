@@ -111,6 +111,26 @@ describe.skipIf(!url)('DuelService (database)', () => {
       await expect(svc.create(a.id, small.id)).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it('opens a Duel only on an owned subject of the creator\'s university, and lists only those', async () => {
+      const mine = await subjectWith();
+      await subjectWith(); // listed, not owned
+      const foreign = await other.subject('Begona', 50_000, true);
+      for (let i = 1; i <= 25; i++) await other.question(foreign.id, i, [true, false, false, false]);
+      const a = await db.user('STUDENT', 'A');
+      await Promise.all([db.profile(a.id), db.grant(a.id, mine.id), other.grant(a.id, foreign.id)]);
+
+      expect((await svc.subjects(a.id)).map((s) => s.id)).toEqual([mine.id]);
+      await expect(svc.create(a.id, foreign.id)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(svc.create(a.id, mine.id)).resolves.toMatchObject({ inviteCode: expect.any(String) });
+
+      const noProfile = await db.user();
+      await db.grant(noProfile.id, mine.id);
+      expect(await svc.subjects(noProfile.id)).toEqual([]);
+      await expect(svc.create(noProfile.id, mine.id)).rejects.toBeInstanceOf(ForbiddenException);
+      // `other` is cleaned first: drop this fixture's user's access to its subject.
+      await db.prisma.subjectAccess.deleteMany({ where: { userId: a.id, subjectId: foreign.id } });
+    });
+
     it('lets one student from another university join; the Duel becomes READY with a 2-minute deadline', async () => {
       const { a, b, t0, duelId } = await readyMatch();
       const pa = await db.prisma.studentProfile.findUniqueOrThrow({ where: { userId: a.id } });
@@ -594,6 +614,30 @@ describe.skipIf(!url)('DuelService (database)', () => {
       await svc.exit(m.a.id, m.duelId, at(m.start, 4000 + REVEAL_MS));
       expect(await svc.view(m.b.id, m.duelId)).toMatchObject({ outcome: 'WON', pointsAwarded: 4.8 });
       expect((await svc.history(m.b.id))[0]).toMatchObject({ pointsAwarded: 4.8 });
+    });
+
+    it('the same two players get points from at most 10 Duels a Tashkent day (D114)', async () => {
+      const m = await startedMatch();
+      // Ten Duels of this pair (B created five of them) already gave points today
+      await db.prisma.duel.createMany({
+        data: Array.from({ length: 10 }, (_, i) => ({
+          subjectId: m.subject.id,
+          creatorId: i % 2 ? m.a.id : m.b.id,
+          opponentId: i % 2 ? m.b.id : m.a.id,
+          inviteCode: `pair-limit-${m.duelId}-${i}`,
+          inviteExpiresAt: m.start,
+          status: 'COMPLETED' as const,
+          result: 'PLAYER_ONE_WON' as const,
+          winnerId: i % 2 ? m.a.id : m.b.id,
+          winnerPoints: 2.4,
+          finishedAt: m.start,
+        })),
+      });
+      const c1 = await correctOf(m.view);
+      await svc.answer(m.b.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 1000));
+      await svc.exit(m.a.id, m.duelId, at(m.start, 2000));
+      // B wins with a correct answer, but the pair is at its daily limit
+      expect(await svc.view(m.b.id, m.duelId)).toMatchObject({ outcome: 'WON', pointsAwarded: 0 });
     });
 
     it('exit is only possible during the match', async () => {

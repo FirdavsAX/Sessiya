@@ -13,7 +13,7 @@ import { Badge, meta } from '../../student-ui';
 import CodeForm from './code-form';
 import styles from '../../student.module.css';
 
-export const metadata: Metadata = { title: 'Fan · Sessiya' };
+export const metadata: Metadata = { title: 'Fan · Asosan' };
 
 // Figma S·03 (not opened) and S·04 (opened). Modes arrive in M8–M12 (D75).
 export default function SubjectPage({ params }: PageProps<'/fanlar/[id]'>) {

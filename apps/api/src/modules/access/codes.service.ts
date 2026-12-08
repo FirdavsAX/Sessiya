@@ -200,7 +200,8 @@ export class CodesService {
    * parallel requests, and never after it expired or was revoked.
    */
   async redeem(userId: string, { code: input, subjectId }: Redeem): Promise<Redeemed> {
-    const wait = this.failed.waitMs(userId);
+    const triedAt = Date.now();
+    const wait = this.failed.take(userId, triedAt);
     if (wait) {
       throw new HttpException(
         { message: 'Too many wrong codes, try again later', retryAfterSeconds: Math.ceil(wait / 1000) },
@@ -215,30 +216,28 @@ export class CodesService {
         })
       : null;
     if (!row) {
-      this.failed.fail(userId);
       throw new NotFoundException('Code not found');
     }
     if (row.subjectId !== subjectId) {
-      this.failed.fail(userId);
       throw new UnprocessableEntityException('This code is for another subject');
     }
     if (row.redeemedAt) {
-      this.failed.fail(userId);
       throw new ConflictException('Code already used');
     }
     if (row.revokedAt) {
-      this.failed.fail(userId);
       throw new HttpException('Code revoked', HttpStatus.GONE);
     }
     if (row.expiresAt && row.expiresAt <= new Date()) {
-      this.failed.fail(userId);
       throw new HttpException('Code expired', HttpStatus.GONE);
     }
     // Not a wrong guess: the code is right but its subject was archived or deleted
     if (row.subject.archivedAt || row.subject.deletedAt) {
+      this.failed.forgive(userId, triedAt);
       throw new HttpException('This subject is no longer available', HttpStatus.GONE);
     }
 
+    // A right code is not a wrong guess, whether or not the transaction succeeds.
+    this.failed.forgive(userId, triedAt);
     await this.prisma.$transaction(async (tx) => {
       const purchase = await tx.purchase.create({
         data: { userId, subjectId: row.subjectId, amount: row.priceAmount, source: 'ACTIVATION_CODE' },

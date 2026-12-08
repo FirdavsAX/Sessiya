@@ -754,6 +754,29 @@
   cursor: pointer;
 }
 
+.deviceAction {
+  flex-shrink: 0;
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--color-error-text);
+  cursor: pointer;
+}
+
+.row > .deviceAction {
+  align-self: center;
+}
+
+.deviceAction:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* ── Ranking (Figma M·04) ────────────────────────────────────────────────── */
 
 .rankList {

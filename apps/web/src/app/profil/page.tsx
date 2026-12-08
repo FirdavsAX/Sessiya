@@ -3,13 +3,14 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getMe, getPoints, getProfile, getRanking } from '@/lib/api';
+import { getDevices, getMe, getPoints, getProfile, getRanking } from '@/lib/api';
 import { redirectToLogin } from '@/lib/auth-redirect';
 import LogoutButton from '../logout-button';
+import Devices from './devices';
 import { meta } from '../student-ui';
 import styles from '../student.module.css';
 
-export const metadata: Metadata = { title: 'Profil · Sessiya' };
+export const metadata: Metadata = { title: 'Profil · Asosan' };
 
 const num = (n: number) => String(Math.round(n * 100) / 100);
 
@@ -18,6 +19,7 @@ function initials(name: string): string {
 }
 
 // Figma S·15. The rank line comes from the university ranking (D89, D91).
+// "Qurilmalarim" is not in Figma yet: it reuses the page's list rows (docs/04 §2, #64).
 export default function ProfilePage() {
   return (
     <Suspense fallback={null}>
@@ -30,7 +32,7 @@ async function Profile() {
   const me = await getMe();
   if (!me) return redirectToLogin();
   if (!me.profileCompleted) redirect('/onboarding');
-  const [profile, points, ranking] = await Promise.all([getProfile(), getPoints(), getRanking(1, 1)]);
+  const [profile, points, ranking, devices] = await Promise.all([getProfile(), getPoints(), getRanking(1, 1), getDevices()]);
 
   return (
     <div className={styles.shell}>
@@ -88,6 +90,8 @@ async function Profile() {
             ))}
           </ul>
         )}
+
+        <Devices devices={devices} />
 
         <div className={styles.profileFoot}>
           <LogoutButton className={styles.logoutLink} />

@@ -75,6 +75,25 @@ describe.skipIf(!url)('DuelGateway (socket)', () => {
     await expect(connect(ticket)).rejects.toThrow('Unauthorized');
   });
 
+  it('closes the socket of a player who is blocked after connecting, and sends it nothing more (D115)', async () => {
+    const { a, b, duelId } = await match();
+    const sa = await connect(await ticketFor(a.id));
+    const sb = await connect(await ticketFor(b.id));
+    await emit(sa, 'duel:join-room', { duelId });
+    await emit(sb, 'duel:join-room', { duelId });
+
+    await db.prisma.user.update({ where: { id: b.id }, data: { status: 'BLOCKED' } });
+    let leaked = false;
+    sb.on('duel:state', () => (leaked = true));
+    const closed = new Promise<void>((resolve) => sb.once('disconnect', () => resolve()));
+    const toA = nextState(sa);
+    await duels.ready(a.id, duelId);
+    await toA;
+    await closed;
+    expect(leaked).toBe(false);
+    expect(sb.connected).toBe(false);
+  });
+
   it('lets only players into the room and pushes each player its own state', async () => {
     const { a, b, c, duelId } = await match();
     const sa = await connect(await ticketFor(a.id));

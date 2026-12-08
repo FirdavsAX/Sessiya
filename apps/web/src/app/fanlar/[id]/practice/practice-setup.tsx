@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useStart } from '@/lib/use-start';
 import type { PracticeSummary, ShadowOverview } from '@/lib/attempts';
 import type { SubjectView } from '@/lib/subjects';
 import ShadowButton from './shadow-button';
@@ -36,7 +37,7 @@ export default function PracticeSetup({ subject, summary, shadow }: { subject: S
   const [to, setTo] = useState('25');
   const [shuffled, setShuffled] = useState(false);
   const [instant, setInstant] = useState(true);
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, fail } = useStart();
   const [error, setError] = useState<string | null>(null);
 
   const f = Number(from);
@@ -49,10 +50,12 @@ export default function PracticeSetup({ subject, summary, shadow }: { subject: S
   const tooMany = n === null && available > MAX;
   const ready = rangeOk && countOk && !tooMany;
   async function start() {
-    setBusy(true);
+    const signal = begin();
+    if (!signal) return;
     setError(null);
     try {
       const res = await fetch(`/api/subjects/${subject.id}/practice`, {
+        signal,
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
@@ -68,10 +71,12 @@ export default function PracticeSetup({ subject, summary, shadow }: { subject: S
       });
       if (!res.ok) throw new Error(String(res.status));
       const { id } = (await res.json()) as { id: string };
+      if (signal.aborted) return;
       router.push(`/attempts/${id}`);
     } catch (e) {
+      if (signal.aborted) return;
       setError(e instanceof Error && e.message === '400' ? "Savollar topilmadi yoki 200 tadan ko'p." : "Boshlab bo'lmadi. Qayta urinib ko'ring.");
-      setBusy(false);
+      fail();
     }
   }
 

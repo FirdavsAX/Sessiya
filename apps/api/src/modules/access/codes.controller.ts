@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentAuth } from '../auth/auth.guard.js';
+import { RateLimit, perMinute } from '../auth/rate-limit.js';
 import { Roles } from '../auth/roles.decorator.js';
 import type { AuthContext } from '../auth/sessions.service.js';
 import {
@@ -69,6 +70,8 @@ export class CodesController {
   constructor(private readonly codes: CodesService) {}
 
   @Post()
+  // Also caps parallel guesses, which the wrong-code counter alone lets through (D112)
+  @RateLimit(perMinute('user', 10))
   redeem(@CurrentAuth() auth: AuthContext, @Body({ schema: redeemSchema }) body: Redeem): Promise<Redeemed> {
     return this.codes.redeem(auth.user.id, body);
   }

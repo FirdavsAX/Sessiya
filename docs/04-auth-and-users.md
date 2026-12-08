@@ -15,16 +15,16 @@
 1. Talaba "Telegram orqali kirish" tugmasini bosadi. API bir martalik kirish so'rovi yaratadi: maxfiy kalit brauzerga `HttpOnly` cookie (`__Host-tglogin`) bo'lib yoziladi, bazada faqat SHA-256 xeshi saqlanadi; `next` (faqat shu saytdagi yo'l) so'rovga yoziladi; brauzerga `t.me/<bot>?start=<kod>` havolasi qaytadi. So'rov 5 daqiqa amal qiladi.
    Telegram ilovasi o'rnatilmagan, faqat web.telegram.org'da kirgan talaba uchun asosiy tugma ostida kichik «Telegram Web orqali kirish» havolasi bor: xuddi shu so'rov, bot Telegram Web K'da ochiladi (D110).
 2. Telegram'da bot ochiladi, talaba **Start** bosadi. Bot "Kirishni tasdiqlash" tugmali xabar yuboradi.
-3. Talaba tasdiqlaydi. Telegram bu bosishni webhook orqali API'ga yuboradi (`X-Telegram-Bot-Api-Secret-Token` sarlavhasi tekshiriladi). Telegram `id` bo'yicha foydalanuvchi topiladi yoki yangisi yaratiladi va so'rovga bog'lanadi. Bot xabarni "Kirish tasdiqlandi" ga almashtiradi va `WEB_URL` berilgan bo'lsa "🌐 Saytga qaytish" tugmasini qo'shadi: u `/login?h=<bir martalik token>` ni ochadi (D102).
+3. Talaba tasdiqlaydi. Telegram bu bosishni webhook orqali API'ga yuboradi (`X-Telegram-Bot-Api-Secret-Token` sarlavhasi tekshiriladi). Telegram `id` bo'yicha foydalanuvchi topiladi yoki yangisi yaratiladi va so'rovga bog'lanadi. Bot xabarni "Kirish tasdiqlandi" ga almashtiradi va `WEB_URL` berilgan bo'lsa "🌐 Saytga qaytish" tugmasini qo'shadi: u `/login#h=<bir martalik token>` ni ochadi (D102; token fragmentda, server loglariga tushmaydi, D117).
 4. Kirishni boshlagan sahifa shu vaqt davomida har 2 soniyada so'rov holatini tekshiradi (cookie bilan). Tasdiqlangan so'rov **bir marta** sessiyaga almashtiriladi, sessiya cookie'si o'rnatiladi va talaba `next` sahifasiga o'tadi.
-5. Botdagi tugma Telegram tanlagan brauzerda ochiladi — ko'pincha boshqa brauzer (telefonda Telegram'ning ichki brauzeri yoki tizim brauzeri); Telegram kirishni boshlagan tabni qayta ocha olmaydi. Shuning uchun `/login?h=` sahifasi: avval shu brauzer cookie'si bilan tekshiradi (tugma o'sha brauzerda ochilsa, ikkinchi sessiya ochilmaydi), bo'lmasa tokenni `POST /api/auth/telegram/handoff` orqali sessiyaga almashtiradi va `next` sahifasiga o'tadi. Token tasdiqdan keyin 5 daqiqa, bir marta ishlaydi; eskirgan yoki ishlatilgan bo'lsa "Kirish havolasi eskirgan yoki ishlatilgan" ko'rsatiladi va yangi kirish tugmasi tayyorlanadi.
-6. Profil to'ldirilmagan bo'lsa, talaba profil (onboarding) sahifasiga yo'naltiriladi.
+5. Botdagi tugma Telegram tanlagan brauzerda ochiladi — ko'pincha boshqa brauzer (telefonda Telegram'ning ichki brauzeri yoki tizim brauzeri); Telegram kirishni boshlagan tabni qayta ocha olmaydi. Shuning uchun `/login#h=` sahifasi: avval shu brauzer cookie'si bilan tekshiradi (tugma o'sha brauzerda ochilsa, ikkinchi sessiya ochilmaydi), bo'lmasa tokenni `POST /api/auth/telegram/handoff` orqali sessiyaga almashtiradi va `next` sahifasiga o'tadi. Token tasdiqdan keyin 5 daqiqa, bir marta ishlaydi; eskirgan yoki ishlatilgan bo'lsa "Kirish havolasi eskirgan yoki ishlatilgan" ko'rsatiladi va yangi kirish tugmasi tayyorlanadi.
+6. Profil to'ldirilmagan bo'lsa, talaba profil (onboarding) sahifasiga yo'naltiriladi. Profilni birinchi marta saqlash uchun «Foydalanish shartlari» va «Platforma qoidalari»ga rozilik belgisi majburiy; rozilik vaqti va versiyasi `users` jadvalida saqlanadi (D111).
 
 Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, `t.me` havolasini ko'rgan boshqa odam u orqali sessiya ola olmaydi. Botdagi tugma tokeni faqat tasdiqlagan talabaning shaxsiy chatida ko'rinadi; xabar 5 daqiqa ichida boshqaga yuborilsa, u bir marta kira oladi — shuning uchun token qisqa muddatli va bir martalik. Bot xabari talabaga tugmani faqat o'zi saytda kirishni boshlagan bo'lsa bosishni eslatadi.
 
 ## 2. Sessiyalar ✅ (D52, P4)
 
-- Login'dan keyin API tasodifiy token yaratadi va uni `HttpOnly; Secure; SameSite=Lax` cookie'ga yozadi (`Domain` atributisiz, 30 kun). Bazada faqat SHA-256 xeshi saqlanadi. JWT va refresh token yo'q.
+- Login'dan keyin API tasodifiy token yaratadi va uni `HttpOnly; Secure; SameSite=Lax` cookie'ga yozadi (`Domain` atributisiz, 30 kun; ADMIN va SUPER_ADMIN uchun 24 soat, D113). Bazada faqat SHA-256 xeshi saqlanadi. JWT va refresh token yo'q.
 - Har so'rovda sessiya bazadan tekshiriladi: yopilgan, muddati o'tgan yoki bloklangan foydalanuvchining sessiyasi darhol ishlamay qoladi.
 - `last_used_at` faqat oldingi yangilanishdan 5 daqiqadan ko'p o'tgan bo'lsa yangilanadi (bazaga yozuvni kamaytirish uchun).
 - GET so'rovlar holatni o'zgartirmaydi; holat o'zgartiruvchi amallar POST/PATCH/DELETE bilan (SameSite=Lax himoyasi shunga tayanadi).
@@ -33,7 +33,8 @@ Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, `t.me` havolasin
 - Duel (Socket.IO) uchun `POST /auth/ws-ticket`: 30 soniyalik, bir martalik ticket, bazada xeshi (`ws_tickets`), sessiyaga bog'langan. Batafsil: 10-duel.md.
 - ✅ Bitta foydalanuvchiga **ko'pi bilan 3 ta faol sessiya** (D9).
 - ✅ 4-qurilmadan kirilganda **eng uzoq ishlatilmagan sessiya avtomatik yopiladi** va u qurilma keyingi so'rovda login sahifasiga qaytadi.
-- Talaba "Mening qurilmalarim" bo'limida faol sessiyalarni ko'radi va istalganini yopa oladi.
+- ✅ Shunda bot talabaga xabar yuboradi: qaysi qurilmadan kirildi va qaysi qurilma chiqarildi. Akkaunt boshqa odamga berilgan bo'lsa, egasi buni darhol ko'radi.
+- ✅ **«Qurilmalarim»** (Profil sahifasi, #64): talaba faol sessiyalarini ko'radi (qurilma: brauzer · OS, kirgan yoki oxirgi faollik vaqti, «Shu qurilma» belgisi) va boshqa istalgan qurilmani yoki hammasini birdaniga chiqaradi (`revokeReason = REVOKED_BY_USER`). IP manzil va to'liq User-Agent ko'rsatilmaydi. Joriy qurilma oddiy «Chiqish» bilan chiqadi. API: `GET /me/sessions`, `DELETE /me/sessions/:id` (boshqa foydalanuvchining sessiyasi 404), `POST /me/sessions/revoke-others`. Figma'da hali ekran yo'q: profil sahifasining mavjud ro'yxat qatorlari ishlatildi.
 - Bloklangan foydalanuvchi (`BLOCKED`) kira olmaydi, faol sessiyalari yopiladi.
 
 ## 3. Development uchun test login 💡 (P5)

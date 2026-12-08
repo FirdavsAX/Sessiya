@@ -11,7 +11,7 @@ import ResultReview from './result-review';
 import styles from '../../../fanlar/[id]/practice/practice.module.css';
 import shell from '../../../student.module.css';
 
-export const metadata: Metadata = { title: 'Natija · Sessiya' };
+export const metadata: Metadata = { title: 'Natija · Asosan' };
 
 // Figma S·11 (Practice result), S·08 / S·09 (Exam result: passed / not passed). Endless reuses S·11 with its own statistics (D41).
 export default function ResultPage({ params }: PageProps<'/attempts/[id]/natija'>) {

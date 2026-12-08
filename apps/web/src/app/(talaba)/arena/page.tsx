@@ -1,14 +1,14 @@
 import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { getDuelHistory, getMySubjects } from '@/lib/api';
+import { getDuelHistory, getDuelSubjects } from '@/lib/api';
 import { OUTCOME_LABEL, formatPoints } from '@/lib/duel';
 import { Badge, meta } from '../../student-ui';
 import CreateDuel from './create-duel';
 import styles from '../../student.module.css';
 import { Loading } from '../../spinner';
 
-export const metadata: Metadata = { title: 'Arena · Sessiya' };
+export const metadata: Metadata = { title: 'Arena · Asosan' };
 
 // Arena (#63, docs/10). Figma has only the Duel question screen; this page uses
 // the existing cards and lists (decision 2026-12-05) until its design exists.
@@ -27,12 +27,10 @@ export default function ArenaPage() {
 }
 
 async function Arena() {
-  const [subjects, history] = await Promise.all([getMySubjects(), getDuelHistory()]);
-  // D125: Duels only in opened subjects of the student's own university or school
-  const owned = subjects.filter((s) => s.hasAccess && s.isOwn).map((s) => ({ id: s.id, name: s.name }));
+  const [subjects, history] = await Promise.all([getDuelSubjects(), getDuelHistory()]);
   return (
     <>
-      <CreateDuel subjects={owned} />
+      <CreateDuel subjects={subjects} />
       <section className={styles.titleBlock}>
         <div className={styles.sectionHead}>
           <h2>Duellar tarixi</h2>

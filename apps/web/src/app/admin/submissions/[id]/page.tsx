@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import SubmissionAdmin from "./submission-admin";
 
-export const metadata: Metadata = { title: "Tekshiruv · Admin · Sessiya" };
+export const metadata: Metadata = { title: "Tekshiruv · Admin · Asosan" };
 
 export default function SubmissionPage({
   params,

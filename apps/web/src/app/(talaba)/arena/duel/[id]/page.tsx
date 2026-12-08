@@ -6,7 +6,7 @@ import { redirectToLogin } from '@/lib/auth-redirect';
 import DuelScreen from './duel-screen';
 import { Loading } from '../../../../spinner';
 
-export const metadata: Metadata = { title: 'Duel · Sessiya' };
+export const metadata: Metadata = { title: 'Duel · Asosan' };
 
 // Figma "03 · Duel Arena" (question screen). Waiting, readiness and result use
 // the existing cards until their design exists (decision 2026-12-05).

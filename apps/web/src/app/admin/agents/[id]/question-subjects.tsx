@@ -15,7 +15,7 @@ const TEXT = {
   },
   teachers: {
     intro:
-      "O'qituvchi shu fanlar uchun Sessiya Savolchi ilovasida savol yozadi va tekshiruvga yuboradi. Savollar admin nashr qilgandagina bazaga qo'shiladi.",
+      "O'qituvchi shu fanlar uchun Asosan Savolchi ilovasida savol yozadi va tekshiruvga yuboradi. Savollar admin nashr qilgandagina bazaga qo'shiladi.",
     gone: "Foydalanuvchi endi o'qituvchi emas yoki fan arxivda",
   },
 } as const;

@@ -6,7 +6,7 @@ stays on the left, content is at most 880px wide. Read this instead of Figma.
 
 ## Parts (`ui.tsx`, `sheet.tsx`, `admin.module.css`)
 
-- **Menu (A·00)**: top bar ☰ + "Sessiya." + orange "Admin" badge + initials avatar.
+- **Menu (A·00)**: top bar ☰ + "Asosan." + orange "Admin" badge + initials avatar.
   Items: title + grey hint + ›. Bottom: "Talaba ko'rinishiga o'tish" (outlined), red "Chiqish".
 - **PageHeader**: 30px bold title, grey 15px subtitle, main action. On a phone the
   orange main button is full width ("+ Universitet qo'shish").

@@ -97,6 +97,7 @@ Socket.IO (Duel, keyinroq) Vercel rewrite orqali o'tmaydi. U to'g'ridan-to'g'ri 
 | `TELEGRAM_BOT_USERNAME` | api | Bot username, `@` siz; `t.me` havolasi uchun |
 | `TELEGRAM_WEBHOOK_SECRET` | api | Tasodifiy satr; Telegram webhook so'rovlarini tekshirish uchun |
 | `WEB_URL` | api | Sayt manzili (ixtiyoriy). Kirish tasdiqlangach bot "Saytga qaytish" tugmasini shu manzilning `/login` sahifasiga ochadi |
+| `WEB_EXTRA_ORIGINS` | api | Saytning boshqa manzillari, vergul bilan (ixtiyoriy). Duel Socket.IO `WEB_URL` dan tashqari shu manzillardan ham ulanishga ruxsat beradi (masalan `asosan.uz` ga o'tish davrida eski `*.vercel.app`). D118 |
 | `API_ORIGIN` | web | Render manzili (rewrite uchun) |
 | `CLICK_*` | api | Bosqich 4 da |
 

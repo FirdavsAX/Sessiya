@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { devLoginEnabled, loadEnv, savolchiVersion } from './env.js';
+import { devLoginEnabled, loadEnv, savolchiVersion, webOrigins } from './env.js';
 
 describe('loadEnv', () => {
   it('applies defaults', () => {
@@ -38,5 +38,15 @@ describe('loadEnv', () => {
       releasedAt: '2026-12-09T10:00:00Z',
     });
     expect(() => loadEnv({ ...db, SAVOLCHI_MIN_VERSION: 'v1' })).toThrow(/SAVOLCHI_MIN_VERSION/);
+  });
+
+  it('allows the site address and its extra addresses for the Duel socket', () => {
+    const db = { DATABASE_URL: 'postgresql://localhost/sessiya' };
+    expect(webOrigins(loadEnv(db))).toEqual(['http://localhost:3000', 'http://localhost:3001']);
+    expect(webOrigins(loadEnv({ ...db, NODE_ENV: 'production' }))).toEqual([]);
+    expect(
+      webOrigins(loadEnv({ ...db, WEB_URL: 'https://asosan.uz/', WEB_EXTRA_ORIGINS: ' https://sessiya.vercel.app , https://asosan.uz' })),
+    ).toEqual(['https://asosan.uz', 'https://sessiya.vercel.app']);
+    expect(() => loadEnv({ ...db, WEB_EXTRA_ORIGINS: 'not a url' })).toThrow(/WEB_EXTRA_ORIGINS/);
   });
 });

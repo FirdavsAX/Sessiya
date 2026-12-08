@@ -39,8 +39,26 @@ export class FailedAttempts {
     return recent.length < this.limit ? 0 : recent[0] + this.windowMs - now;
   }
 
-  fail(userId: string, now = Date.now()): void {
-    this.failures.set(userId, [...this.recent(userId, now), now]);
+  /**
+   * Counts a try before any await (security audit L1): parallel requests each
+   * take a slot at once, so they cannot all pass the check before the first
+   * wrong code is written. Returns 0 and counts the try, or the milliseconds
+   * to wait (not counted). A try that was not a wrong code is given back with
+   * `forgive`.
+   */
+  take(userId: string, now = Date.now()): number {
+    const wait = this.waitMs(userId, now);
+    if (!wait) this.failures.set(userId, [...this.recent(userId, now), now]);
+    return wait;
+  }
+
+  /** Gives back the try that `take` counted at `at`. */
+  forgive(userId: string, at: number): void {
+    const list = this.failures.get(userId);
+    const i = list?.indexOf(at) ?? -1;
+    if (i < 0) return;
+    list!.splice(i, 1);
+    if (!list!.length) this.failures.delete(userId);
   }
 
   private recent(userId: string, now: number): number[] {

@@ -1,7 +1,7 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
 // School section (D119–D124): free subjects open to their own institution, paid ones
 // (any institution) need a purchase; school subjects are not found outside the school.
-import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { DbFixture } from '../../test/db-fixtures.js';
 import { AcademicAdminService } from '../academic/academic-admin.service.js';
 import { SubjectsAdminService } from '../academic/subjects-admin.service.js';
@@ -84,7 +84,7 @@ describe.skipIf(!url)('School section (database)', () => {
       await school.question(schoolSubject.id, i, [true, false]);
       await uni.question(uniSubject.id, i, [true, false]);
     }
-    await expect(duels.create(pupil.id, uniSubject.id)).rejects.toThrow(UnprocessableEntityException);
+    await expect(duels.create(pupil.id, uniSubject.id)).rejects.toThrow(ForbiddenException);
     expect((await duels.create(pupil.id, schoolSubject.id)).inviteCode).toBeTruthy();
     const mine = await catalog.mine(pupil.id);
     expect(mine.find((s) => s.id === uniSubject.id)).toMatchObject({ isOwn: false, hasAccess: true });

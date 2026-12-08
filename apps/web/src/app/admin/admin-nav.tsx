@@ -63,7 +63,7 @@ export default function AdminNav({
         </button>
         <Link href={home} className={styles.wordmark} onClick={() => setOpen(false)}>
           <Image src="/brand/sessiya-emblema.svg" alt="" width={28} height={28} loading="eager" unoptimized />
-          Sessiya<span className={styles.dot}>.</span>
+          Asosan<span className={styles.dot}>.</span>
         </Link>
         <span className={styles.adminBadge}>{badge}</span>
         <span className={styles.avatar} title={name}>

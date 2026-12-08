@@ -66,18 +66,19 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
   });
 
   it('logs in after the student confirms in the bot, exactly once', async () => {
-    const { secret, url: link } = await login.start(base);
+    const { secret, url: link } = await login.start(base, undefined, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36');
     expect(link).toMatch(/^https:\/\/t\.me\/sessiya_test_bot\?start=[A-Za-z0-9_-]{22}$/);
     expect(await login.check(secret, {}, at(1000))).toEqual({ status: 'pending' });
 
     await login.handleUpdate(startCommand(codeOf(link)), at(2000));
-    expect(bot.sent[0]).toMatchObject({ text: BOT_TEXT.confirm, button: `login:${codeOf(link)}` });
+    // The confirm message names the browser that asked and when, in Tashkent time (D113)
+    expect(bot.sent[0]).toMatchObject({ text: BOT_TEXT.confirm('Chrome · Windows', '17:00'), button: `login:${codeOf(link)}` });
     expect(await login.check(secret, {}, at(3000))).toEqual({ status: 'pending' });
 
     await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(4000));
     expect(bot.answers).toEqual([BOT_TEXT.confirmed]);
     // The confirmed message gets a button back to the site's login page, with a one-time handoff token.
-    expect(bot.edits).toEqual([{ text: BOT_TEXT.confirmed, url: expect.stringMatching(/^https:\/\/sessiya\.example\/login\?h=[A-Za-z0-9_-]{43}$/) }]);
+    expect(bot.edits).toEqual([{ text: BOT_TEXT.confirmed, url: expect.stringMatching(/^https:\/\/sessiya\.example\/login#h=[A-Za-z0-9_-]{43}$/) }]);
 
     const result = await login.check(secret, {}, at(5000));
     expect(result.status).toBe('ok');
@@ -91,7 +92,7 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     expect(bot.edits.at(-1)).toEqual({ text: BOT_TEXT.expired, url: undefined });
   });
 
-  const handoffOf = () => new URL(bot.edits.at(-1)!.url!).searchParams.get('h')!;
+  const handoffOf = () => new URLSearchParams(new URL(bot.edits.at(-1)!.url!).hash.slice(1)).get('h')!;
 
   it('signs in the browser the bot button opens, once, and returns to the wanted page (D102)', async () => {
     const { secret, url: link } = await login.start(base, '/fanlar/abc?tab=katalog');
@@ -153,5 +154,25 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     expect((await login.check(secret, {}, at(2000))).status).toBe('ok');
     const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: BigInt(telegramId) } });
     expect(user.displayName).toBe('Ali V.');
+  });
+
+  it('tells the student in the bot which device a login over the limit signed out (D35)', async () => {
+    const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: BigInt(telegramId) } });
+    await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: base, revokeReason: 'LOGOUT' } });
+    const sessions = new SessionsService(prisma);
+    const phone = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+    await sessions.create(user.id, { userAgent: phone }, at(0));
+    await sessions.create(user.id, {}, at(1000));
+
+    const first = await login.start(base);
+    await login.handleUpdate(pressConfirm(`login:${codeOf(first.url)}`), at(2000));
+    expect((await login.check(first.secret, {}, at(3000))).status).toBe('ok');
+    expect(bot.sent).toEqual([]); // the third device closes nothing
+
+    const fourth = await login.start(base);
+    await login.handleUpdate(pressConfirm(`login:${codeOf(fourth.url)}`), at(4000));
+    const firefox = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0';
+    expect((await login.check(fourth.secret, { userAgent: firefox }, at(5000))).status).toBe('ok');
+    expect(bot.sent).toEqual([{ chatId: telegramId, text: BOT_TEXT.evicted('Firefox · Windows', ['Chrome · Android']), button: undefined }]);
   });
 });

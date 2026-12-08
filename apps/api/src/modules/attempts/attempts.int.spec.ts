@@ -15,6 +15,8 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
   });
   afterAll(() => db.cleanup());
 
+  const backdate = (id: string) => db.prisma.testAttempt.update({ where: { id }, data: { startedAt: new Date(Date.now() - 60_000) } });
+
   async function setup(mode: 'PRACTICE' | 'EXAM_SIMULATION' = 'EXAM_SIMULATION', timeLimitMinutes?: number) {
     const [user, subject] = await Promise.all([db.user(), db.subject()]);
     await db.grant(user.id, subject.id);
@@ -27,6 +29,8 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
       questionIds: [single.id, multi.id],
       config: { totalPoints: 2.4, passPercent: 70, ...(timeLimitMinutes ? { timeLimitMinutes } : {}) },
     });
+    // A real student takes at least 5 seconds a question; finishing faster gives no points (D114)
+    await backdate(id);
     const ids = (q: typeof single) => q.options.filter((o) => o.isCorrect).map((o) => o.id);
     return { user, subject, single, multi, id, ids };
   }
@@ -69,6 +73,45 @@ describe.skipIf(!url)('AttemptsService (database)', () => {
     expect(r.questions.map((q) => q.score)).toEqual([1.2, 0.6]);
     const again = await svc.finish(user.id, id, { answers: [] });
     expect(again.score).toBe(1.8);
+  });
+
+  it('gives no points for an exam finished faster than 5 seconds a question; the result stays (D114)', async () => {
+    const { user, subject, single, multi, ids } = await setup();
+    const { id } = await svc.start({
+      userId: user.id,
+      subjectId: subject.id,
+      mode: 'EXAM_SIMULATION',
+      questionIds: [single.id, multi.id],
+      config: { totalPoints: 2.4, passPercent: 70 },
+    });
+    const answers = [
+      { questionId: single.id, selectedOptionIds: ids(single) },
+      { questionId: multi.id, selectedOptionIds: ids(multi) },
+    ];
+    const r = await svc.finish(user.id, id, { answers });
+    expect(r).toMatchObject({ status: 'COMPLETED', score: 2.4, passed: true, pointsAwarded: 0 });
+  });
+
+  it('gives points for at most 8 passed exams of a subject a Tashkent day (D114)', async () => {
+    const { user, subject, single, multi, ids, id: first } = await setup();
+    const answers = [
+      { questionId: single.id, selectedOptionIds: ids(single) },
+      { questionId: multi.id, selectedOptionIds: ids(multi) },
+    ];
+    const results = [await svc.finish(user.id, first, { answers })];
+    for (let i = 1; i < 9; i++) {
+      const { id } = await svc.start({
+        userId: user.id,
+        subjectId: subject.id,
+        mode: 'EXAM_SIMULATION',
+        questionIds: [single.id, multi.id],
+        config: { totalPoints: 2.4, passPercent: 70 },
+      });
+      await backdate(id);
+      results.push(await svc.finish(user.id, id, { answers }));
+    }
+    expect(results.map((r) => r.pointsAwarded)).toEqual([2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 2.4, 0]);
+    expect(results.every((r) => r.passed && r.score === 2.4)).toBe(true);
   });
 
   it('stores every question of a large attempt in one finish', async () => {

@@ -6,7 +6,7 @@ import { redirectToLogin } from '@/lib/auth-redirect';
 import AdminNav from './admin-nav';
 import styles from './admin.module.css';
 
-export const metadata: Metadata = { title: 'Admin · Sessiya' };
+export const metadata: Metadata = { title: 'Admin · Asosan' };
 
 // Admin screens follow Figma (A·00–A·15, phone width); on a wide screen the menu stays on the left.
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {

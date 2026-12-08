@@ -34,7 +34,6 @@ Tartib — bog'liqlik bo'yicha: har qadam oldingilariga tayanadi.
 | Click integratsiyasi | Merchant akkaunt yo'q (D31) | To'lov admin orqali yoki kodlar bilan |
 | Duel (2.4 ball), Socket.IO | Keyingi bosqich | Points faqat imtihondan |
 | Savolni panel ichida tahrirlash | MVP'da tuzatish qayta import yoki "nusxa olib tuzatish" orqali (D53) | Bitta xatoni tuzatish uchun faylni qayta yuklash kerak |
-| "Mening qurilmalarim" sahifasi | 3 sessiya cheklovi backend'da ishlaydi | Talaba boshqa qurilmani o'zi chiqara olmaydi (4-kirishda eng eskisi avtomatik yopiladi) |
 | Admin hisobotlari, statistika | Jurnal yoziladi, ko'rsatish keyin | Admin ma'lumotni bazadan so'raydi |
 | Rasmli savollar | Hozir kerak emas (D28) | — |
 

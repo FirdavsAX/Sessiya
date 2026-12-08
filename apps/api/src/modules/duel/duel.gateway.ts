@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ConnectedSocket, MessageBody, OnGatewayInit, SubscribeMessage, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import type { Namespace, Socket } from 'socket.io';
 import { z } from 'zod';
+import { SessionsService } from '../auth/sessions.service.js';
 import { WsTicketsService } from '../auth/ws-tickets.service.js';
 import { DuelService, type DuelChange, type DuelView } from './duel.service.js';
 
@@ -38,6 +39,7 @@ export class DuelGateway implements OnGatewayInit {
 
   constructor(
     private readonly tickets: WsTicketsService,
+    private readonly sessions: SessionsService,
     private readonly duels: DuelService,
   ) {
     duels.onChange((duelId, changes) => void this.broadcast(duelId, changes));
@@ -51,6 +53,7 @@ export class DuelGateway implements OnGatewayInit {
         (auth) => {
           if (!auth) return next(new Error('Unauthorized'));
           socket.data.userId = auth.user.id;
+          socket.data.sessionId = auth.sessionId;
           next();
         },
         () => next(new Error('Unauthorized')),
@@ -73,6 +76,7 @@ export class DuelGateway implements OnGatewayInit {
     const parsed = roomSchema.safeParse(body);
     if (!parsed.success) return { error: 'Invalid duelId' };
     const userId = socket.data.userId as string;
+    if (!(await this.stillSignedIn(socket))) return { error: 'Unauthorized' };
     try {
       // view() throws "not found" for anyone who is not a player of this Duel.
       const state = await this.duels.view(userId, parsed.data.duelId);
@@ -81,6 +85,17 @@ export class DuelGateway implements OnGatewayInit {
     } catch {
       return { error: 'Duel topilmadi' };
     }
+  }
+
+  /**
+   * The ticket is checked once, at the handshake. After a logout, a block or
+   * the session limit the socket gets nothing more and is closed (D115).
+   */
+  private async stillSignedIn(socket: { data: Record<string, unknown>; disconnect: (close?: boolean) => unknown }): Promise<boolean> {
+    const auth = await this.sessions.validateById(socket.data.sessionId as string);
+    if (auth && auth.user.id === socket.data.userId) return true;
+    socket.disconnect(true);
+    return false;
   }
 
   private async broadcast(duelId: string, changes: DuelChange[]): Promise<void> {
@@ -93,7 +108,7 @@ export class DuelGateway implements OnGatewayInit {
       const views = await this.duels.viewsForPlayers(duelId);
       for (const s of sockets) {
         const state = views.get(s.data.userId as string);
-        if (state) s.emit('duel:state', { changes, state } satisfies DuelStateEvent);
+        if (state && (await this.stillSignedIn(s))) s.emit('duel:state', { changes, state } satisfies DuelStateEvent);
       }
     } catch (e) {
       this.logger.error(`Broadcast for duel ${duelId} failed`, e as Error);

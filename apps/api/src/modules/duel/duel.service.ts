@@ -11,7 +11,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { DuelCancelReason, DuelResult, DuelStatus, Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AccessService, isOwnInstitution } from '../access/access.service.js';
+import { AccessService, OPEN_SUBJECT } from '../access/access.service.js';
 import { shuffle } from '../attempts/attempts.service.js';
 import {
   DUEL_QUESTION_COUNT,
@@ -25,6 +25,7 @@ import {
   tally,
   winnerPoints,
 } from './duel-rules.js';
+import { DUEL_POINTS_PER_PAIR_PER_DAY, tashkentDayStart } from '../profile/points-limits.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -204,11 +205,22 @@ export class DuelService {
 
   // ───────────────────────────── Invitation ─────────────────────────────
 
+  /**
+   * Subjects the student may open a Duel on (the arena's list): opened for them,
+   * listed, and of their own university. Public subjects can join `duelSubjectWhere` later.
+   */
+  async subjects(userId: string): Promise<{ id: string; name: string }[]> {
+    const where = await this.duelSubjectWhere(userId);
+    if (!where) return [];
+    return this.prisma.subject.findMany({ where, select: { id: true, name: true }, orderBy: { name: 'asc' } });
+  }
+
   async create(userId: string, subjectId: string, now = new Date()): Promise<{ id: string; inviteCode: string; inviteExpiresAt: Date }> {
     await this.assertCanPlay(userId, subjectId);
-    // D125: a Duel is created only in a subject of the creator's own university or school
-    if (!(await isOwnInstitution(this.prisma, userId, subjectId)))
-      throw new UnprocessableEntityException("Duel faqat o'z universitetingiz yoki maktabingiz fani bo'yicha");
+    const where = await this.duelSubjectWhere(userId);
+    if (!where || !(await this.prisma.subject.count({ where: { AND: [where, { id: subjectId }] } }))) {
+      throw new ForbiddenException('Duel faqat o‘z universitetingiz yoki maktabingizdagi olingan fandan ochiladi');
+    }
     const published = await this.prisma.question.count({ where: { subjectId, status: 'PUBLISHED' } });
     if (published < DUEL_QUESTION_COUNT) throw new BadRequestException('Duel uchun fanda kamida 25 ta savol kerak');
     const duel = await this.prisma.duel.create({
@@ -459,6 +471,24 @@ export class DuelService {
     if (!(await this.access.hasAccess(userId, subjectId, db))) throw new ForbiddenException('Duel uchun fan ochilgan bo‘lishi kerak');
   }
 
+  /**
+   * Where a new Duel may be opened: a listed subject the user has access to, of the
+   * user's university. Null without a student profile. Extend the OR (public subjects)
+   * here, and both the arena's list and `create` follow.
+   */
+  private async duelSubjectWhere(userId: string): Promise<Prisma.SubjectWhereInput | null> {
+    const profile = await this.prisma.studentProfile.findUnique({ where: { userId }, select: { universityId: true } });
+    if (!profile) return null;
+    const ids = await this.access.subjectIds(userId);
+    return {
+      id: { in: ids },
+      isPublished: true,
+      ...OPEN_SUBJECT,
+      programTerm: { isActive: true, program: { isActive: true } },
+      OR: [{ programTerm: { program: { universityId: profile.universityId } } }],
+    };
+  }
+
   private async lock(tx: Tx, duelId: string) {
     await tx.$queryRaw`SELECT id FROM duels WHERE id = ${duelId}::uuid FOR UPDATE`;
     return tx.duel.findUniqueOrThrow({ where: { id: duelId } });
@@ -606,7 +636,9 @@ export class DuelService {
     const winnerId = winnerRole === 'PLAYER_ONE' ? duel.creatorId : winnerRole === 'PLAYER_TWO' ? duel.opponentId : null;
     // docs/08, D93: only the winner gets points, 2.4 per own correct answer
     // (also after a technical defeat); a draw gives none.
-    const points = winnerRole ? winnerPoints(winnerRole === 'PLAYER_ONE' ? one.correct : two.correct) : 0;
+    // D114: the same two players get points from at most 10 Duels a Tashkent day
+    const earned = winnerRole ? winnerPoints(winnerRole === 'PLAYER_ONE' ? one.correct : two.correct) : 0;
+    const points = earned > 0 && duel.opponentId && (await this.pairAtDailyLimit(tx, duel.creatorId, duel.opponentId, now)) ? 0 : earned;
     const done = await tx.duel.updateMany({
       where: { id: duel.id, status: 'IN_PROGRESS' },
       data: {
@@ -625,6 +657,28 @@ export class DuelService {
       },
     });
     if (done.count !== 1) throw new ConflictException('Duel allaqachon yakunlangan');
+  }
+
+  /**
+   * True when Duels between these two players (either side) already gave
+   * points DUEL_POINTS_PER_PAIR_PER_DAY times today. The pair lock makes two
+   * Duels of the same pair that finish together count one after the other.
+   */
+  private async pairAtDailyLimit(tx: Tx, a: string, b: string, now: Date): Promise<boolean> {
+    const [x, y] = [a, b].sort();
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`duel-points:${x}:${y}`}, 0))`;
+    const today = await tx.duel.count({
+      where: {
+        status: 'COMPLETED',
+        winnerPoints: { gt: 0 },
+        finishedAt: { gte: tashkentDayStart(now) },
+        OR: [
+          { creatorId: x, opponentId: y },
+          { creatorId: y, opponentId: x },
+        ],
+      },
+    });
+    return today >= DUEL_POINTS_PER_PAIR_PER_DAY;
   }
 
   private playerIds(d: { creatorId: string; opponentId: string | null }): string[] {

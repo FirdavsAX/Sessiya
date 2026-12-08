@@ -6,14 +6,14 @@ import { redirectToLogin } from '@/lib/auth-redirect';
 import OnboardingForm from './onboarding-form';
 import styles from './onboarding.module.css';
 
-export const metadata: Metadata = { title: 'Profil · Sessiya' };
+export const metadata: Metadata = { title: 'Profil · Asosan' };
 
 export default function OnboardingPage({ searchParams }: PageProps<'/onboarding'>) {
   return (
     <main className={styles.page}>
       <header className={styles.topbar}>
         <span className={styles.wordmark}>
-          Sessiya<span className={styles.dot}>.</span>
+          Asosan<span className={styles.dot}>.</span>
         </span>
       </header>
       <Suspense fallback={null}>
@@ -30,5 +30,12 @@ async function Onboarding({ searchParams }: { searchParams: PageProps<'/onboardi
   const editing = edit === '1' && me.profileCompleted;
   if (me.profileCompleted && !editing) redirect('/');
   const universities = await getUniversities();
-  return <OnboardingForm displayName={me.displayName} universities={universities} redirectTo={editing ? '/profil' : '/'} />;
+  return (
+    <OnboardingForm
+      displayName={me.displayName}
+      universities={universities}
+      redirectTo={editing ? '/profil' : '/'}
+      requireTerms={!editing}
+    />
+  );
 }

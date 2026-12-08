@@ -15,7 +15,7 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
     <header className={styles.topBar}>
       <Link href="/" className={styles.wordmark}>
         <Image src="/brand/sessiya-emblema.svg" alt="" width={30} height={30} loading="eager" unoptimized />
-        Sessiya<span>.</span>
+        Asosan<span>.</span>
       </Link>
       {children}
       <details className={styles.menu}>
@@ -40,7 +40,7 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
           {me.role === 'TEACHER' && (
             // D126: a teacher writes questions in the desktop app; the site stays the student view.
             <p className={styles.menuNote}>
-              Siz o&apos;qituvchisiz. Savollarni Sessiya Savolchi ilovasida yozing va tekshiruvga yuboring.
+              Siz o&apos;qituvchisiz. Savollarni Asosan Savolchi ilovasida yozing va tekshiruvga yuboring.
             </p>
           )}
           <LogoutButton className={`${styles.menuItem} ${styles.menuDanger}`} />

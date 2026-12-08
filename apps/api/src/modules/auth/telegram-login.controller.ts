@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ENV, telegramConfig, type Env } from '../../config/env.js';
 import { requestMeta } from './auth.controller.js';
 import { Public } from './public.decorator.js';
+import { RateLimit, perMinute } from './rate-limit.js';
 import { readCookie, SESSION_COOKIE, SESSION_COOKIE_OPTIONS } from './session-token.js';
 import { telegramUpdateSchema } from './telegram-bot.js';
 import { LOGIN_REQUEST_TTL_MS, TelegramLoginService } from './telegram-login.service.js';
@@ -24,11 +25,13 @@ export class TelegramLoginController {
 
   @Public()
   @Post('auth/telegram/start')
+  // Each call writes a login request row (D112)
+  @RateLimit(perMinute('ip', 20), perMinute('all', 300))
   @HttpCode(200)
-  async start(@Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ url: string; webUrl: string }> {
+  async start(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ url: string; webUrl: string }> {
     // `next` is optional and only a hint: an unsafe value is dropped, never an error.
     const next = startBodySchema.safeParse(body).data?.next;
-    const { secret, url, webUrl } = await this.login.start(new Date(), next);
+    const { secret, url, webUrl } = await this.login.start(new Date(), next, req.headers['user-agent']);
     res.cookie(LOGIN_COOKIE, secret, { ...LOGIN_COOKIE_OPTIONS, maxAge: LOGIN_REQUEST_TTL_MS });
     return { url, webUrl };
   }
@@ -39,6 +42,8 @@ export class TelegramLoginController {
    */
   @Public()
   @Post('auth/telegram/check')
+  // The page polls every 2 s; a whole classroom behind one address fits (D112)
+  @RateLimit(perMinute('ip', 240))
   async check(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ status: string; next?: string }> {
     const secret = readCookie(req.headers.cookie, LOGIN_COOKIE);
     const result = secret ? await this.login.check(secret, requestMeta(req)) : ({ status: 'gone' } as const);
@@ -63,6 +68,7 @@ export class TelegramLoginController {
    */
   @Public()
   @Post('auth/telegram/handoff')
+  @RateLimit(perMinute('ip', 20), perMinute('all', 300))
   async handoff(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ status: string; next?: string }> {
     const parsed = handoffBodySchema.safeParse(body);
     const result = parsed.success ? await this.login.handoff(parsed.data.token, requestMeta(req)) : ({ status: 'gone' } as const);

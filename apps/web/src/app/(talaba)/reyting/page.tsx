@@ -5,7 +5,7 @@ import { getProfile, getRanking, type RankingRow } from '@/lib/api';
 import styles from '../../student.module.css';
 import { Loading } from '../../spinner';
 
-export const metadata: Metadata = { title: 'Reyting · Sessiya' };
+export const metadata: Metadata = { title: 'Reyting · Asosan' };
 
 const LIMIT = 50;
 

@@ -2,6 +2,7 @@ import { ForbiddenException, Inject, Injectable, Logger, Optional, ServiceUnavai
 import { randomBytes } from 'node:crypto';
 import { ENV, telegramConfig, type Env, type TelegramConfig } from '../../config/env.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { deviceLabel, tashkentTime } from './device-label.js';
 import { safeReturnPath } from './return-path.js';
 import { hashSessionToken, newSessionToken } from './session-token.js';
 import { SessionsService, type SessionMeta } from './sessions.service.js';
@@ -12,14 +13,28 @@ const CONFIRM_PREFIX = 'login:';
 const START_COMMAND = /^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{1,64}))?$/;
 
 export const BOT_TEXT = {
-  help: "Sessiya'ga kirish uchun saytda «Telegram orqali kirish» tugmasini bosing.",
-  confirm:
-    "Sessiya saytiga kirish so'rovi.\n\nAgar hozir saytda «Telegram orqali kirish» tugmasini o'zingiz bosgan bo'lsangiz, tasdiqlang. Aks holda bu xabarga e'tibor bermang.",
+  help: "Asosan'ga kirish uchun saytda «Telegram orqali kirish» tugmasini bosing.",
+  /**
+   * Names the browser that asked and when (D113): someone who sent the student
+   * their own login link would get the student's account on confirm.
+   */
+  confirm: (device: string, time: string) =>
+    `Asosan saytiga kirish so'rovi.\n\nQurilma: ${device}\nVaqt: ${time} (Toshkent)\n\n` +
+    "Faqat hozir saytda «Telegram orqali kirish» tugmasini o'zingiz bosgan bo'lsangiz va qurilma sizniki bo'lsa, tasdiqlang. " +
+    "Bu havolani sizga kimdir yuborgan bo'lsa, tasdiqlamang: tasdiqlasangiz, u sizning hisobingizga kiradi.",
   confirmButton: '✅ Kirishni tasdiqlash',
   confirmed: "✅ Kirish tasdiqlandi. Saytga qaytish uchun pastdagi tugmani bosing.",
   backButton: '🌐 Saytga qaytish',
   expired: 'Bu havola eskirgan. Saytda «Telegram orqali kirish» tugmasini qaytadan bosing.',
   blocked: 'Hisobingiz bloklangan.',
+  /**
+   * After a login that went over the 3-device limit (D35): the closed device
+   * is named, so a student whose account someone else uses sees it at once.
+   */
+  evicted: (device: string, closed: string[]) =>
+    `🔐 Hisobingizga yangi qurilmadan kirildi: ${device}.\n\n` +
+    `Bir vaqtda ko'pi bilan 3 ta qurilmada kirish mumkin, shuning uchun ${closed.join(', ')} qurilmasidagi sessiya yopildi.\n\n` +
+    "Bu siz bo'lmasangiz, saytda Profil → «Qurilmalarim» bo'limida begona qurilmalarni chiqaring.",
 };
 
 export type CheckResult = { status: 'pending' } | { status: 'gone' } | { status: 'ok'; token: string; expiresAt: Date; returnTo: string };
@@ -57,14 +72,14 @@ export class TelegramLoginService implements OnApplicationBootstrap {
    * Starts a login. The secret goes to the browser cookie, the URL opens the
    * bot (`webUrl`: the same in Telegram Web, D110). `returnTo` is the page the student wanted (D102); unsafe values are dropped.
    */
-  async start(now = new Date(), returnTo?: unknown): Promise<{ secret: string; url: string; webUrl: string; expiresAt: Date }> {
+  async start(now = new Date(), returnTo?: unknown, userAgent?: string): Promise<{ secret: string; url: string; webUrl: string; expiresAt: Date }> {
     if (!this.config) throw new ServiceUnavailableException('Telegram login is not configured');
     const secret = newSessionToken();
     const startCode = randomBytes(16).toString('base64url');
     const expiresAt = new Date(now.getTime() + LOGIN_REQUEST_TTL_MS);
     await this.prisma.telegramLoginRequest.deleteMany({ where: { expiresAt: { lt: new Date(now.getTime() - 60 * 60 * 1000) } } });
     await this.prisma.telegramLoginRequest.create({
-      data: { secretHash: hashSessionToken(secret), startCode, expiresAt, returnTo: safeReturnPath(returnTo) },
+      data: { secretHash: hashSessionToken(secret), startCode, expiresAt, returnTo: safeReturnPath(returnTo), requestedFrom: deviceLabel(userAgent), createdAt: now },
     });
     return {
       secret,
@@ -88,7 +103,8 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
     const user = await this.prisma.user.update({ where: { id: request.userId }, data: { lastLoginAt: now } });
     if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
-    return { status: 'ok', ...(await this.sessions.create(user.id, meta, now)), returnTo: request.returnTo ?? '/' };
+    const session = await this.openSession(user, meta, now);
+    return { status: 'ok', token: session.token, expiresAt: session.expiresAt, returnTo: request.returnTo ?? '/' };
   }
 
   /**
@@ -111,8 +127,22 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
     const user = await this.prisma.user.update({ where: { id: request.userId }, data: { lastLoginAt: now } });
     if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
+    const session = await this.openSession(user, meta, now);
+    return { status: 'ok', token: session.token, expiresAt: session.expiresAt, returnTo: request.returnTo ?? '/' };
+  }
+
+  /**
+   * Opens the session and, when it closed another device (D35), tells the
+   * student in the bot. A failed message never fails the login.
+   */
+  private async openSession(user: { id: string; telegramId: bigint | null }, meta: SessionMeta, now: Date) {
     const session = await this.sessions.create(user.id, meta, now);
-    return { status: 'ok', ...session, returnTo: request.returnTo ?? '/' };
+    if (session.evicted.length > 0 && this.bot && user.telegramId !== null) {
+      await this.bot
+        .sendMessage(Number(user.telegramId), BOT_TEXT.evicted(deviceLabel(meta.userAgent), session.evicted))
+        .catch((err: unknown) => this.logger.warn(`Device limit notice failed: ${String(err)}`));
+    }
+    return session;
   }
 
   /** Handles one webhook update: `/start <code>` and the confirm button. */
@@ -126,7 +156,8 @@ export class TelegramLoginService implements OnApplicationBootstrap {
       if (!code) return this.bot.sendMessage(message.chat.id, BOT_TEXT.help);
       const request = await this.openRequest(code, now);
       if (!request) return this.bot.sendMessage(message.chat.id, BOT_TEXT.expired);
-      return this.bot.sendMessage(message.chat.id, BOT_TEXT.confirm, {
+      const text = BOT_TEXT.confirm(request.requestedFrom ?? deviceLabel(undefined), tashkentTime(request.createdAt));
+      return this.bot.sendMessage(message.chat.id, text, {
         inline_keyboard: [[{ text: BOT_TEXT.confirmButton, callback_data: CONFIRM_PREFIX + code }]],
       });
     }
@@ -172,8 +203,10 @@ export class TelegramLoginService implements OnApplicationBootstrap {
   private backToSite(handoff: string | undefined): InlineKeyboard | undefined {
     const site = this.env.WEB_URL;
     if (!handoff || !site) return undefined;
+    // In the fragment (#h=), not the query: a fragment never reaches a server,
+    // so the token stays out of Vercel's request logs (security audit L9).
     const url = new URL('/login', site);
-    url.searchParams.set('h', handoff);
+    url.hash = `h=${handoff}`;
     return { inline_keyboard: [[{ text: BOT_TEXT.backButton, url: url.toString() }]] };
   }
 

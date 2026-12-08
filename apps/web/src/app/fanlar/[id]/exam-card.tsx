@@ -3,26 +3,30 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
+import { useStart } from '@/lib/use-start';
 import { Badge } from '../../student-ui';
 import styles from '../../student.module.css';
 
 /** Exam mode card: starts the exam, or continues the unfinished one (D86). Rules come from the backend. */
 export default function ExamCard({ subjectId, text, active }: { subjectId: string; text: string; active: boolean }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, fail } = useStart();
   const [error, setError] = useState<string | null>(null);
 
   async function start() {
-    setBusy(true);
+    const signal = begin();
+    if (!signal) return;
     setError(null);
     try {
-      const res = await fetch(`/api/subjects/${subjectId}/exam`, { method: 'POST' });
+      const res = await fetch(`/api/subjects/${subjectId}/exam`, { signal, method: 'POST' });
       if (!res.ok) throw new Error(String(res.status));
       const { id } = (await res.json()) as { id: string };
+      if (signal.aborted) return;
       router.push(`/attempts/${id}`);
     } catch (e) {
+      if (signal.aborted) return;
       setError(e instanceof Error && e.message === '400' ? 'Imtihon hozircha mavjud emas' : "Boshlab bo'lmadi. Qayta urinib ko'ring.");
-      setBusy(false);
+      fail();
     }
   }
 

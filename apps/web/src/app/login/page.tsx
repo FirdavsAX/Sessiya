@@ -7,7 +7,7 @@ import { safeReturnPath } from '@/lib/return-path';
 import LoginForm from './login-form';
 import styles from './login.module.css';
 
-export const metadata: Metadata = { title: 'Kirish · Sessiya' };
+export const metadata: Metadata = { title: 'Kirish · Asosan' };
 
 export default function LoginPage({ searchParams }: PageProps<'/login'>) {
   return (
@@ -19,12 +19,12 @@ export default function LoginPage({ searchParams }: PageProps<'/login'>) {
       <div className={styles.brand}>
         <Image src="/brand/sessiya-emblema.svg" alt="" width={88} height={88} loading="eager" unoptimized />
         <h1 className={styles.wordmark}>
-          Sessiya<span className={styles.dot}>.</span>
+          Asosan<span className={styles.dot}>.</span>
         </h1>
         <p className={styles.tagline}>Imtihonlarga tayyorlan, natijangni kuzat</p>
       </div>
 
-      {/* Reads ?next= and ?h= (D102). */}
+      {/* Reads ?next= and #h= (D102, D117). */}
       <Suspense fallback={null}>
         <LoginForm devLogin={process.env.NODE_ENV === 'development'} />
       </Suspense>

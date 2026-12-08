@@ -1,4 +1,4 @@
-// Sessiya data model. Design notes: docs/03-domain-model.md
+// Asosan (formerly Sessiya) data model. Design notes: docs/03-domain-model.md
 //
 // Only the tables the current tasks use live here. Each later task adds its
 // own tables in its own migration.
@@ -53,6 +53,9 @@ model User {
   displayName      String     @map("display_name")
   avatarUrl        String?    @map("avatar_url")
   lastLoginAt      DateTime?  @map("last_login_at")
+  /// When the user accepted the terms of use and platform rules at registration (D111), and which edition
+  termsAcceptedAt  DateTime?  @map("terms_accepted_at")
+  termsVersion     String?    @map("terms_version")
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime   @updatedAt @map("updated_at")
 
@@ -95,6 +98,8 @@ enum SessionRevokeReason {
   SESSION_LIMIT
   USER_BLOCKED
   USER_DELETED
+  /// The student signed this device out from "Qurilmalarim" (docs/04 §2).
+  REVOKED_BY_USER
 }
 
 /// One login on one device, identified by an HttpOnly cookie holding a random
@@ -158,6 +163,8 @@ model TelegramLoginRequest {
   /// Hash of the one-time token in the bot's "Saytga qaytish" button; set on confirm (D102).
   handoffHash   String?   @unique @map("handoff_hash")
   handoffUsedAt DateTime? @map("handoff_used_at")
+  /// "Chrome · Windows": who started the login, shown in the bot's confirm message (D113).
+  requestedFrom String?   @map("requested_from")
 
   user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -759,6 +766,8 @@ model AttemptQuestion {
   /// Exam result, partial credit (not points)
   score             Decimal? @db.Decimal(6, 2)
   isFullyCorrect    Boolean? @map("is_fully_correct")
+  /// Endless only: when this question was served in a batch (D116)
+  servedAt          DateTime? @map("served_at")
 
   attempt  TestAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   question Question    @relation(fields: [questionId], references: [id], onDelete: Restrict)

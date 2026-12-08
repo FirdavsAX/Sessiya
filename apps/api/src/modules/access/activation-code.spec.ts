@@ -24,13 +24,29 @@ describe('FailedAttempts', () => {
   it('allows 5 wrong codes in 15 minutes, then makes the user wait', () => {
     const limiter = new FailedAttempts();
     const t = 1_000_000;
-    for (let i = 0; i < 5; i++) {
-      expect(limiter.waitMs('u', t + i)).toBe(0);
-      limiter.fail('u', t + i);
-    }
-    expect(limiter.waitMs('u', t + 10)).toBe(15 * 60_000 - 10);
+    for (let i = 0; i < 5; i++) expect(limiter.take('u', t + i)).toBe(0);
+    expect(limiter.take('u', t + 10)).toBe(15 * 60_000 - 10);
     expect(limiter.waitMs('other', t + 10)).toBe(0);
     expect(limiter.waitMs('u', t + 15 * 60_000 + 1)).toBe(0);
+  });
+
+  it('counts parallel tries at once, so they cannot all pass the check (audit L1)', () => {
+    const limiter = new FailedAttempts();
+    const t = 1_000_000;
+    // Ten requests at the same moment: only five get through.
+    const passed = Array.from({ length: 10 }, () => limiter.take('u', t)).filter((w) => w === 0);
+    expect(passed).toHaveLength(5);
+  });
+
+  it('gives back a try that was not a wrong code', () => {
+    const limiter = new FailedAttempts();
+    const t = 1_000_000;
+    for (let i = 0; i < 5; i++) expect(limiter.take('u', t + i)).toBe(0);
+    limiter.forgive('u', t + 4);
+    expect(limiter.waitMs('u', t + 5)).toBe(0);
+    limiter.forgive('u', t + 99); // never taken: nothing changes
+    expect(limiter.take('u', t + 5)).toBe(0);
+    expect(limiter.waitMs('u', t + 6)).toBeGreaterThan(0);
   });
 
   it('works out the state from the dates, redeemed and revoked first (D104)', () => {

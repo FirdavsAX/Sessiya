@@ -1,10 +1,11 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
+import { EXAM_POINTS_PER_DAY, finishedTooFast, tashkentDayStart } from '../profile/points-limits.js';
 
 /**
  * Questions a Shadow may repeat: live ones, and ones a fix replaced since
@@ -19,6 +20,10 @@ export const SHADOW_USABLE = {
 export const QUESTION_VALUE = 1.2;
 /** Late-submit allowance for the network (D76). */
 export const GRACE_SECONDS = 15;
+/** Endless serves this many new questions at a time (D116) */
+export const ENDLESS_BATCH = 30;
+/** ...and the next batch only this long per question of the last one after it (D116) */
+export const ENDLESS_MS_PER_QUESTION = 3_000;
 
 export const finishSchema = z.object({
   answers: z
@@ -305,19 +310,14 @@ export class AttemptsService {
   }
 
   /**
-   * Endless (D99): every published question of the subject with its key, at
-   * once (no pagination); the browser builds and keeps the queue. A finished
-   * Endless has no questions to show.
+   * Endless (D99, D116): the questions served so far, with their key, and the
+   * number of published questions of the subject. New questions come in
+   * batches from endlessNext(); the browser builds and keeps the queue. A
+   * finished Endless has no questions to show.
    */
   private async endlessView(a: AttemptRow): Promise<AttemptView> {
-    const questions =
-      a.status === 'IN_PROGRESS'
-        ? await this.prisma.question.findMany({
-            where: { subjectId: a.subjectId, status: 'PUBLISHED' },
-            orderBy: { position: 'asc' },
-            select: { id: true, position: true, type: true, text: true, explanation: true, options: { select: { id: true, text: true, isCorrect: true } } },
-          })
-        : [];
+    const open = a.status === 'IN_PROGRESS';
+    const total = open ? await this.prisma.question.count({ where: { subjectId: a.subjectId, status: 'PUBLISHED' } }) : 0;
     return {
       id: a.id,
       subjectId: a.subjectId,
@@ -327,21 +327,65 @@ export class AttemptsService {
       startedAt: a.startedAt,
       deadlineAt: a.deadlineAt,
       serverTime: new Date(),
-      totalQuestions: questions.length,
+      totalQuestions: total,
       instantFeedback: true,
-      questions: questions.map((q, i) => ({
-        position: i + 1,
-        questionId: q.id,
-        number: q.position,
-        type: q.type,
-        text: q.text,
-        correctCount: q.options.filter((o) => o.isCorrect).length,
-        options: shuffle(q.options).map((o) => ({ id: o.id, text: o.text })),
-        selectedOptionIds: [],
-        correctOptionIds: q.options.filter((o) => o.isCorrect).map((o) => o.id),
-        explanation: q.explanation,
-      })),
+      questions: open ? a.questions.map(endlessQuestionView) : [],
     };
+  }
+
+  /**
+   * The next batch of an Endless (D116): up to ENDLESS_BATCH published
+   * questions of the subject not served yet in this run, at random, with their
+   * key. A batch comes only ENDLESS_MS_PER_QUESTION per question of the last
+   * batch after it (429 with the wait otherwise), so the bank cannot be
+   * copied in a few requests. An empty list: every question was served.
+   */
+  async endlessNext(userId: string, attemptId: string, now = new Date()): Promise<{ questions: AttemptQuestionView[]; total: number }> {
+    const a = await this.load(userId, attemptId);
+    if (a.mode !== 'ENDLESS') throw new NotFoundException('Attempt not found');
+    if (a.status !== 'IN_PROGRESS') throw new ConflictException('Endless is finished');
+    await this.assertCanContinue(a);
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`endless:${a.id}`}, 0))`;
+        const served = await tx.attemptQuestion.findMany({
+          where: { attemptId: a.id },
+          select: { questionId: true, position: true, servedAt: true },
+          orderBy: { position: 'asc' },
+        });
+        const lastAt = served.reduce<number>((m, s) => Math.max(m, s.servedAt?.getTime() ?? 0), 0);
+        const lastBatch = served.filter((s) => s.servedAt?.getTime() === lastAt).length;
+        const readyAt = lastAt + lastBatch * ENDLESS_MS_PER_QUESTION;
+        if (served.length > 0 && now.getTime() < readyAt) {
+          const retryAfterSeconds = Math.ceil((readyAt - now.getTime()) / 1000);
+          throw new HttpException({ message: 'The next questions come a little later', retryAfterSeconds }, HttpStatus.TOO_MANY_REQUESTS);
+        }
+        const pool = await tx.question.findMany({
+          where: { subjectId: a.subjectId, status: 'PUBLISHED', id: { notIn: served.map((s) => s.questionId) } },
+          select: { id: true, options: { select: { id: true } } },
+        });
+        const total = served.length + pool.length;
+        const picked = shuffle(pool).slice(0, ENDLESS_BATCH);
+        if (picked.length === 0) return { questions: [], total };
+        const start = (served.at(-1)?.position ?? 0) + 1;
+        await tx.attemptQuestion.createMany({
+          data: picked.map((q, i) => ({
+            attemptId: a.id,
+            position: start + i,
+            questionId: q.id,
+            optionOrder: shuffle(q.options.map((o) => o.id)),
+            servedAt: now,
+          })),
+        });
+        const rows = await tx.attemptQuestion.findMany({
+          where: { attemptId: a.id, position: { gte: start } },
+          orderBy: { position: 'asc' },
+          include: { question: { include: { options: true } } },
+        });
+        return { questions: rows.map(endlessQuestionView), total };
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    );
   }
 
   /**
@@ -351,17 +395,13 @@ export class AttemptsService {
    * ones and the longest run of correct answers. No points (D83).
    */
   private async finishEndless(a: AttemptRow, input: Finish): Promise<void> {
-    const ids = [...new Set(input.answers.map((x) => x.questionId))];
-    const keys = await this.prisma.question.findMany({
-      where: { id: { in: ids }, subjectId: a.subjectId, status: { in: ['PUBLISHED', 'ARCHIVED'] } },
-      select: { id: true, options: { select: { id: true, isCorrect: true } } },
-    });
-    const byId = new Map(keys.map((q) => [q.id, q]));
+    // Only questions served in this run can be answered (D116)
+    const byId = new Map(a.questions.map((aq) => [aq.questionId, aq.question]));
     const solved = new Set<string>();
     const results: boolean[] = [];
     for (const ans of input.answers) {
       const q = byId.get(ans.questionId);
-      if (!q) throw new BadRequestException('Question is not in this subject');
+      if (!q) throw new BadRequestException('Question was not served in this Endless');
       if (solved.has(q.id)) throw new BadRequestException('A correctly answered question came again');
       const shown = new Set(q.options.map((o) => o.id));
       const correct = new Set(q.options.filter((o) => o.isCorrect).map((o) => o.id));
@@ -374,17 +414,21 @@ export class AttemptsService {
       if (ok) solved.add(q.id);
       results.push(ok);
     }
-    await this.prisma.testAttempt.updateMany({
-      where: { id: a.id, status: 'IN_PROGRESS' },
-      data: {
-        status: 'COMPLETED',
-        finishedAt: new Date(),
-        endlessAnswered: results.length,
-        endlessCorrect: results.filter(Boolean).length,
-        bestStreak: bestStreak(results),
-        pointsAwarded: 0,
-      },
-    });
+    await this.prisma.$transaction([
+      this.prisma.testAttempt.updateMany({
+        where: { id: a.id, status: 'IN_PROGRESS' },
+        data: {
+          status: 'COMPLETED',
+          finishedAt: new Date(),
+          endlessAnswered: results.length,
+          endlessCorrect: results.filter(Boolean).length,
+          bestStreak: bestStreak(results),
+          pointsAwarded: 0,
+        },
+      }),
+      // Only the statistics stay: the served questions go (D99, D116)
+      this.prisma.attemptQuestion.deleteMany({ where: { attemptId: a.id } }),
+    ]);
   }
 
   /** Shadow: what was chosen in the attempt it repeats, by question. Only read; no times (D100). */
@@ -455,6 +499,8 @@ export class AttemptsService {
     );
 
     await this.prisma.$transaction(async (tx) => {
+      // Competitive points (D83): only a passed exam adds its whole score, fractions kept, within the limits of D114
+      const pointsAwarded = scored?.passed && (await this.examGivesPoints(tx, a, now)) ? scored.score : 0;
       const done = await tx.testAttempt.updateMany({
         where: { id: a.id, status: 'IN_PROGRESS' },
         data: {
@@ -463,8 +509,7 @@ export class AttemptsService {
           score: scored?.score ?? null,
           scorePercent: scored?.scorePercent ?? null,
           passed: scored ? (scored.passed ?? null) : null,
-          // Competitive points (D83): only a passed exam adds its whole score, fractions kept
-          pointsAwarded: scored?.passed ? scored.score : 0,
+          pointsAwarded,
         },
       });
       if (done.count === 0) return; // another request finished it first
@@ -488,6 +533,29 @@ export class AttemptsService {
         WHERE aq.id = r.id AND aq.attempt_id = ${a.id}::uuid`;
     }, { timeout: 15_000 });
     return this.result(await this.load(userId, attemptId));
+  }
+
+  /**
+   * D114: a passed exam gives points only when it took at least 5 seconds a
+   * question and fewer than 8 exams of the subject gave points today (Tashkent).
+   * The lock makes parallel finishes of the same student and subject count
+   * one after the other. The result itself is stored either way.
+   */
+  private async examGivesPoints(tx: Prisma.TransactionClient, a: AttemptRow, now: Date): Promise<boolean> {
+    if (finishedTooFast(a.startedAt, now, a.totalQuestions)) return false;
+    const lock = `exam-points:${a.userId}:${a.subjectId}`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
+    const today = await tx.testAttempt.count({
+      where: {
+        userId: a.userId,
+        subjectId: a.subjectId,
+        mode: 'EXAM_SIMULATION',
+        status: 'COMPLETED',
+        pointsAwarded: { gt: 0 },
+        finishedAt: { gte: tashkentDayStart(now) },
+      },
+    });
+    return today < EXAM_POINTS_PER_DAY;
   }
 
   /**
@@ -533,7 +601,8 @@ export class AttemptsService {
       passPercent: (a.configSnapshot as unknown as AttemptConfig).passPercent ?? null,
       endless:
         a.mode === 'ENDLESS' ? { answered: a.endlessAnswered ?? 0, correct: a.endlessCorrect ?? 0, bestStreak: a.bestStreak ?? 0 } : null,
-      questions: a.questions.map((aq) => ({
+      // An Endless keeps only its statistics (D99)
+      questions: (a.mode === 'ENDLESS' ? [] : a.questions).map((aq) => ({
         position: aq.position,
         questionId: aq.questionId,
         number: aq.question.position,
@@ -561,4 +630,24 @@ export class AttemptsService {
   async getResult(userId: string, attemptId: string): Promise<AttemptResult> {
     return this.result(await this.load(userId, attemptId));
   }
+}
+
+/** An Endless question as the browser gets it: options in the served order, with the key (D99, D116). */
+function endlessQuestionView(aq: AttemptRow['questions'][number]): AttemptQuestionView {
+  const options = new Map(aq.question.options.map((o) => [o.id, o]));
+  return {
+    position: aq.position,
+    questionId: aq.questionId,
+    number: aq.question.position,
+    type: aq.question.type,
+    text: aq.question.text,
+    correctCount: aq.question.options.filter((o) => o.isCorrect).length,
+    options: aq.optionOrder.flatMap((id) => {
+      const o = options.get(id);
+      return o ? [{ id, text: o.text }] : [];
+    }),
+    selectedOptionIds: [],
+    correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
+    explanation: aq.question.explanation,
+  };
 }
