@@ -203,8 +203,10 @@ export class TelegramLoginService implements OnApplicationBootstrap {
   private backToSite(handoff: string | undefined): InlineKeyboard | undefined {
     const site = this.env.WEB_URL;
     if (!handoff || !site) return undefined;
+    // In the fragment (#h=), not the query: a fragment never reaches a server,
+    // so the token stays out of Vercel's request logs (security audit L9).
     const url = new URL('/login', site);
-    url.searchParams.set('h', handoff);
+    url.hash = `h=${handoff}`;
     return { inline_keyboard: [[{ text: BOT_TEXT.backButton, url: url.toString() }]] };
   }
 
