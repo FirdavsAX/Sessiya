@@ -1,4 +1,4 @@
-// Sessiya data model. Design notes: docs/03-domain-model.md
+// Asosan (formerly Sessiya) data model. Design notes: docs/03-domain-model.md
 //
 // Only the tables the current tasks use live here. Each later task adds its
 // own tables in its own migration.

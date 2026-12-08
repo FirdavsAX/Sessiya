@@ -1,4 +1,8 @@
-# Sessiya
+# Asosan (formerly Sessiya)
+
+The brand is **Asosan** (domain `asosan.uz`, D118). Repo, package, DB and internal
+identifiers keep the old `sessiya` name. Note: lowercase "sessiya" is also a common Uzbek
+word (exam session / login session); only the brand was renamed.
 
 Exam preparation platform for university students. Product and technical specification:
 `docs/` (Uzbek; decision log in `docs/01-decisions.md`). Communicate with the owner in Uzbek.

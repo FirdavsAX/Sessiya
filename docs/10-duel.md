@@ -94,7 +94,7 @@ Holat (`DuelView`)da: `current` (savol, variantlar, `correctCount`, `startedAt`,
 
 ## 7. Sozlash (deploy)
 
-- API: `WEB_URL` — sayt manzili; Socket.IO faqat shu manbadan ulanishga ruxsat beradi (development'da `http://localhost:3000`).
+- API: `WEB_URL` — sayt manzili; Socket.IO faqat shu manbadan (va `WEB_EXTRA_ORIGINS` dagi manzillardan, D118) ulanishga ruxsat beradi (development'da `http://localhost:3000`).
 - Web: Socket.IO manzili `API_ORIGIN` (rewrite ishlatadigan Render manzili) dan olinadi; yangi o'zgaruvchi kerak emas.
 
 ## 8. Web sahifalari

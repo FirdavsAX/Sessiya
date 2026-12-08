@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "../../admin/ui";
 import AgentReport from "./agent-report";
 
-export const metadata: Metadata = { title: "Hisobot · Agent · Sessiya" };
+export const metadata: Metadata = { title: "Hisobot · Agent · Asosan" };
 
 /** The agent's own money (D107): sold, unconfirmed, handed over, balance. */
 export default function AgentReportPage() {

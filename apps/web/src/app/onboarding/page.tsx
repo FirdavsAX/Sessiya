@@ -6,14 +6,14 @@ import { redirectToLogin } from '@/lib/auth-redirect';
 import OnboardingForm from './onboarding-form';
 import styles from './onboarding.module.css';
 
-export const metadata: Metadata = { title: 'Profil · Sessiya' };
+export const metadata: Metadata = { title: 'Profil · Asosan' };
 
 export default function OnboardingPage({ searchParams }: PageProps<'/onboarding'>) {
   return (
     <main className={styles.page}>
       <header className={styles.topbar}>
         <span className={styles.wordmark}>
-          Sessiya<span className={styles.dot}>.</span>
+          Asosan<span className={styles.dot}>.</span>
         </span>
       </header>
       <Suspense fallback={null}>

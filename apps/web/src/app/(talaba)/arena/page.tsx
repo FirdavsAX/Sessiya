@@ -8,7 +8,7 @@ import CreateDuel from './create-duel';
 import styles from '../../student.module.css';
 import { Loading } from '../../spinner';
 
-export const metadata: Metadata = { title: 'Arena · Sessiya' };
+export const metadata: Metadata = { title: 'Arena · Asosan' };
 
 // Arena (#63, docs/10). Figma has only the Duel question screen; this page uses
 // the existing cards and lists (decision 2026-12-05) until its design exists.

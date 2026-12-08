@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import { LegalPage, type LegalSection } from '../legal-page';
 
-export const metadata: Metadata = { title: 'Foydalanish shartlari · Sessiya' };
+export const metadata: Metadata = { title: 'Foydalanish shartlari · Asosan' };
 
 const sections: LegalSection[] = [
   {
     title: 'Umumiy qoidalar',
     items: [
-      "Sessiya — universitet talabalari uchun imtihonga tayyorlanish platformasi: savollar bazasi bo'yicha mashq, imtihon simulyatsiyasi, natijalar, reyting va duel.",
+      "Asosan — universitet talabalari uchun imtihonga tayyorlanish platformasi: savollar bazasi bo'yicha mashq, imtihon simulyatsiyasi, natijalar, reyting va duel.",
       "Ro'yxatdan o'tishda «roziman» belgisini qo'yib, siz ushbu shartlar va Platforma qoidalarini qabul qilasiz. Rozi bo'lmasangiz, platformadan foydalanmang.",
       "Shartlar o'zgarishi mumkin. Muhim o'zgarishlar haqida platformada xabar beriladi; o'zgarishdan keyin foydalanishni davom ettirish yangi shartlarga rozilikni bildiradi.",
     ],
@@ -60,7 +60,7 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Foydalanish shartlari"
-      intro="Ushbu shartlar Sessiya platformasidan foydalanish tartibini belgilaydi."
+      intro="Ushbu shartlar Asosan platformasidan foydalanish tartibini belgilaydi."
       sections={sections}
     />
   );

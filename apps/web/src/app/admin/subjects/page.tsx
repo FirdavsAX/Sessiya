@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import SubjectsAdmin from "./subjects-admin";
 
-export const metadata: Metadata = { title: "Fanlar · Admin · Sessiya" };
+export const metadata: Metadata = { title: "Fanlar · Admin · Asosan" };
 
 export default function SubjectsPage({
   searchParams,

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import ImportAdmin from "./import-admin";
 
 export const metadata: Metadata = {
-  title: "Savollarni yuklash · Admin · Sessiya",
+  title: "Savollarni yuklash · Admin · Asosan",
 };
 
 export default function ImportPage({

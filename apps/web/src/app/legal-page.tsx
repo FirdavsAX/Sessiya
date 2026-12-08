@@ -12,7 +12,7 @@ export function LegalPage({ title, intro, sections }: { title: string; intro: st
     <main className={styles.page}>
       <header className={styles.topbar}>
         <Link href="/" className={styles.wordmark}>
-          Sessiya<span className={styles.dot}>.</span>
+          Asosan<span className={styles.dot}>.</span>
         </Link>
       </header>
       <article className={styles.content}>

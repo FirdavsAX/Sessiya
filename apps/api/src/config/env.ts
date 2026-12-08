@@ -13,9 +13,17 @@ const envSchema = z.object({
   TELEGRAM_WEBHOOK_SECRET: z.string().regex(/^[A-Za-z0-9_-]{16,256}$/).optional(),
   // Set by Render. When present, the API registers its Telegram webhook at startup.
   RENDER_EXTERNAL_URL: z.url().optional(),
-  // The site's address (e.g. https://sessiya.uz). After a login is confirmed,
+  // The site's address (e.g. https://asosan.uz). After a login is confirmed,
   // the bot shows a "Saytga qaytish" button that opens it. Optional.
   WEB_URL: z.url().optional(),
+  // Other addresses the same site is served on, comma-separated (e.g. the old
+  // *.vercel.app address while moving to asosan.uz). Only the Duel Socket.IO
+  // origin check uses them; the bot's button keeps opening WEB_URL. Optional.
+  WEB_EXTRA_ORIGINS: z
+    .string()
+    .optional()
+    .transform((v) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean))
+    .pipe(z.array(z.url())),
   // Local test login without Telegram (P5). Only honoured when NODE_ENV=development.
   AUTH_DEV_LOGIN_ENABLED: z.stringbool().default(false),
 });
@@ -43,6 +51,16 @@ export interface TelegramConfig {
 export function telegramConfig(env: Env): TelegramConfig | null {
   const { TELEGRAM_BOT_TOKEN: botToken, TELEGRAM_BOT_USERNAME: botUsername, TELEGRAM_WEBHOOK_SECRET: webhookSecret } = env;
   return botToken && botUsername && webhookSecret ? { botToken, botUsername, webhookSecret } : null;
+}
+
+/**
+ * Origins allowed to open the Duel Socket.IO connection: WEB_URL and
+ * WEB_EXTRA_ORIGINS; in development without them, the local web ports.
+ */
+export function webOrigins(env: Env): string[] {
+  const urls = [...(env.WEB_URL ? [env.WEB_URL] : []), ...env.WEB_EXTRA_ORIGINS];
+  if (urls.length === 0) return env.NODE_ENV === 'development' ? ['http://localhost:3000', 'http://localhost:3001'] : [];
+  return [...new Set(urls.map((u) => new URL(u).origin))];
 }
 
 /** The dev login route exists only in development and only when switched on. */

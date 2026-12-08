@@ -7,7 +7,7 @@ import CatalogList from './catalog-list';
 import styles from '../student.module.css';
 import { Loading } from '../spinner';
 
-export const metadata: Metadata = { title: 'Fanlar · Sessiya' };
+export const metadata: Metadata = { title: 'Fanlar · Asosan' };
 
 // Until the home dashboard exists, "Bosh sahifa" is the Fanlar page (Figma S·01, S·02).
 export default function SubjectsPage({ searchParams }: PageProps<'/'>) {

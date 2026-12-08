@@ -7,7 +7,7 @@ import EndlessScreen from './endless-screen';
 import Gone from './gone';
 import QuestionScreen from './question-screen';
 
-export const metadata: Metadata = { title: 'Test · Sessiya' };
+export const metadata: Metadata = { title: 'Test · Asosan' };
 
 // Figma S·05–S·07 (exam), S·13 (Shadow). One screen for every mode.
 export default function AttemptPage({ params }: PageProps<'/attempts/[id]'>) {

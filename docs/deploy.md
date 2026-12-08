@@ -24,3 +24,18 @@ Render'da `sessiya-api` uchun Auto-Deploy yoqilgan (har `main` commit'ida). Qo'l
 
 - Render: **Events** → oldingi muvaffaqiyatli deploy → **Rollback**. Eslatma: migratsiya orqaga qaytmaydi; migratsiyali PR'dan keyin muammo bo'lsa, menga yozing.
 - Vercel: **Deployments** → oldingi Ready deployment → **⋯** → **Promote to Production**.
+
+## asosan.uz domenini ulash (D118)
+
+Kod domenga bog'liq emas: hozirgi `*.vercel.app` manzil ishlashda davom etadi. Domen Vercel'ga qo'shila olganda shu tartibda:
+
+1. **Vercel**: `sessiya` loyihasi → **Settings → Domains** → `asosan.uz` va `www.asosan.uz` ni qo'shing. `www` ni `asosan.uz` ga redirect qilib qo'ying.
+2. **DNS** (domen ro'yxatdan o'tgan joyda): Vercel ko'rsatgan yozuvlarni kiriting — odatda `asosan.uz` uchun `A` yozuv (Vercel bergan IP), `www` uchun `CNAME` → Vercel bergan manzil. Vercel'da domen yonida **Valid Configuration** chiqishini kuting (bir necha daqiqadan bir necha soatgacha), HTTPS sertifikat o'zi beriladi.
+3. Tekshiring: `https://asosan.uz` ochiladi, `https://asosan.uz/api/health` → `{"status":"ok"}` (rewrite orqali API).
+4. **Render** → `sessiya-api` → **Environment**:
+   - `WEB_URL` = `https://asosan.uz` (bot "Saytga qaytish" tugmasi shu manzilni ochadi, Duel soketi shu manbaga ruxsat beradi). Buni 3-qadam ishlagandan **keyin** o'zgartiring, oldin emas.
+   - `WEB_EXTRA_ORIGINS` = eski manzil, masalan `https://sessiya-five.vercel.app` — eski manzildan kirganlarda Duel ishlayversin. Eski manzil yopilgach o'chirib qo'yish mumkin.
+   - Saqlang → Render qayta deploy qiladi.
+5. **Telegram (@BotFather)**: `/mybots` → bot → **Edit Bot**: nomini (`Edit Name`) "Asosan" ga, tavsif va "About" matnini yangilang. Login widget emas, bot ishlatilgani uchun (D62) `/setdomain` shart emas. Bot username'ini (`sessiya_app_bot`) o'zgartirsangiz, Render'da `TELEGRAM_BOT_USERNAME` ni ham yangilang; token o'zgarmaydi.
+6. **Cookie / CORS**: hech narsa qilish shart emas. Cookie'lar `__Host-` (domensiz, har manzilga alohida), API brauzerga `/api` rewrite orqali bir xil manzildan keladi (CORS yo'q). Faqat: eski manzilda kirgan talabalar yangi domenda bir marta qaytadan Telegram orqali kiradi.
+7. Ixtiyoriy, hammasi ishlagach: Vercel'da eski `*.vercel.app` manzilini `asosan.uz` ga redirect qiling (Settings → Domains → Edit → Redirect).

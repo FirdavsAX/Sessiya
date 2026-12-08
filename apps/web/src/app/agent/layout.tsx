@@ -6,7 +6,7 @@ import { redirectToLogin } from '@/lib/auth-redirect';
 import AdminNav, { type NavItem } from '../admin/admin-nav';
 import styles from '../admin/admin.module.css';
 
-export const metadata: Metadata = { title: 'Agent · Sessiya' };
+export const metadata: Metadata = { title: 'Agent · Asosan' };
 
 /** The agent panel menu; its pages come with the codes, sales and questions steps (D104). */
 const AGENT_MENU: NavItem[] = [

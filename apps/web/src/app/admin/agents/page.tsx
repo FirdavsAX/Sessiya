@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "../ui";
 import AgentsAdmin from "./agents-admin";
 
-export const metadata: Metadata = { title: "Agentlar · Admin · Sessiya" };
+export const metadata: Metadata = { title: "Agentlar · Admin · Asosan" };
 
 export default function AgentsPage() {
   return (

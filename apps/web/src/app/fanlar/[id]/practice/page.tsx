@@ -8,7 +8,7 @@ import { redirectToLogin } from '@/lib/auth-redirect';
 import PracticeSetup from './practice-setup';
 import styles from '../../../student.module.css';
 
-export const metadata: Metadata = { title: 'Practice · Sessiya' };
+export const metadata: Metadata = { title: 'Practice · Asosan' };
 
 // Figma S·10. Below the setup the Practice summary: attempts, total score and the latest result (D100); "Qayta ishlash" repeats that result.
 export default function PracticePage({ params }: PageProps<'/fanlar/[id]/practice'>) {
