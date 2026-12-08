@@ -1,10 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { CurrentAuth } from '../auth/auth.guard.js';
 import { RateLimit, perMinute } from '../auth/rate-limit.js';
 import type { AuthContext } from '../auth/sessions.service.js';
 import {
   AttemptsService,
   finishSchema,
+  type AttemptQuestionView,
   type AttemptResult,
   type AttemptView,
   type Finish,
@@ -25,6 +26,14 @@ export class AttemptsController {
   @Get(':id/result')
   result(@CurrentAuth() { user }: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<AttemptResult> {
     return this.attempts.getResult(user.id, id);
+  }
+
+  /** Endless: the next batch of questions (D116). */
+  @Post(':id/endless/next')
+  @HttpCode(200)
+  @RateLimit(perMinute('user', 30))
+  endlessNext(@CurrentAuth() { user }: AuthContext, @Param('id', ParseUUIDPipe) id: string): Promise<{ questions: AttemptQuestionView[]; total: number }> {
+    return this.attempts.endlessNext(user.id, id);
   }
 
   @Post(':id/finish')

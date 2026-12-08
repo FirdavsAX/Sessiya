@@ -1,7 +1,11 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { tashkentDayStart } from '../profile/points-limits.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { AttemptsService, QUESTION_VALUE } from './attempts.service.js';
+
+/** New Endless runs of one subject a student may start per Tashkent day (D116). */
+export const ENDLESS_STARTS_PER_DAY = 5;
 
 export interface EndlessStats {
   answered: number;
@@ -43,13 +47,20 @@ export class EndlessService {
       { userId, subjectId, mode: 'ENDLESS' },
       () => this.findOpen(userId, subjectId),
       async () => {
+        // D116: at most ENDLESS_STARTS_PER_DAY new runs of a subject a Tashkent day; continuing one is always allowed
+        const today = await this.prisma.testAttempt.count({
+          where: { userId, subjectId, mode: 'ENDLESS', startedAt: { gte: tashkentDayStart(new Date()) } },
+        });
+        if (today >= ENDLESS_STARTS_PER_DAY) {
+          throw new HttpException({ message: 'Endless start limit for today', limit: ENDLESS_STARTS_PER_DAY }, HttpStatus.TOO_MANY_REQUESTS);
+        }
         const pool = await this.prisma.question.findMany({ where: { subjectId, status: 'PUBLISHED' }, select: { id: true } });
         if (pool.length === 0) throw new BadRequestException('No questions');
         return {
           userId,
           subjectId,
           mode: 'ENDLESS',
-          // Only counted: an Endless keeps no question rows (D99)
+          // Only counted here: questions are served in batches later (D116)
           questionIds: pool.map((q) => q.id),
           config: { totalPoints: Math.round(pool.length * QUESTION_VALUE * 100) / 100 },
         };
