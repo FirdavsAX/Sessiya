@@ -88,7 +88,7 @@
   color: var(--color-text-muted);
 }
 
-/* D118: the teacher's one-line pointer to the desktop app */
+/* D126: the teacher's one-line pointer to the desktop app */
 .menuNote {
   margin: 0;
   padding: 8px 10px;
@@ -819,7 +819,7 @@
   justify-content: space-between;
 }
 
-/* D113: grade chips on a school pupil's subject list (same look as the admin chips) */
+/* D121: grade chips on a school pupil's subject list (same look as the admin chips) */
 .chips {
   display: flex;
   flex-wrap: wrap;

@@ -19,7 +19,7 @@ export class DbFixture {
   private universityId?: string;
   private readonly userIds: string[] = [];
 
-  /** `kind` SCHOOL makes the fixture's institution a school (D111). */
+  /** `kind` SCHOOL makes the fixture's institution a school (D119). */
   constructor(url: string, private readonly kind: InstitutionKind = 'UNIVERSITY') {
     this.prisma = new PrismaService(loadEnv({ NODE_ENV: 'test', DATABASE_URL: url }));
   }

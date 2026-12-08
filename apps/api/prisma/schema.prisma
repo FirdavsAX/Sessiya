@@ -16,7 +16,7 @@ datasource db {
 
 // ─────────────────────────────── Users & sessions ──────────────────────────
 
-/// D111: a school is a university row with kind SCHOOL (grade = programme, one hidden term)
+/// D119: a school is a university row with kind SCHOOL (grade = programme, one hidden term)
 enum InstitutionKind {
   UNIVERSITY
   SCHOOL
@@ -29,7 +29,7 @@ enum UserRole {
   AGENT
   /// O'qituvchi: writes questions in the Sessiya Savolchi desktop app for
   /// subjects assigned to them and submits them for review; an admin
-  /// publishes. Never publishes, archives or fixes directly (D118).
+  /// publishes. Never publishes, archives or fixes directly (D126).
   TEACHER
   ADMIN
   SUPER_ADMIN
@@ -230,7 +230,7 @@ model Subject {
   /// Optional short code, e.g. "ANAT-1"; students see it too (D75)
   code                  String?
   description           String?
-  /// Whole so'm: >= 1 for a university subject, always 0 for a school subject (D111)
+  /// Whole so'm: >= 1 for a university subject, always 0 for a school subject (D119)
   priceAmount           Int       @map("price_amount")
   /// New subjects are hidden from the catalog; unpublishing never removes access (D34)
   isPublished           Boolean   @default(false) @map("is_published")
@@ -562,7 +562,7 @@ model AgentSubject {
   @@map("agent_subjects")
 }
 
-/// Subjects a teacher may write questions for (D118). Removing a row takes the right away.
+/// Subjects a teacher may write questions for (D126). Removing a row takes the right away.
 model TeacherSubject {
   teacherId    String   @map("teacher_id") @db.Uuid
   subjectId    String   @map("subject_id") @db.Uuid
@@ -590,7 +590,7 @@ enum SubmissionStatus {
   WITHDRAWN
 }
 
-/// A teacher's questions file waiting for review (D118). Kept exactly as sent
+/// A teacher's questions file waiting for review (D126). Kept exactly as sent
 /// and read again at publish; nothing enters `questions` before an admin publishes.
 model QuestionSubmission {
   id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid

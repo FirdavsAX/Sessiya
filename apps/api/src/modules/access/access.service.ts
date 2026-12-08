@@ -29,7 +29,7 @@ export function modeAccess(hasAccess: boolean, mode: TestMode): ModeAccess {
 }
 
 /**
- * Pricing (D116): a subject is free (price 0) or paid with at least 2 000 so'm,
+ * Pricing (D124): a subject is free (price 0) or paid with at least 2 000 so'm,
  * whatever its institution. The admin decides; anything below the minimum is free.
  */
 export const MIN_PAID_PRICE = 2000;
@@ -37,7 +37,7 @@ export const isValidPrice = (price: number): boolean => price === 0 || price >= 
 
 /**
  * True when the subject belongs to a school and the user's profile is not in that
- * school: such a subject is not found for the user, not even its samples (D112).
+ * school: such a subject is not found for the user, not even its samples (D120).
  */
 export async function isOutsideSchool(db: Db, userId: string, subjectId: string): Promise<boolean> {
   const hit = await db.subject.count({
@@ -49,7 +49,7 @@ export async function isOutsideSchool(db: Db, userId: string, subjectId: string)
   return hit > 0;
 }
 
-/** True when the subject belongs to the university or school of the user's profile (D117). */
+/** True when the subject belongs to the university or school of the user's profile (D125). */
 export async function isOwnInstitution(db: Db, userId: string, subjectId: string): Promise<boolean> {
   const hit = await db.subject.count({
     where: { id: subjectId, programTerm: { program: { university: { students: { some: { userId } } } } } },
@@ -57,7 +57,7 @@ export async function isOwnInstitution(db: Db, userId: string, subjectId: string
   return hit > 0;
 }
 
-/** 422 for actions that sell or grant a subject (codes, manual grants): a free subject is open already (D112). */
+/** 422 for actions that sell or grant a subject (codes, manual grants): a free subject is open already (D120). */
 export async function assertSellable(db: Db, subjectId: string): Promise<void> {
   const free = await db.subject.count({ where: { id: subjectId, priceAmount: 0 } });
   if (free > 0) throw new UnprocessableEntityException('Free subjects need no codes, grants or sales');
@@ -71,7 +71,7 @@ export const LISTED_SUBJECT = {
 } as const satisfies Prisma.SubjectWhereInput;
 
 /**
- * Free subjects a user may use without a purchase (D112): listed subjects with price 0
+ * Free subjects a user may use without a purchase (D120): listed subjects with price 0
  * of the university or school the user's profile points at. Matches nothing without a
  * profile. One query: the profile is joined through `universities.students`.
  */
@@ -89,7 +89,7 @@ function freeSubjectsOf(userId: string): Prisma.SubjectWhereInput {
 /**
  * The single check "can this user use this subject?" (docs/06). For a paid subject
  * only `subject_access` answers it; purchases and codes only open or close rows there.
- * Free subjects are the one exception (D112): open to users whose profile is in the
+ * Free subjects are the one exception (D120): open to users whose profile is in the
  * subject's university or school, computed here, with no row written.
  */
 @Injectable()
@@ -105,7 +105,7 @@ export class AccessService {
     return this.hasFreeAccess(userId, subjectId, db);
   }
 
-  /** D112: a listed free subject is open to users whose profile is in its institution. */
+  /** D120: a listed free subject is open to users whose profile is in its institution. */
   private async hasFreeAccess(userId: string, subjectId: string, db: Db): Promise<boolean> {
     return (await db.subject.count({ where: { id: subjectId, ...freeSubjectsOf(userId) } })) > 0;
   }
@@ -117,7 +117,7 @@ export class AccessService {
    */
   async forMode(userId: string, subjectId: string, mode: TestMode, db: Db = this.prisma): Promise<'FULL' | 'SAMPLE'> {
     const has = await this.hasAccess(userId, subjectId, db);
-    // A school subject outside the user's school is not found, not even its samples (D112)
+    // A school subject outside the user's school is not found, not even its samples (D120)
     if (!has && (await isOutsideSchool(db, userId, subjectId))) throw new NotFoundException('Subject not found');
     const access = modeAccess(has, mode);
     if (access === 'DENIED') throw new ForbiddenException('Buy the subject to use this mode');

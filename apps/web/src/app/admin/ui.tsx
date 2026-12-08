@@ -107,7 +107,7 @@ export function Chips<T extends string>({
 }
 
 /**
- * Free or paid (D116), for any subject. Paid needs at least MIN_PAID_PRICE so'm.
+ * Free or paid (D124), for any subject. Paid needs at least MIN_PAID_PRICE so'm.
  * `price` is the input text; "0" means free.
  */
 export function PriceField({
@@ -152,7 +152,7 @@ export function PriceField({
   );
 }
 
-/** True when the price text is valid for D116: "0" (free) or at least MIN_PAID_PRICE. */
+/** True when the price text is valid for D124: "0" (free) or at least MIN_PAID_PRICE. */
 export function priceReady(price: string): boolean {
   const amount = parsePrice(price);
   return amount === 0 || (amount !== null && amount >= MIN_PAID_PRICE);

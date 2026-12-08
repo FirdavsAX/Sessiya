@@ -91,7 +91,7 @@ export class CodesService {
       });
       if (!subject || subject.deletedAt) throw new NotFoundException();
       if (subject.archivedAt) throw new ConflictException('The subject is archived');
-      await assertSellable(tx, subjectId); // D112
+      await assertSellable(tx, subjectId); // D120
       const codes = new Set<string>();
       // A clash with an existing code is very unlikely; skip it and draw again.
       for (let round = 0; codes.size < count && round < 5; round++) {

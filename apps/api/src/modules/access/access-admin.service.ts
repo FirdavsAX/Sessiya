@@ -37,7 +37,7 @@ export class AccessAdminService {
       ]);
       if (!user || !subject || subject.deletedAt) throw new NotFoundException();
       if (subject.archivedAt) throw new ConflictException('The subject is archived');
-      await assertSellable(tx, subjectId); // D112
+      await assertSellable(tx, subjectId); // D120
       if (user.status === 'DELETED') throw new ConflictException('The account is deleted');
 
       const purchase = await tx.purchase.create({

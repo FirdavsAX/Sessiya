@@ -19,7 +19,7 @@ describe('loadEnv', () => {
     expect(devLoginEnabled(loadEnv({ ...db, NODE_ENV: 'production', AUTH_DEV_LOGIN_ENABLED: 'true' }))).toBe(false);
   });
 
-  it('reads the Savolchi version notice, with defaults (D118)', () => {
+  it('reads the Savolchi version notice, with defaults (D126)', () => {
     const db = { DATABASE_URL: 'postgresql://localhost/sessiya' };
     expect(savolchiVersion(loadEnv(db))).toEqual({ latestVersion: '0.0.0', minVersion: '0.0.0', downloadUrl: null, sha256: null, releasedAt: null });
     const env = loadEnv({

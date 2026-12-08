@@ -13,11 +13,11 @@ export interface SubjectCard {
   semester: number;
   questionCount: number;
   hasAccess: boolean;
-  /** Free subject (price 0, D116): open to its own university or school, no code form */
+  /** Free subject (price 0, D124): open to its own university or school, no code form */
   isFree: boolean;
-  /** The subject belongs to a school (D111): then `programName` is its grade */
+  /** The subject belongs to a school (D119): then `programName` is its grade */
   isSchool: boolean;
-  /** In the user's own university or school: only these can start a Duel (D117) */
+  /** In the user's own university or school: only these can start a Duel (D125) */
   isOwn: boolean;
   /** Programme name; for a school subject the grade, e.g. "8-sinf" */
   programName: string;
@@ -106,7 +106,7 @@ export class CatalogService {
     });
     const hasAccess = !!row && (await this.access.hasAccess(userId, subjectId));
     const isListed = !!row && row.isPublished && row.programTerm.isActive && row.programTerm.program.isActive;
-    // A school subject is visible only inside its school, unless the user has access (D112)
+    // A school subject is visible only inside its school, unless the user has access (D120)
     const outside = !!row && !hasAccess && (await isOutsideSchool(this.prisma, userId, subjectId));
     if (!row || (!isListed && !hasAccess) || outside) throw new NotFoundException('Subject not found');
 

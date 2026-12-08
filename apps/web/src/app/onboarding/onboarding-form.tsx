@@ -16,7 +16,7 @@ const termLabel = (t: Term) => `${t.course}-kurs ${t.semester}-semestr`;
 
 type Errors = Partial<Record<'university' | 'program' | 'term' | 'name' | 'form', string>>;
 
-/** Who the user is (D113): a university student or a school pupil. Pupils pick school → grade. */
+/** Who the user is (D121): a university student or a school pupil. Pupils pick school → grade. */
 const KINDS: { kind: InstitutionKind; title: string; hint: string }[] = [
   { kind: 'UNIVERSITY', title: 'Talabaman', hint: 'Universitet, yo\'nalish, kurs' },
   { kind: 'SCHOOL', title: "Maktab o'quvchisiman", hint: 'Maktab va sinf' },
@@ -40,7 +40,7 @@ export default function OnboardingForm({
   universities: Institution[];
   redirectTo?: string;
 }) {
-  // The choice shows only once an admin has added a school (D113)
+  // The choice shows only once an admin has added a school (D121)
   const hasSchools = universities.some((u) => u.kind === 'SCHOOL');
   const [kind, setKind] = useState<InstitutionKind>('UNIVERSITY');
   const isSchool = kind === 'SCHOOL';
@@ -233,7 +233,7 @@ export default function OnboardingForm({
                         className={styles.year}
                         data-error={errors.program ? 'true' : undefined}
                         onClick={() => {
-                          // A grade has one hidden term (D111): choosing the grade chooses it
+                          // A grade has one hidden term (D119): choosing the grade chooses it
                           setProgram(g);
                           setTerm(g.terms[0] ?? null);
                           setErrors((e) => ({ ...e, program: undefined, term: undefined }));

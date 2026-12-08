@@ -1,5 +1,5 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
-// School section (D111–D116): free subjects open to their own institution, paid ones
+// School section (D119–D124): free subjects open to their own institution, paid ones
 // (any institution) need a purchase; school subjects are not found outside the school.
 import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { DbFixture } from '../../test/db-fixtures.js';
@@ -59,7 +59,7 @@ describe.skipIf(!url)('School section (database)', () => {
     }
   });
 
-  it('closes school subjects at once when the profile moves to a university (D112)', async () => {
+  it('closes school subjects at once when the profile moves to a university (D120)', async () => {
     const subject = await school.subject('Physics 9', 0, true);
     const pupil = await school.user();
     await school.profile(pupil.id);
@@ -74,7 +74,7 @@ describe.skipIf(!url)('School section (database)', () => {
     expect(await access.subjectIds(pupil.id)).not.toContain(subject.id);
   });
 
-  it('starts a Duel only in a subject of the creator\'s own institution (D117)', async () => {
+  it('starts a Duel only in a subject of the creator\'s own institution (D125)', async () => {
     const duels = new DuelService(school.prisma, access);
     const [schoolSubject, uniSubject] = await Promise.all([school.subject('Duel 8', 0, true), uni.subject('Duel uni', 30_000, true)]);
     const pupil = await school.user();

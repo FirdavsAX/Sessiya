@@ -22,7 +22,7 @@ const TEXT = {
 
 /**
  * Subjects whose questions this agent may fix (D108), or a teacher may write
- * questions for (D118). Adding or removing works at once and is written to
+ * questions for (D126). Adding or removing works at once and is written to
  * the journal by the API.
  */
 export default function QuestionSubjects({

@@ -48,7 +48,7 @@ export type PublishDecision =
   | "SKIPPED_DUPLICATE"
   | "SKIPPED_ERROR";
 
-/** What happened to one question of the file, by its `at` (D118). */
+/** What happened to one question of the file, by its `at` (D126). */
 export interface PublishItem {
   at: number;
   decision: PublishDecision;
@@ -61,7 +61,7 @@ export interface PublishResult extends ImportResult {
   items: PublishItem[];
 }
 
-/** Like ImportPreview, with the full question for an admin's review (D118). */
+/** Like ImportPreview, with the full question for an admin's review (D126). */
 export interface ImportReview extends Omit<ImportPreview, "questions"> {
   questions: {
     at: number;
@@ -135,7 +135,7 @@ export class QuestionImportService {
 
   /**
    * Publishes parsed questions inside the caller's transaction (admin import
-   * and a teacher's submission, D118). Locks the subject first: one import at
+   * and a teacher's submission, D126). Locks the subject first: one import at
    * a time per subject keeps question numbers gap-free (D70), and duplicates
    * are found against the bank as it is under the lock. `skip` are positions
    * the admin chose not to publish.
@@ -235,7 +235,7 @@ export class QuestionImportService {
   }
 
   /**
-   * Everything an admin needs to review a file (D118): full text, options
+   * Everything an admin needs to review a file (D126): full text, options
    * with correct marks and explanation, unlike the cut-down import preview.
    */
   async review(subjectId: string, file: UploadedImport): Promise<ImportReview> {

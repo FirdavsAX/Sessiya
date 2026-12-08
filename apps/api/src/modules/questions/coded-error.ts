@@ -4,7 +4,7 @@ type HttpExceptionClass = new (body?: string | object) => HttpException;
 
 /**
  * Nest's usual `{ statusCode, message, error }` body plus a stable `code` the
- * Savolchi desktop app reacts to (D118), e.g. `SUBMISSION_NOT_PENDING`.
+ * Savolchi desktop app reacts to (D126), e.g. `SUBMISSION_NOT_PENDING`.
  */
 export function withCode(
   Exception: HttpExceptionClass,

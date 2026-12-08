@@ -1,6 +1,6 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
 // Boots the whole API and calls it like the Sessiya Savolchi desktop app does
-// (D118): plain HTTP from Node, only the session cookie, no Origin header.
+// (D126): plain HTTP from Node, only the session cookie, no Origin header.
 import { randomUUID } from "node:crypto";
 import {
   StandardSchemaValidationPipe,
@@ -45,7 +45,7 @@ interface Body {
 const json = (questions: unknown[]) =>
   JSON.stringify({ format: "sessiya.questions.v1", questions });
 
-describe.skipIf(!url)("Teacher role and review queue over HTTP (D118)", () => {
+describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
   let app: INestApplication;
   let base: string;
   let f: DbFixture;

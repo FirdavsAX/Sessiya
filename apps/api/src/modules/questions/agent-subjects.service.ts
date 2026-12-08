@@ -9,9 +9,9 @@ import { subjectLabel, subjectLabelSelect } from "./subject-label.js";
 
 export interface AgentSubjectRow {
   subject: { id: string; name: string };
-  /** "Uni · Program · 1-kurs 2-semestr", or "Maktab · 110-maktab · 8-sinf" for a school subject (D115) */
+  /** "Uni · Program · 1-kurs 2-semestr", or "Maktab · 110-maktab · 8-sinf" for a school subject (D123) */
   label: string;
-  /** School subject (D111): fixed by agents like any other (D115) */
+  /** School subject (D119): fixed by agents like any other (D123) */
   isSchool: boolean;
   assignedAt: Date;
 }

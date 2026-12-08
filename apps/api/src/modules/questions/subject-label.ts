@@ -17,7 +17,7 @@ export const subjectLabelSelect = {
 
 type LabelSubject = Prisma.SubjectGetPayload<{ select: typeof subjectLabelSelect }>;
 
-/** "Uni · Program · 1-kurs 2-semestr", or "Maktab · 110-maktab · 8-sinf" for a school subject (D115). */
+/** "Uni · Program · 1-kurs 2-semestr", or "Maktab · 110-maktab · 8-sinf" for a school subject (D123). */
 export function subjectLabel({ programTerm: t }: Pick<LabelSubject, "programTerm">): {
   label: string;
   isSchool: boolean;

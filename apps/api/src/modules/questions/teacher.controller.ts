@@ -74,7 +74,7 @@ function download({ fileName, content }: SubmissionFile): StreamableFile {
 }
 
 /**
- * A teacher's side (D118), used by the Sessiya Savolchi desktop app: reads
+ * A teacher's side (D126), used by the Sessiya Savolchi desktop app: reads
  * questions of assigned subjects and submits files for review. Never imports,
  * publishes, archives or fixes. SUPER_ADMIN passes the role check too.
  */
@@ -184,7 +184,7 @@ export class TeacherController {
   }
 }
 
-/** Admin gives and takes back a teacher's subjects (D118), like an agent's (D108). */
+/** Admin gives and takes back a teacher's subjects (D126), like an agent's (D108). */
 @Controller("admin/teachers/:teacherId/subjects")
 @Roles("ADMIN")
 export class TeacherSubjectsAdminController {
@@ -216,7 +216,7 @@ export class TeacherSubjectsAdminController {
   }
 }
 
-/** The review queue (D118): an admin publishes a teacher's file (all or part) or rejects it. */
+/** The review queue (D126): an admin publishes a teacher's file (all or part) or rejects it. */
 @Controller("admin/submissions")
 @Roles("ADMIN")
 export class SubmissionsAdminController {

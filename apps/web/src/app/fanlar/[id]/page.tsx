@@ -94,7 +94,7 @@ function Opened({ subject, examActive }: { subject: SubjectView; examActive: boo
       <Title subject={subject} line={meta(subject.isSchool && subject.programName, `${subject.questionCount} savol`)} />
       <p className={styles.owned}>
         <Image src="/icons/check.svg" width={16} height={16} alt="" unoptimized />
-        {/* Free subject (D116): no code or price */}
+        {/* Free subject (D124): no code or price */}
         {subject.isFree ? 'Bepul · barcha rejimlar ochiq' : 'Sizda bor'}
       </p>
       <div className={styles.sectionHead}>

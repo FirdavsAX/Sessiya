@@ -20,7 +20,7 @@ const envSchema = z.object({
   WEB_URL: z.url().optional(),
   // Local test login without Telegram (P5). Only honoured when NODE_ENV=development.
   AUTH_DEV_LOGIN_ENABLED: z.stringbool().default(false),
-  // Sessiya Savolchi desktop app version notice (D118). All optional.
+  // Sessiya Savolchi desktop app version notice (D126). All optional.
   SAVOLCHI_LATEST_VERSION: z.string().regex(SEMVER).optional(),
   SAVOLCHI_MIN_VERSION: z.string().regex(SEMVER).optional(),
   SAVOLCHI_DOWNLOAD_URL: z.url().optional(),

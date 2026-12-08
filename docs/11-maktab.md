@@ -1,13 +1,13 @@
 # 11 — Maktab bo'limi (loyiha)
 
-> Holat: **`feature/maktab` branchida amalga oshirildi, Firdavs lokal sinovi kutilmoqda** (`main`ga merge qilinmagan, production'ga chiqmagan). Qarorlar D111–D115 (`01-decisions.md`, "Maktab bo'limi: qaror loyihalari"). Ochiq savollar MQ-2…MQ-4 (MQ-1: haqiqiy maktablar alohida).
+> Holat: **`feature/maktab` branchida amalga oshirildi, Firdavs lokal sinovi kutilmoqda** (`main`ga merge qilinmagan, production'ga chiqmagan). Qarorlar D119–D123 (`01-decisions.md`, "Maktab bo'limi: qaror loyihalari"). Ochiq savollar MQ-2…MQ-4 (MQ-1: haqiqiy maktablar alohida).
 > Mavjud dastur ustuvor: yangi jadval, yangi rol va yangi servis yo'q; mavjud ekranlar va komponentlar qayta ishlatiladi.
 
 ## 1. Nima bu
 
-Xayriya va marketing uchun bo'lim (fanlar bepul yoki pullik — admin hal qiladi, D116): maktab → sinf → fanlar ("English 8 Advanced", "English 8 for Certificate") → izohli testlar. Hamma test rejimlari, ball, reyting va duel universitet bo'limidagidek ishlaydi.
+Xayriya va marketing uchun bo'lim (fanlar bepul yoki pullik — admin hal qiladi, D124): maktab → sinf → fanlar ("English 8 Advanced", "English 8 for Certificate") → izohli testlar. Hamma test rejimlari, ball, reyting va duel universitet bo'limidagidek ishlaydi.
 
-## 2. Tuzilma (D111)
+## 2. Tuzilma (D119)
 
 | Universitet | Maktab | Izoh |
 |---|---|---|
@@ -21,11 +21,11 @@ Migratsiya (MQ-2, ruxsatdan keyin): `InstitutionKind` enum, `universities.kind N
 
 ## 3. Kim nima qiladi
 
-| | O'quvchi (D113) | Admin (D114) | Agent (D115) |
+| | O'quvchi (D121) | Admin (D122) | Agent (D123) |
 |---|---|---|---|
 | Ro'yxatdan o'tish | Onboarding: "Maktab o'quvchisiman" → maktab → sinf | — | — |
 | Fanlar | O'z maktabi fanlari, o'z sinfi birinchi; bepul yoki pullik | Maktab, sinf, fan, import, savollar | — |
-| Kirish | Hisoblanadi (D112), qator yozilmaydi | Kod/grant/qaytarish rad etiladi | Kod va sotuv yo'q |
+| Kirish | Hisoblanadi (D120), qator yozilmaydi | Kod/grant/qaytarish rad etiladi | Kod va sotuv yo'q |
 | Savollarni tuzatish | — | Ha (D53, D109) | Faqat biriktirilgan maktab fanlarida (D108) |
 | Reyting, duel | O'z maktabi ichida (MQ-3) | — | — |
 
@@ -47,7 +47,7 @@ Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba
 |---|---|---|---|
 | M·10 | Muassasa qo'shish (sheet) | A·02 + sheet | Tur segmenti: Universitet / Maktab |
 | M·11 | Maktab sahifasi | A·03 | Facts kartasida "Turi: Maktab"; "Sinflar" akkordeoni, "+ Sinf qo'shish"; semestr qatorlari yo'q |
-| M·12 | Maktab fanini qo'shish (sheet) | A·06 | "Bepul / Pullik" tanlovi, pullik kamida 2 000 so'm (D116) |
+| M·12 | Maktab fanini qo'shish (sheet) | A·06 | "Bepul / Pullik" tanlovi, pullik kamida 2 000 so'm (D124) |
 | M·13 | Fanlar ro'yxati | A·05 | Fan nomi qidiruvi, tur filtri, muassasa → sinf/yo'nalish → semestr tanlovlari |
 
 ### Agent
@@ -61,6 +61,6 @@ Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba
 2. Lokal bazaga migratsiya: `pnpm db:migrate` (yangi `20261208000000_school_section`, faqat qo'shimcha).
 3. `pnpm dev`, dev login bilan admin sifatida kiring → **Universitetlar va maktablar** → "+ Qo'shish" → Turi: Maktab, faol qiling.
 4. Maktab sahifasida "+ Sinf" (masalan "8-sinf") → "+ Fan qo'shish" (narx yo'q) → savollarni import qiling va nashr qiling.
-5. Boshqa dev foydalanuvchi bilan kiring → onboarding'da "Maktab o'quvchisiman" → maktab → sinf → bosh sahifada maktab fanlari. Duel sahifasida faqat o'z maktabi fanlari (D117).
+5. Boshqa dev foydalanuvchi bilan kiring → onboarding'da "Maktab o'quvchisiman" → maktab → sinf → bosh sahifada maktab fanlari. Duel sahifasida faqat o'z maktabi fanlari (D125).
 
 Figma "04 · Maktab" hali chizilmagan (Figma ulanishi kutilmoqda); web hozircha mavjud komponentlardan yig'ilgan.

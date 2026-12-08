@@ -42,7 +42,7 @@ Telegram webhook `localhost` ga yetib kelmaydi. Faqat `NODE_ENV=development` va 
 
 ## 4. Rollar ✅ (D20, D104)
 
-`STUDENT`, `AGENT`, `TEACHER`, `ADMIN`, `SUPER_ADMIN`. `AGENT`: sotuv vakili, admin emas: admin panelga kira olmaydi, o'z paneli `/agent` (D104, savol tuzatish D108). `TEACHER` (O'qituvchi): admin biriktirgan fanlar uchun Sessiya Savolchi ilovasida savol yozadi va tekshiruvga yuboradi, admin panel va agent paneliga kira olmaydi; har qanday admin talabani o'qituvchi qiladi va o'qituvchilikdan oladi (D118). Har qanday admin talabani agent qiladi va agentlikdan oladi. Endpoint'lar rol bilan himoyalanadi; `SUPER_ADMIN` hamma narsaga kira oladi. Birinchi `SUPER_ADMIN` (Firdavs) server buyrug'i orqali tayinlanadi, keyingi adminlarni panelning "Foydalanuvchilar" sahifasida tayinlash mumkin: har qanday admin talabani admin qiladi, adminlikdan olishni faqat `SUPER_ADMIN` qiladi (D67).
+`STUDENT`, `AGENT`, `TEACHER`, `ADMIN`, `SUPER_ADMIN`. `AGENT`: sotuv vakili, admin emas: admin panelga kira olmaydi, o'z paneli `/agent` (D104, savol tuzatish D108). `TEACHER` (O'qituvchi): admin biriktirgan fanlar uchun Sessiya Savolchi ilovasida savol yozadi va tekshiruvga yuboradi, admin panel va agent paneliga kira olmaydi; har qanday admin talabani o'qituvchi qiladi va o'qituvchilikdan oladi (D126). Har qanday admin talabani agent qiladi va agentlikdan oladi. Endpoint'lar rol bilan himoyalanadi; `SUPER_ADMIN` hamma narsaga kira oladi. Birinchi `SUPER_ADMIN` (Firdavs) server buyrug'i orqali tayinlanadi, keyingi adminlarni panelning "Foydalanuvchilar" sahifasida tayinlash mumkin: har qanday admin talabani admin qiladi, adminlikdan olishni faqat `SUPER_ADMIN` qiladi (D67).
 
 ## 5. Talaba profili ✅ (D33, D34)
 

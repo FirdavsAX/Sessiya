@@ -17,7 +17,7 @@ const KIND_FILTERS = [
 ] as const;
 const EMPTY: Draft = { name: '', city: '', slug: '' };
 
-/** Figma A·02: list of universities and schools (D114); a new one is added in a sheet. */
+/** Figma A·02: list of universities and schools (D122); a new one is added in a sheet. */
 export default function UniversitiesAdmin() {
   const router = useRouter();
   const [list, setList] = useState<University[] | null>(null);
@@ -96,7 +96,7 @@ export function UniversityForm({
 }: {
   initial?: Draft;
   submitLabel: string;
-  /** Creating: choose university or school (D114). The kind cannot be changed later */
+  /** Creating: choose university or school (D122). The kind cannot be changed later */
   withKind?: boolean;
   onSubmit: (d: Draft & { kind?: Kind }) => Promise<{ ok: true; data: University } | { ok: false; error: string }>;
   onDone: (u: University) => void;

@@ -24,7 +24,7 @@ import {
 import { subjectLabel, subjectLabelSelect } from "./subject-label.js";
 import { TeacherSubjectsService } from "./teacher-subjects.service.js";
 
-/** At most this many PENDING submissions per teacher (D118). */
+/** At most this many PENDING submissions per teacher (D126). */
 export const MAX_PENDING = 20;
 const PAGE_SIZE = 50;
 
@@ -183,7 +183,7 @@ const notPending = () =>
   );
 
 /**
- * Teachers' questions files and the admin review queue (D118). A file is kept
+ * Teachers' questions files and the admin review queue (D126). A file is kept
  * exactly as sent; nothing enters `questions` until an admin publishes it,
  * and publishing is the import (D69): questions are published at once, with
  * gap-free numbers (D70) and the teacher as their author.

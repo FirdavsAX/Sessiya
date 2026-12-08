@@ -15,7 +15,7 @@ export type Me = {
 
 export type Option = { id: string; name: string };
 
-/** University or school (D111). */
+/** University or school (D119). */
 export type InstitutionKind = 'UNIVERSITY' | 'SCHOOL';
 export type Institution = Option & { city: string; kind: InstitutionKind };
 
@@ -39,7 +39,7 @@ export function getMe(): Promise<Me | null> {
 }
 
 export type ProfileView = {
-  /** The pupil's school when `kind` is SCHOOL (D113): then `program` is the grade and the term is hidden */
+  /** The pupil's school when `kind` is SCHOOL (D121): then `program` is the grade and the term is hidden */
   university: Institution;
   program: Option;
   term: { id: string; course: number; semester: number };

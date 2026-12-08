@@ -352,7 +352,7 @@ function Journal({ card }: { card: UserCard }) {
   );
 }
 
-/** Role changes the API allows (D67, D104, D118); taking admin away is the super admin's. */
+/** Role changes the API allows (D67, D104, D126); taking admin away is the super admin's. */
 type ManagedRole = "STUDENT" | "AGENT" | "TEACHER" | "ADMIN";
 const ROLE_ACTIONS: Record<ManagedRole, { to: ManagedRole; label: string }[]> = {
   STUDENT: [
@@ -410,7 +410,7 @@ function GrantForm({ userId, preset, onDone }: { userId: string; preset?: string
     let active = true;
     void adminApi<SubjectOption[]>("/subjects").then((r) => {
       if (!active) return;
-      // School subjects are free: no codes or grants (D112)
+      // School subjects are free: no codes or grants (D120)
       if (r.ok) setSubjects(r.data.filter((s) => !s.isFree));
       else setError(r.error);
     });

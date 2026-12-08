@@ -10,7 +10,7 @@ import { logAdminAction } from "../access/admin-journal.js";
 import { withCode } from "./coded-error.js";
 import { subjectLabel, subjectLabelSelect } from "./subject-label.js";
 
-/** Same shape as AgentSubjectRow, plus the live bank size and the archive mark (D118). */
+/** Same shape as AgentSubjectRow, plus the live bank size and the archive mark (D126). */
 export interface TeacherSubjectRow {
   subject: { id: string; name: string };
   label: string;
@@ -23,7 +23,7 @@ export interface TeacherSubjectRow {
 }
 
 /**
- * Subjects a teacher may write questions for (D118), like an agent's (D108).
+ * Subjects a teacher may write questions for (D126), like an agent's (D108).
  * Assigning and removing are admin actions, written to the journal; removing
  * takes the right away at once.
  */

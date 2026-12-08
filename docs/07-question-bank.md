@@ -111,7 +111,7 @@ Qoidalar:
 
 Savol matni va variantlar **normallashtiriladi**: kichik harfga o'tkaziladi, ortiqcha bo'shliqlar olib tashlanadi, `o'`, `o‘`, `oʻ`, `g'` kabi belgilar bitta shaklga keltiriladi, variantlar tartibi hisobga olinmaydi. Natijaning xeshi bir xil bo'lsa — dublikat. `ARCHIVED` savollar hisobga olinmaydi (D53). Dublikat avtomatik o'chirilmaydi, admin qaror qiladi.
 
-### O'qituvchi fayllari: tekshiruv navbati ✅ (D118)
+### O'qituvchi fayllari: tekshiruv navbati ✅ (D126)
 
 1. O'qituvchi (`TEACHER`) Sessiya Savolchi ilovasida biriktirilgan fan uchun savollar yozadi va JSON faylni **tekshiruvga yuboradi**. Oldindan ko'rish admin import ko'rinishi bilan bir xil.
 2. Fayl `question_submissions` da yuborilganicha saqlanadi (`PENDING`). Butun fayl xatosi yoki birorta ham to'g'ri savol yo'qligi rad etiladi; ayrim buzuq savollar qoladi va nashrda o'tkazib yuboriladi.

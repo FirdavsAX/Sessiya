@@ -78,7 +78,7 @@ export default function SubjectsAdmin({
   const programList =
     programs && programs.for === query.university ? programs.list : null;
   const program = programList?.find((p) => p.id === query.program);
-  // A school grade has one hidden term (D111): choosing the grade chooses it
+  // A school grade has one hidden term (D119): choosing the grade chooses it
   const isSchool =
     universities?.find((u) => u.id === query.university)?.kind === "SCHOOL";
   const term = isSchool

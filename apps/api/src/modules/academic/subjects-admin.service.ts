@@ -38,7 +38,7 @@ const subjectFields = z.object({
   name,
   code: optionalText(30),
   description: optionalText(2000),
-  /** Whole so'm: 0 = free, otherwise at least 2 000 (D116), for any institution */
+  /** Whole so'm: 0 = free, otherwise at least 2 000 (D124), for any institution */
   priceAmount: z
     .number()
     .int()
@@ -127,7 +127,7 @@ export type SubjectOption = {
   code: string | null;
   priceAmount: number;
   place: string;
-  /** Free subject (price 0, D116): pickers for codes and grants leave it out */
+  /** Free subject (price 0, D124): pickers for codes and grants leave it out */
   isFree: boolean;
 };
 

@@ -206,7 +206,7 @@ export class DuelService {
 
   async create(userId: string, subjectId: string, now = new Date()): Promise<{ id: string; inviteCode: string; inviteExpiresAt: Date }> {
     await this.assertCanPlay(userId, subjectId);
-    // D117: a Duel is created only in a subject of the creator's own university or school
+    // D125: a Duel is created only in a subject of the creator's own university or school
     if (!(await isOwnInstitution(this.prisma, userId, subjectId)))
       throw new UnprocessableEntityException("Duel faqat o'z universitetingiz yoki maktabingiz fani bo'yicha");
     const published = await this.prisma.question.count({ where: { subjectId, status: 'PUBLISHED' } });

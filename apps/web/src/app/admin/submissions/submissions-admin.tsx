@@ -29,7 +29,7 @@ const TONE: Record<SubmissionStatus, "on" | "off" | "danger" | "accent"> = {
 };
 
 /**
- * D118: files teachers sent from Sessiya Savolchi. Pending ones oldest first;
+ * D126: files teachers sent from Sessiya Savolchi. Pending ones oldest first;
  * a row opens the review (same layout as the import page).
  */
 export default function SubmissionsAdmin() {

@@ -23,7 +23,7 @@ export default function SubjectsPage({ searchParams }: PageProps<'/'>) {
 
 async function Subjects({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const [{ tab }, profile] = await Promise.all([searchParams, getProfile()]);
-  // School pupil (D113): every subject is free, so one list instead of "Mening fanlarim / Katalog"
+  // School pupil (D121): every subject is free, so one list instead of "Mening fanlarim / Katalog"
   if (profile?.university.kind === 'SCHOOL') return <SchoolSubjects school={profile.university.name} grade={profile.program.name} />;
   // Fetch only what the tab needs; with no tab, "my subjects" decides the start tab.
   const mine = tab === 'katalog' ? [] : await getMySubjects();

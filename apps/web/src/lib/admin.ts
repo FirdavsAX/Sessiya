@@ -5,7 +5,7 @@ export type University = {
   slug: string;
   name: string;
   city: string;
-  /** D111: chosen when created, never changed */
+  /** D119: chosen when created, never changed */
   kind: "UNIVERSITY" | "SCHOOL";
   isActive: boolean;
 };
@@ -165,7 +165,7 @@ export const subjectsHref = (q: {
   term: string;
 }) => `/admin/subjects?${new URLSearchParams(q).toString()}`;
 
-/** D116: a subject is free (0) or paid with at least 2 000 so'm; the API checks it too. */
+/** D124: a subject is free (0) or paid with at least 2 000 so'm; the API checks it too. */
 export const MIN_PAID_PRICE = 2000;
 /** Parses the price input: "" or anything not a whole number is null. */
 export const parsePrice = (text: string): number | null =>
@@ -260,7 +260,7 @@ export type SubjectOption = {
   code: string | null;
   priceAmount: number;
   place: string;
-  /** Free subject (price 0, D116): left out of code and grant pickers */
+  /** Free subject (price 0, D124): left out of code and grant pickers */
   isFree: boolean;
 };
 export type AdminCode = {
@@ -403,11 +403,11 @@ export type AdminQuestion = {
 export type AgentSubjectRow = {
   subject: { id: string; name: string };
   label: string;
-  /** School subject (D115): fixed like any other */
+  /** School subject (D123): fixed like any other */
   isSchool: boolean;
   assignedAt: string;
 };
-/** A teacher's subject (D118): the agent row plus the archive mark and the live bank size. */
+/** A teacher's subject (D126): the agent row plus the archive mark and the live bank size. */
 export type TeacherSubjectRow = AgentSubjectRow & { archived: boolean; liveQuestionCount: number };
 export type QuestionPage = {
   items: AdminQuestion[];
@@ -431,7 +431,7 @@ export type ImportPreview = {
     duplicate: boolean;
   }[];
 };
-/** Teachers' files waiting for review (D118). */
+/** Teachers' files waiting for review (D126). */
 export type SubmissionStatus = "PENDING" | "PUBLISHED" | "PARTIALLY_PUBLISHED" | "REJECTED" | "WITHDRAWN";
 export type ReviewDecision = "PUBLISHED" | "SKIPPED_BY_ADMIN" | "SKIPPED_DUPLICATE" | "SKIPPED_ERROR";
 export type SubmissionRow = {

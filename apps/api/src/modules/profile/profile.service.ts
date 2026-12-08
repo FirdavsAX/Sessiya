@@ -18,7 +18,7 @@ export interface Option {
   name: string;
 }
 
-/** University or school (D111); the onboarding form splits the list by kind. */
+/** University or school (D119); the onboarding form splits the list by kind. */
 export interface InstitutionOption extends Option {
   city: string;
   kind: InstitutionKind;

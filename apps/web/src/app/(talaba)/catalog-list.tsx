@@ -10,7 +10,7 @@ import styles from '../student.module.css';
 const ALL = '';
 
 /**
- * Catalog rows with a name search (Figma S·02). For a school pupil (D113) `myGrade`
+ * Catalog rows with a name search (Figma S·02). For a school pupil (D121) `myGrade`
  * adds grade chips: the pupil's own grade first and chosen, other grades stay open.
  */
 export default function CatalogList({ subjects, myGrade }: { subjects: SubjectCard[]; myGrade?: string }) {

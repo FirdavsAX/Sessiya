@@ -139,7 +139,7 @@ export class UsersAdminService {
         // Question rights go with the role; a new agent role starts with none (D108).
         await tx.agentSubject.deleteMany({ where: { agentId: id } });
       }
-      // A teacher's subjects go with the role, and pending submissions are withdrawn (D118).
+      // A teacher's subjects go with the role, and pending submissions are withdrawn (D126).
       if (target.role === 'TEACHER') {
         const rows = await tx.teacherSubject.findMany({ where: { teacherId: id }, select: { subjectId: true } });
         await tx.teacherSubject.deleteMany({ where: { teacherId: id } });

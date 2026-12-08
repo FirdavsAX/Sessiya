@@ -38,7 +38,7 @@ export default function CodesAdmin() {
     let active = true;
     void adminApi<SubjectOption[]>("/subjects").then((r) => {
       if (!active) return;
-      // School subjects are free: no codes or grants (D112)
+      // School subjects are free: no codes or grants (D120)
       if (r.ok) setSubjects(r.data.filter((s) => !s.isFree));
       else setError(r.error);
     });

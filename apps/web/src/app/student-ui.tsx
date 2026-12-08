@@ -38,7 +38,7 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
             </Link>
           )}
           {me.role === 'TEACHER' && (
-            // D118: a teacher writes questions in the desktop app; the site stays the student view.
+            // D126: a teacher writes questions in the desktop app; the site stays the student view.
             <p className={styles.menuNote}>
               Siz o&apos;qituvchisiz. Savollarni Sessiya Savolchi ilovasida yozing va tekshiruvga yuboring.
             </p>

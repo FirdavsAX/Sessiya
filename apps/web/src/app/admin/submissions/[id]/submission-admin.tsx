@@ -38,7 +38,7 @@ const toggle = (set: Set<number>, at: number) => {
 };
 
 /**
- * D118: one teacher file, read again against the current bank, in the import
+ * D126: one teacher file, read again against the current bank, in the import
  * page's layout. The admin unticks questions to skip, ticks duplicates to
  * include, writes comments, then publishes (at once, cannot be undone) or
  * rejects with a comment.

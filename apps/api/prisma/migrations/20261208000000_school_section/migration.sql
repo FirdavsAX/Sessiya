@@ -1,4 +1,4 @@
--- School section (D111): a university row can be a school; school subjects are free.
+-- School section (D119): a university row can be a school; school subjects are free.
 -- Additive and backward compatible: existing rows stay universities with their prices.
 
 CREATE TYPE "InstitutionKind" AS ENUM ('UNIVERSITY', 'SCHOOL');

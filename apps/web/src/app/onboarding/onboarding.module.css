@@ -362,7 +362,7 @@
 }
 
 
-/* D113: "Kimsiz?" — university student or school pupil */
+/* D121: "Kimsiz?" — university student or school pupil */
 .kinds {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

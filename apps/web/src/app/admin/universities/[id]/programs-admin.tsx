@@ -65,7 +65,7 @@ export default function ProgramsAdmin({
   const [addingProgram, setAddingProgram] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // School (D114): programmes are grades, each with one hidden term; subjects are free
+  // School (D122): programmes are grades, each with one hidden term; subjects are free
   const school = university?.kind === "SCHOOL";
 
   async function saveUniversity(patch: Partial<University>) {
@@ -354,7 +354,7 @@ function TermRow({
   onChange,
 }: {
   term: Term;
-  /** School grade (D111): the term is hidden, so no label, edit or switch of its own */
+  /** School grade (D119): the term is hidden, so no label, edit or switch of its own */
   school: boolean;
   gradeName: string;
   subjects: string;

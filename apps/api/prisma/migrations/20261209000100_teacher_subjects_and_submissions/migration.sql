@@ -1,4 +1,4 @@
--- Teachers' subjects and the review queue (D118).
+-- Teachers' subjects and the review queue (D126).
 
 -- CreateEnum
 CREATE TYPE "SubmissionStatus" AS ENUM ('PENDING', 'PUBLISHED', 'PARTIALLY_PUBLISHED', 'REJECTED', 'WITHDRAWN');
@@ -85,7 +85,7 @@ ALTER TABLE "question_submissions" ADD CONSTRAINT "question_submissions_teacher_
 -- AddForeignKey
 ALTER TABLE "question_submissions" ADD CONSTRAINT "question_submissions_reviewed_by_id_fkey" FOREIGN KEY ("reviewed_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- Limits (D69, D118)
+-- Limits (D69, D126)
 ALTER TABLE "question_submissions" ADD CONSTRAINT "question_submissions_content_size" CHECK (octet_length("content") <= 10485760);
 ALTER TABLE "question_submissions" ADD CONSTRAINT "question_submissions_question_count" CHECK ("question_count" BETWEEN 1 AND 5000);
 ALTER TABLE "question_submissions" ADD CONSTRAINT "question_submissions_title_length" CHECK (char_length("title") <= 200);

@@ -13,7 +13,7 @@ export const createUniversitySchema = z.object({
     .max(60),
   name,
   city: z.string().trim().min(1).max(100),
-  /** D111/D114: chosen once when the institution is created, never changed */
+  /** D119/D122: chosen once when the institution is created, never changed */
   kind: z.enum(["UNIVERSITY", "SCHOOL"]).optional(),
   isActive: z.boolean().optional(),
 });
@@ -35,7 +35,7 @@ export const createTermSchema = z.object({
 });
 export const updateTermSchema = createTermSchema.partial();
 
-/** The one hidden term of a school grade (D111): course 1–7 CHECK stays as it is. */
+/** The one hidden term of a school grade (D119): course 1–7 CHECK stays as it is. */
 const SCHOOL_TERM = { course: 1, semester: 1 } as const;
 
 export type CreateUniversity = z.infer<typeof createUniversitySchema>;
@@ -151,7 +151,7 @@ export class AcademicAdminService {
     return rows.map(toProgram);
   }
 
-  /** In a school a programme is a grade and gets its one hidden term at once (D111). */
+  /** In a school a programme is a grade and gets its one hidden term at once (D119). */
   async createProgram(
     universityId: string,
     input: CreateProgram,
@@ -204,7 +204,7 @@ export class AcademicAdminService {
   }
 
   async updateTerm(id: string, input: UpdateTerm): Promise<AdminTerm> {
-    // A school grade's hidden term keeps 1-kurs 1-semestr (D111)
+    // A school grade's hidden term keeps 1-kurs 1-semestr (D119)
     if (input.course !== undefined || input.semester !== undefined) {
       const term = await this.prisma.programTerm
         .findUniqueOrThrow({
