@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { DesktopModule } from "../desktop/desktop.module.js";
 import { QuestionImportService } from "./question-import.service.js";
 import { AgentSubjectsService } from "./agent-subjects.service.js";
 import {
@@ -16,6 +17,7 @@ import {
 import { TeacherSubjectsService } from "./teacher-subjects.service.js";
 
 @Module({
+  imports: [DesktopModule],
   controllers: [
     QuestionsAdminController,
     AgentQuestionsController,

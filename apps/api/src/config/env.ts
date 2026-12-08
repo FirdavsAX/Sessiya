@@ -34,6 +34,11 @@ const envSchema = z.object({
   SAVOLCHI_DOWNLOAD_URL: z.url().optional(),
   SAVOLCHI_SHA256: z.string().regex(/^[a-f0-9]{64}$/i).optional(),
   SAVOLCHI_RELEASED_AT: z.iso.datetime({ offset: true }).optional(),
+  // Savolchi setup codes (D127): secret key for the code hashes (32+ random
+  // characters, e.g. `openssl rand -base64 32`). Without it in production the
+  // desktop code routes answer 503. Never logged.
+  SAVOLCHI_CODE_PEPPER: z.string().min(32).optional(),
+  SAVOLCHI_CODE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -93,4 +98,12 @@ export function savolchiVersion(env: Env): SavolchiVersion {
     sha256: env.SAVOLCHI_SHA256?.toLowerCase() ?? null,
     releasedAt: env.SAVOLCHI_RELEASED_AT ?? null,
   };
+}
+
+/** Only for development and tests: a fixed key, so local codes work without setup. */
+const DEV_CODE_PEPPER = 'dev-only-savolchi-code-pepper-not-secret';
+
+/** The key for setup-code hashes (D127), or null in production when it is not set. */
+export function savolchiCodePepper(env: Env): string | null {
+  return env.SAVOLCHI_CODE_PEPPER ?? (env.NODE_ENV === 'production' ? null : DEV_CODE_PEPPER);
 }

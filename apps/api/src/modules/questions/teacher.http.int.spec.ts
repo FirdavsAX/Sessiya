@@ -9,6 +9,7 @@ import {
 import { NestFactory } from "@nestjs/core";
 import { DbFixture } from "../../test/db-fixtures.js";
 import { SessionsService } from "../auth/sessions.service.js";
+import { DesktopAccessService } from "../desktop/desktop-access.service.js";
 import { MAX_PENDING } from "./submissions.service.js";
 
 const url = process.env.TEST_DATABASE_URL;
@@ -50,6 +51,8 @@ describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
   let base: string;
   let f: DbFixture;
   const cookie: Record<string, string> = {};
+  /** Activation tokens of the PCs activated for the teacher-route callers (D127) */
+  const activation: Record<string, string> = {};
   const ids: Record<string, string> = {};
   let subjectId: string;
   let otherSubjectId: string;
@@ -63,6 +66,7 @@ describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
   ): Promise<{ status: number; body: Body & Body[]; headers: Headers }> {
     const headers: Record<string, string> = {};
     if (who) headers.cookie = `__Host-sid=${cookie[who]}`;
+    if (who && activation[who]) headers["x-savolchi-activation"] = activation[who];
     let payload: BodyInit | undefined;
     if (body instanceof FormData) payload = body;
     else if (body !== undefined) {
@@ -115,6 +119,14 @@ describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
     const t2 = await f.user("TEACHER", "teacher2");
     ids.TEACHER2 = t2.id;
     cookie.TEACHER2 = (await sessions.create(t2.id, {})).token;
+
+    // Teacher routes need an activated Savolchi PC (D127)
+    const desktop = app.get(DesktopAccessService);
+    for (const who of ["TEACHER", "TEACHER2", "SUPER_ADMIN"]) {
+      const user = await f.prisma.user.findUniqueOrThrow({ where: { id: ids[who] } });
+      const { code } = await desktop.issue({ id: ids.SUPER_ADMIN, role: "SUPER_ADMIN" }, user.id, {});
+      activation[who] = (await desktop.activate(user, { code, deviceId: randomUUID() }, {})).activationToken;
+    }
 
     subjectId = (await f.subject("Fizika")).id;
     otherSubjectId = (await f.subject("Kimyo")).id;

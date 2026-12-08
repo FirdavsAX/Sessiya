@@ -4,6 +4,7 @@ import type { Prisma, User, UserRole } from '../../generated/prisma/client.js';
 import { notFound } from '../../prisma/prisma-errors.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { logAdminAction } from '../access/admin-journal.js';
+import { revokeDesktopAccess } from '../desktop/desktop-access.service.js';
 
 export const listUsersSchema = z.object({
   q: z.string().trim().max(100).optional(),
@@ -158,6 +159,8 @@ export class UsersAdminService {
           data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
         });
       }
+      // A student keeps no Savolchi code or activated PC (D127).
+      if (role === 'STUDENT') await revokeDesktopAccess(tx, id, actor.id);
       const user = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
       await logAdminAction(tx, {
         adminId: actor.id,
@@ -198,6 +201,7 @@ export class UsersAdminService {
         data: { status: 'DELETED', displayName: DELETED_NAME, telegramUsername: null, avatarUrl: null, telegramId: null },
         select: userSelect,
       });
+      await revokeDesktopAccess(tx, id, actor.id, now);
       await tx.session.updateMany({
         where: { userId: id, revokedAt: null },
         data: { revokedAt: now, revokeReason: 'USER_DELETED' },
@@ -214,6 +218,7 @@ export class UsersAdminService {
     return this.prisma.$transaction(async (tx) => {
       const now = new Date();
       const user = await tx.user.update({ where: { id }, data: { status: 'BLOCKED' }, select: userSelect });
+      await revokeDesktopAccess(tx, id, actor.id, now);
       await tx.session.updateMany({
         where: { userId: id, revokedAt: null },
         data: { revokedAt: now, revokeReason: 'USER_BLOCKED' },

@@ -13,12 +13,14 @@ import {
   Res,
   StreamableFile,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
 import type { Response } from "express";
 import { CurrentAuth } from "../auth/auth.guard.js";
 import { Roles } from "../auth/roles.decorator.js";
+import { DesktopActivationGuard } from "../desktop/desktop-activation.guard.js";
 import type { AuthContext } from "../auth/sessions.service.js";
 import { MAX_FILE_BYTES } from "./import/parsed-question.js";
 import type { ImportPreview, UploadedImport } from "./question-import.service.js";
@@ -76,10 +78,13 @@ function download({ fileName, content }: SubmissionFile): StreamableFile {
 /**
  * A teacher's side (D126), used by the Sessiya Savolchi desktop app: reads
  * questions of assigned subjects and submits files for review. Never imports,
- * publishes, archives or fixes. SUPER_ADMIN passes the role check too.
+ * publishes, archives or fixes. SUPER_ADMIN passes the role check too, but
+ * like everyone needs an activated PC (D127).
  */
 @Controller("teacher")
 @Roles("TEACHER")
+// Only from an activated Savolchi PC (D127)
+@UseGuards(DesktopActivationGuard)
 export class TeacherController {
   constructor(
     private readonly subjects: TeacherSubjectsService,

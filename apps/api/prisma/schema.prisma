@@ -59,36 +59,42 @@ model User {
   createdAt        DateTime   @default(now()) @map("created_at")
   updatedAt        DateTime   @updatedAt @map("updated_at")
 
-  sessions          Session[]
-  profile           StudentProfile?
-  telegramLogins    TelegramLoginRequest[]
-  purchases         Purchase[]             @relation("PurchaseUser")
-  subjectAccess     SubjectAccess[]
-  adminActions      AdminAction[]          @relation("AdminActionAdmin")
-  actionsAbout      AdminAction[]          @relation("AdminActionTargetUser")
-  codesCreated      ActivationCode[]       @relation("CodeCreatedBy")
-  codesRedeemed     ActivationCode[]       @relation("CodeRedeemedBy")
-  codesRevoked      ActivationCode[]       @relation("CodeRevokedBy")
-  codesAssigned     ActivationCode[]       @relation("CodeAgent")
-  agentSales        AgentSale[]            @relation("SaleAgent")
-  purchasedSales    AgentSale[]            @relation("SaleCustomer")
-  salesCancelled    AgentSale[]            @relation("SaleCancelledBy")
-  handovers         AgentHandover[]        @relation("HandoverAgent")
-  handoversReceived AgentHandover[]        @relation("HandoverReceivedBy")
-  agentSubjects     AgentSubject[]         @relation("AgentSubjectAgent")
-  agentSubjectsSet  AgentSubject[]         @relation("AgentSubjectAssignedBy")
-  questionsCreated  Question[]             @relation("QuestionAuthor")
-  teacherSubjects     TeacherSubject[]     @relation("TeacherSubjectTeacher")
-  teacherSubjectsSet  TeacherSubject[]     @relation("TeacherSubjectAssignedBy")
-  submissions         QuestionSubmission[] @relation("SubmissionTeacher")
-  submissionsReviewed QuestionSubmission[] @relation("SubmissionReviewer")
-  purchasesMade     Purchase[]             @relation("PurchaseCreatedBy")
-  refunds           Purchase[]             @relation("PurchaseRefundedBy")
-  attempts          TestAttempt[]
-  practiceSummaries PracticeSummary[]
-  duelsCreated      Duel[]                 @relation("DuelCreator")
-  duelsJoined       Duel[]                 @relation("DuelOpponent")
-  duelAnswers       DuelAnswer[]
+  sessions                  Session[]
+  profile                   StudentProfile?
+  telegramLogins            TelegramLoginRequest[]
+  purchases                 Purchase[]             @relation("PurchaseUser")
+  subjectAccess             SubjectAccess[]
+  adminActions              AdminAction[]          @relation("AdminActionAdmin")
+  actionsAbout              AdminAction[]          @relation("AdminActionTargetUser")
+  codesCreated              ActivationCode[]       @relation("CodeCreatedBy")
+  codesRedeemed             ActivationCode[]       @relation("CodeRedeemedBy")
+  codesRevoked              ActivationCode[]       @relation("CodeRevokedBy")
+  codesAssigned             ActivationCode[]       @relation("CodeAgent")
+  agentSales                AgentSale[]            @relation("SaleAgent")
+  purchasedSales            AgentSale[]            @relation("SaleCustomer")
+  salesCancelled            AgentSale[]            @relation("SaleCancelledBy")
+  handovers                 AgentHandover[]        @relation("HandoverAgent")
+  handoversReceived         AgentHandover[]        @relation("HandoverReceivedBy")
+  agentSubjects             AgentSubject[]         @relation("AgentSubjectAgent")
+  agentSubjectsSet          AgentSubject[]         @relation("AgentSubjectAssignedBy")
+  questionsCreated          Question[]             @relation("QuestionAuthor")
+  teacherSubjects           TeacherSubject[]       @relation("TeacherSubjectTeacher")
+  teacherSubjectsSet        TeacherSubject[]       @relation("TeacherSubjectAssignedBy")
+  submissions               QuestionSubmission[]   @relation("SubmissionTeacher")
+  submissionsReviewed       QuestionSubmission[]   @relation("SubmissionReviewer")
+  desktopCodes              DesktopSetupCode[]     @relation("DesktopSetupCodeUser")
+  desktopCodesCreated       DesktopSetupCode[]     @relation("DesktopSetupCodeCreatedBy")
+  desktopCodesRevoked       DesktopSetupCode[]     @relation("DesktopSetupCodeRevokedBy")
+  desktopActivations        DesktopActivation[]    @relation("DesktopActivationUser")
+  desktopActivationsRevoked DesktopActivation[]    @relation("DesktopActivationRevokedBy")
+  desktopAuthEvents         DesktopAuthEvent[]
+  purchasesMade             Purchase[]             @relation("PurchaseCreatedBy")
+  refunds                   Purchase[]             @relation("PurchaseRefundedBy")
+  attempts                  TestAttempt[]
+  practiceSummaries         PracticeSummary[]
+  duelsCreated              Duel[]                 @relation("DuelCreator")
+  duelsJoined               Duel[]                 @relation("DuelOpponent")
+  duelAnswers               DuelAnswer[]
 
   @@map("users")
 }
@@ -258,7 +264,7 @@ model Subject {
   createdAt             DateTime  @default(now()) @map("created_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
 
-  programTerm       ProgramTerm       @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  programTerm       ProgramTerm          @relation(fields: [programTermId], references: [id], onDelete: Restrict)
   topics            Topic[]
   questions         Question[]
   purchases         Purchase[]
@@ -641,6 +647,91 @@ model QuestionSubmission {
   @@map("question_submissions")
 }
 
+// ─────────────────────── Savolchi desktop activation (D127) ──────────────────
+
+/// One-time setup code that unlocks the Savolchi desktop app for exactly one
+/// user (D127). Not the subject activation code (`activation_codes`). The plain
+/// code is shown to the admin once and never stored. At most one live code per
+/// user (partial unique index in the migration).
+model DesktopSetupCode {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  /// HMAC-SHA256(SAVOLCHI_CODE_PEPPER, normalized code), hex
+  codeHash    String    @unique @map("code_hash")
+  /// Last 4 characters, only so the admin can recognise which code they gave
+  hint        String
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  revokedAt   DateTime? @map("revoked_at")
+  revokedById String?   @map("revoked_by_id") @db.Uuid
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+
+  user       User               @relation("DesktopSetupCodeUser", fields: [userId], references: [id], onDelete: Cascade)
+  createdBy  User               @relation("DesktopSetupCodeCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  revokedBy  User?              @relation("DesktopSetupCodeRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+  activation DesktopActivation?
+
+  @@index([userId, createdAt])
+  @@map("desktop_setup_codes")
+}
+
+/// One activated installation of Savolchi on one PC, owned by one user (D127).
+model DesktopActivation {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  codeId      String    @unique @map("code_id") @db.Uuid
+  /// sha256 hex of the activation token the app keeps; the token itself is never stored
+  tokenHash   String    @unique @map("token_hash")
+  /// Random id the app generated on this PC
+  deviceId    String    @map("device_id") @db.Uuid
+  /// Windows computer name (≤ 100)
+  deviceName  String?   @map("device_name")
+  appVersion  String?   @map("app_version")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastSeenAt  DateTime? @map("last_seen_at")
+  revokedAt   DateTime? @map("revoked_at")
+  revokedById String?   @map("revoked_by_id") @db.Uuid
+
+  user      User             @relation("DesktopActivationUser", fields: [userId], references: [id], onDelete: Cascade)
+  code      DesktopSetupCode @relation(fields: [codeId], references: [id], onDelete: Restrict)
+  revokedBy User?            @relation("DesktopActivationRevokedBy", fields: [revokedById], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@map("desktop_activations")
+}
+
+enum DesktopAuthEventType {
+  ACTIVATE_OK
+  /// Unknown / expired / used / revoked code, or the code belongs to another user
+  ACTIVATE_FAIL
+  /// A /teacher/* call without a valid activation token
+  ACTIVATION_DENIED
+}
+
+/// Security journal for desktop activation (D127), also the data for its rate
+/// limits (no Redis, CLAUDE.md). Never holds a plain code or token.
+model DesktopAuthEvent {
+  id        BigInt               @id @default(autoincrement())
+  type      DesktopAuthEventType
+  userId    String?              @map("user_id") @db.Uuid
+  /// First 16 hex characters of the tried code's hash
+  subject   String?
+  ip        String?
+  /// Cut to 200 characters
+  userAgent String?              @map("user_agent")
+  /// CODE_UNKNOWN, CODE_EXPIRED, CODE_USED, CODE_REVOKED, CODE_OTHER_USER, RATE_LIMITED, NO_TOKEN, BAD_TOKEN
+  reason    String?
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([ip, createdAt])
+  @@index([userId, createdAt])
+  @@index([type, createdAt])
+  @@map("desktop_auth_events")
+}
+
 enum AdminActionType {
   GRANT_ACCESS
   REVOKE_ACCESS
@@ -659,6 +750,9 @@ enum AdminActionType {
   UNASSIGN_TEACHER_SUBJECT
   PUBLISH_SUBMISSION
   REJECT_SUBMISSION
+  ISSUE_DESKTOP_CODE
+  REVOKE_DESKTOP_CODE
+  REVOKE_DESKTOP_ACTIVATION
   CHANGE_ROLE
   BLOCK_USER
   UNBLOCK_USER
@@ -756,16 +850,16 @@ model TestAttempt {
 }
 
 model AttemptQuestion {
-  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  attemptId         String   @map("attempt_id") @db.Uuid
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attemptId         String    @map("attempt_id") @db.Uuid
   position          Int
-  questionId        String   @map("question_id") @db.Uuid
+  questionId        String    @map("question_id") @db.Uuid
   /// Question option ids in the order shown to this student
-  optionOrder       String[] @map("option_order") @db.Uuid
-  selectedOptionIds String[] @default([]) @map("selected_option_ids") @db.Uuid
+  optionOrder       String[]  @map("option_order") @db.Uuid
+  selectedOptionIds String[]  @default([]) @map("selected_option_ids") @db.Uuid
   /// Exam result, partial credit (not points)
-  score             Decimal? @db.Decimal(6, 2)
-  isFullyCorrect    Boolean? @map("is_fully_correct")
+  score             Decimal?  @db.Decimal(6, 2)
+  isFullyCorrect    Boolean?  @map("is_fully_correct")
   /// Endless only: when this question was served in a batch (D116)
   servedAt          DateTime? @map("served_at")
 
