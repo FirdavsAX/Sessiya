@@ -2,13 +2,11 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   NotFoundException,
 } from "@nestjs/common";
 import { loadEnv } from "../../config/env.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { SubjectsAdminService } from "../academic/subjects-admin.service.js";
-import { AgentSubjectsService } from "./agent-subjects.service.js";
 import { QuestionImportService } from "./question-import.service.js";
 import { QuestionsAdminService } from "./questions-admin.service.js";
 
@@ -39,12 +37,11 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
   let importer: QuestionImportService;
   let questions: QuestionsAdminService;
   let subjects: SubjectsAdminService;
-  let agentSubjects: AgentSubjectsService;
   let universityId: string;
   let subjectId: string;
   let adminId: string;
   let agentId: string;
-  const admin = () => ({ id: adminId, agent: false });
+  const admin = () => ({ id: adminId });
 
   beforeAll(async () => {
     prisma = new PrismaService(
@@ -53,7 +50,6 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     importer = new QuestionImportService(prisma);
     questions = new QuestionsAdminService(prisma);
     subjects = new SubjectsAdminService(prisma);
-    agentSubjects = new AgentSubjectsService(prisma);
     const tag = `q${Date.now()}`;
     adminId = (
       await prisma.user.create({
@@ -253,70 +249,6 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
         admin(),
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
-  });
-
-  it("lets an agent fix questions only in an assigned subject, at once, as its author (D108)", async () => {
-    const [old] = (await questions.list(subjectId, { q: "7" })).items;
-    const input = {
-      text: "Savol 7 (agent tuzatdi)?",
-      options: old!.options.map((o) => ({
-        text: o.text,
-        correct: o.isCorrect,
-      })),
-    };
-    const agent = { id: agentId, agent: true };
-    await expect(questions.fix(old!.id, input, agent)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
-    await expect(
-      questions.listForAgent(agentId, subjectId, {}),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(
-      questions.getForAgent(agentId, old!.id),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(
-      agentSubjects.assign(adminId, adminId, subjectId),
-    ).rejects.toBeInstanceOf(ConflictException);
-
-    expect(
-      (await agentSubjects.assign(adminId, agentId, subjectId)).map(
-        (r) => r.subject.id,
-      ),
-    ).toEqual([subjectId]);
-    await agentSubjects.assign(adminId, agentId, subjectId); // twice: no second row, no second journal entry
-    expect(
-      await prisma.adminAction.count({
-        where: { adminId, action: "ASSIGN_AGENT_SUBJECT" },
-      }),
-    ).toBe(1);
-    expect(
-      (await questions.listForAgent(agentId, subjectId, { q: "7" })).items,
-    ).toHaveLength(1);
-
-    const fixed = await questions.fix(old!.id, input, agent);
-    expect(fixed).toMatchObject({
-      position: 7,
-      status: "PUBLISHED",
-      replacesId: old!.id,
-      isSample: old!.isSample,
-      createdBy: { id: agentId, role: "AGENT" },
-    });
-    expect(await questions.get(old!.id)).toMatchObject({
-      status: "ARCHIVED",
-      text: old!.text,
-    });
-
-    expect(await agentSubjects.unassign(adminId, agentId, subjectId)).toEqual(
-      [],
-    );
-    await expect(questions.fix(fixed.id, input, agent)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
-    expect(
-      await prisma.adminAction.count({
-        where: { adminId, action: "UNASSIGN_AGENT_SUBJECT" },
-      }),
-    ).toBe(1);
   });
 
   it("archives a sample and draws another one; never archives twice", async () => {

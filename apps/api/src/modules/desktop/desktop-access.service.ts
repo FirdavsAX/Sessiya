@@ -26,8 +26,8 @@ import {
   normalizeSetupCode,
 } from './setup-code.js';
 
-/** Roles that may use the desktop app (D127); a STUDENT gets no code and cannot activate. */
-export const DESKTOP_ROLES: readonly UserRole[] = ['TEACHER', 'AGENT', 'ADMIN', 'SUPER_ADMIN'];
+/** Roles that may use the desktop app (D127, D128); a STUDENT or AGENT gets no code and cannot activate. */
+export const DESKTOP_ROLES: readonly UserRole[] = ['TEACHER', 'ADMIN', 'SUPER_ADMIN'];
 /** Live (not revoked) activated PCs per user. */
 export const MAX_DEVICES = 3;
 const HOUR = 3600_000;
@@ -393,7 +393,7 @@ export class DesktopAccessService {
   // ───────────────────────────── helpers ─────────────────────────────
 
   /**
-   * Who may be given desktop access: TEACHER and AGENT by any admin; ADMIN and
+   * Who may be given desktop access: TEACHER by any admin (D128); ADMIN and
    * SUPER_ADMIN only by the super admin. `forIssue` also refuses a STUDENT and
    * a blocked or deleted user (revoking still works for them).
    */
@@ -406,7 +406,7 @@ export class DesktopAccessService {
     if ((user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') && actor.role !== 'SUPER_ADMIN')
       throw new ForbiddenException("Adminga o'rnatish kodini faqat super admin beradi");
     if (forIssue && !DESKTOP_ROLES.includes(user.role))
-      throw withCode(UnprocessableEntityException, "Avval foydalanuvchiga o'qituvchi yoki agent rolini bering", 'ROLE_NOT_ALLOWED');
+      throw withCode(UnprocessableEntityException, "Avval foydalanuvchiga o'qituvchi rolini bering", 'ROLE_NOT_ALLOWED');
     if (forIssue && user.status !== 'ACTIVE')
       throw withCode(UnprocessableEntityException, 'Foydalanuvchi faol emas', 'USER_NOT_ACTIVE');
     const { status: _status, ...rest } = user;

@@ -41,8 +41,9 @@ export function getMe(): Promise<Me | null> {
 export type ProfileView = {
   /** The pupil's school when `kind` is SCHOOL (D121): then `program` is the grade and the term is hidden */
   university: Institution;
-  program: Option;
-  term: { id: string; course: number; semester: number };
+  /** Null for a teacher (D128): only the university or school */
+  program: Option | null;
+  term: { id: string; course: number; semester: number } | null;
 };
 
 /** The student's university, programme and term. */

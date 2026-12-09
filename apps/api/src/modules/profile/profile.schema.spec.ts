@@ -1,11 +1,12 @@
 import { updateNameSchema, updateProfileSchema } from './profile.service.js';
 
 describe('profile schemas', () => {
-  it('needs a university and a term id', () => {
+  it('needs a university; the term id is optional for a teacher (D128)', () => {
     const ok = { universityId: crypto.randomUUID(), programTermId: crypto.randomUUID() };
     expect(updateProfileSchema.safeParse(ok).success).toBe(true);
     expect(updateProfileSchema.safeParse({ ...ok, programTermId: 'x' }).success).toBe(false);
-    expect(updateProfileSchema.safeParse({ universityId: ok.universityId }).success).toBe(false);
+    expect(updateProfileSchema.safeParse({ universityId: ok.universityId, asTeacher: true }).success).toBe(true);
+    expect(updateProfileSchema.safeParse({ programTermId: ok.programTermId }).success).toBe(false);
   });
 
   it('takes the terms checkbox only as true (D111)', () => {

@@ -28,7 +28,6 @@ import {
   periodQuery,
   type PeriodKey,
 } from "../finance-ui";
-import QuestionSubjects from "./question-subjects";
 import styles from "../../admin.module.css";
 import { Loading } from "../../../spinner";
 
@@ -41,7 +40,7 @@ type Data = {
   handovers: AgentHandover[];
   customers: AgentCustomer[];
 };
-type Tab = "sales" | "codes" | "handovers" | "customers" | "subjects";
+type Tab = "sales" | "codes" | "handovers" | "customers";
 type Dialog =
   | { kind: "handover" }
   | { kind: "reverse"; handover: AgentHandover }
@@ -126,7 +125,6 @@ export default function AgentAdmin({ id }: { id: string }) {
           { value: "codes", label: `Qo'lidagi kodlar · ${held.length}` },
           { value: "handovers", label: `Topshirilgan · ${data.handovers.length}` },
           { value: "customers", label: `Mijozlar · ${data.customers.length}` },
-          { value: "subjects", label: "Savol fanlari" },
         ]}
         onChange={setTab}
       />
@@ -158,7 +156,6 @@ export default function AgentAdmin({ id }: { id: string }) {
         />
       )}
       {tab === "customers" && <CustomerList list={data.customers} />}
-      {tab === "subjects" && <QuestionSubjects kind="agents" userId={agent.id} canAdd={agent.role === "AGENT"} />}
       <Breakdown s={summary} />
 
       <Sheet open={dialog?.kind === "handover"} title="Pul qabul qilindi" onClose={() => setDialog(null)}>

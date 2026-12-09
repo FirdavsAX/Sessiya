@@ -168,7 +168,7 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
     const admin = await db.user('ADMIN', 'Admin');
     const subject = await db.subject('Tarix');
     const q = await db.question(subject.id, 1, [true, false]);
-    const fixed = await questions.fix(q.id, { text: 'Tuzatilgan?', options: [{ text: 'a', correct: true }, { text: 'b', correct: false }] }, { id: admin.id, agent: false });
+    const fixed = await questions.fix(q.id, { text: 'Tuzatilgan?', options: [{ text: 'a', correct: true }, { text: 'b', correct: false }] }, { id: admin.id });
     await expect(questions.restore(q.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
     // A replaced question still serves a Shadow (D53); an admin-archived one does not
     const other = await db.question(subject.id, 2, [true, false]);
@@ -178,18 +178,6 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
     // Number 2 taken by a new live question: restore refused
     await db.question(subject.id, 2, [true, false]);
     await expect(questions.restore(other.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
-  });
-
-  it('agents cannot see or fix questions of an archived subject', async () => {
-    const [admin, agent] = await Promise.all([db.user('ADMIN', 'Admin'), db.user('AGENT', 'Agent')]);
-    const subject = await db.subject('Agentli');
-    const q = await db.question(subject.id, 1, [true, false]);
-    await db.prisma.agentSubject.create({ data: { agentId: agent.id, subjectId: subject.id, assignedById: admin.id } });
-    await subjects.archive(subject.id, admin.id);
-    await expect(questions.listForAgent(agent.id, subject.id, {})).rejects.toBeInstanceOf(ForbiddenException);
-    await expect(
-      questions.fix(q.id, { text: 'Yangi?', options: [{ text: 'a', correct: true }, { text: 'b', correct: false }] }, { id: agent.id, agent: true }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('the term subject count leaves out archived and deleted subjects', async () => {

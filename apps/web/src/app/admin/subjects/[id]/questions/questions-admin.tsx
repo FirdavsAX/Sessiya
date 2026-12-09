@@ -4,10 +4,8 @@ import { use, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import {
   adminApi,
-  agentApi,
   formatDate,
   type AdminQuestion,
-  type AgentSubjectRow,
   type QuestionPage,
   type QuestionStatus,
   type SubjectDetail,
@@ -22,23 +20,19 @@ const STATUS_LABEL: Record<QuestionStatus, string> = {
   ARCHIVED: "Arxiv",
 };
 
-type Panel = "admin" | "agent";
-
 /**
  * Questions of a subject (D70): find one by its permanent number or text, then
  * fix it (a copy replaces it and keeps the number) or archive it. An archived
- * one can be restored or deleted for good (admins only). The agent panel uses
- * the same screen (D108): its own API, fix only, no import, archive or delete.
+ * one can be restored or deleted for good. Admins only: agents no longer fix
+ * questions (D128).
  */
 export default function QuestionsAdmin({
   params,
-  panel = "admin",
 }: {
   params: Promise<{ id: string }>;
-  panel?: Panel;
 }) {
   const { id } = use(params);
-  const api = panel === "agent" ? agentApi : adminApi;
+  const api = adminApi;
   const [subject, setSubject] = useState<{ name: string } | null>(null);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | QuestionStatus>("PUBLISHED");
@@ -48,20 +42,11 @@ export default function QuestionsAdmin({
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    if (panel === "agent") {
-      void agentApi<AgentSubjectRow[]>("/subjects").then((r) => {
-        if (!r.ok) return setError(r.error);
-        const row = r.data.find((x) => x.subject.id === id);
-        if (row) setSubject(row.subject);
-        else setError("Bu fan sizga biriktirilmagan");
-      });
-      return;
-    }
     void adminApi<SubjectDetail>(`/subjects/${id}`).then((r) => {
       if (r.ok) setSubject(r.data);
       else setError(r.error);
     });
-  }, [id, panel]);
+  }, [id]);
 
   useEffect(() => {
     let active = true;
@@ -97,13 +82,13 @@ export default function QuestionsAdmin({
     <>
       <div className={styles.header}>
         <Link
-          href={panel === "agent" ? "/agent/savollar" : `/admin/subjects/${id}`}
+          href={`/admin/subjects/${id}`}
           className={styles.back}
         >
-          ← {panel === "agent" ? "Fanlarim" : (subject?.name ?? "Fan")}
+          ← {subject?.name ?? "Fan"}
         </Link>
         <h1 className={styles.title}>
-          {panel === "agent" && subject ? subject.name : "Savollar"}
+          Savollar
         </h1>
         <p className={styles.muted}>
           Har savolning doimiy raqami bor. Tuzatilgan savol o&apos;sha raqamni
@@ -142,7 +127,7 @@ export default function QuestionsAdmin({
         <section className={styles.card}>
           <p className={styles.muted}>
             {data.total} ta savol
-            {data.total === 0 && panel === "admin" && (
+            {data.total === 0 && (
               <>
                 {" "}
                 ·{" "}
@@ -156,7 +141,6 @@ export default function QuestionsAdmin({
             <QuestionItem
               key={item.id}
               question={item}
-              panel={panel}
               onChange={() => setReload((n) => n + 1)}
             />
           ))}
@@ -189,11 +173,9 @@ export default function QuestionsAdmin({
 
 function QuestionItem({
   question: x,
-  panel,
   onChange,
 }: {
   question: AdminQuestion;
-  panel: Panel;
   onChange: () => void;
 }) {
   const [mode, setMode] = useState<"view" | "fix" | "archive" | "delete">(
@@ -242,7 +224,6 @@ function QuestionItem({
       {mode === "fix" ? (
         <FixForm
           question={x}
-          panel={panel}
           onCancel={() => setMode("view")}
           onDone={() => {
             setMode("view");
@@ -299,19 +280,17 @@ function QuestionItem({
                   >
                     Tuzatish
                   </button>
-                  {panel === "admin" && (
-                    <button
-                      className={styles.ghost}
-                      onClick={() => setMode("archive")}
-                    >
-                      Arxivga
-                    </button>
-                  )}
+                  <button
+                    className={styles.ghost}
+                    onClick={() => setMode("archive")}
+                  >
+                    Arxivga
+                  </button>
                 </>
               )}
             </div>
           )}
-          {x.status === "ARCHIVED" && panel === "admin" && (
+          {x.status === "ARCHIVED" && (
             <div className={styles.actions}>
               {mode === "delete" ? (
                 <>
@@ -367,12 +346,10 @@ function QuestionItem({
 
 function FixForm({
   question: x,
-  panel,
   onCancel,
   onDone,
 }: {
   question: AdminQuestion;
-  panel: Panel;
   onCancel: () => void;
   onDone: () => void;
 }) {
@@ -395,7 +372,7 @@ function FixForm({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const api = panel === "agent" ? agentApi : adminApi;
+    const api = adminApi;
     const r = await api<AdminQuestion>(`/questions/${x.id}/fix`, "POST", {
       text,
       explanation: explanation.trim() || null,

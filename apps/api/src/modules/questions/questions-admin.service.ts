@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
 } from "@nestjs/common";
 import { z } from "zod";
@@ -68,10 +67,9 @@ export interface QuestionPage {
 
 const PAGE_SIZE = 50;
 
-/** Who makes a fix: an admin, or an agent limited to the subjects assigned to them (D108). */
+/** Who makes a fix: an admin. Agents no longer fix questions (D128). */
 export interface Editor {
   id: string;
-  agent: boolean;
 }
 
 /**
@@ -287,49 +285,9 @@ export class QuestionsAdminService {
     });
   }
 
-  /** 403 unless an admin assigned this subject to the agent (D108). */
-  async assertAgentSubject(
-    tx: Prisma.TransactionClient,
-    agentId: string,
-    subjectId: string,
-  ): Promise<void> {
-    const row = await tx.agentSubject.findUnique({
-      where: { agentId_subjectId: { agentId, subjectId } },
-      select: { subject: { select: { archivedAt: true, deletedAt: true } } },
-    });
-    if (!row)
-      throw new ForbiddenException("This subject is not assigned to you");
-    // Archived or deleted subjects are not edited by agents
-    if (row.subject.archivedAt || row.subject.deletedAt)
-      throw new ForbiddenException("This subject is no longer available");
-  }
-
-  /** The agent's view of one question: same as the admin's, in assigned subjects only. */
-  async getForAgent(agentId: string, id: string): Promise<AdminQuestion> {
-    const { subjectId } = await this.prisma.question
-      .findUniqueOrThrow({
-        where: { id, deletedAt: null },
-        select: { subjectId: true },
-      })
-      .catch(notFound);
-    await this.assertAgentSubject(this.prisma, agentId, subjectId);
-    return this.get(id);
-  }
-
-  async listForAgent(
-    agentId: string,
-    subjectId: string,
-    query: Partial<ListQuestions>,
-  ): Promise<QuestionPage> {
-    await this.assertAgentSubject(this.prisma, agentId, subjectId);
-    return this.list(subjectId, query);
-  }
-
   /**
    * Copy-and-fix (D53): the new question takes the old one's number; the old
-   * one is archived. The new version records who made it (D108). An agent's
-   * fix works the same and takes effect at once, but only in a subject
-   * assigned to them; the subject comes from the question in the database.
+   * one is archived. The new version records who made it (D108).
    */
   fix(id: string, input: FixQuestion, editor: Editor): Promise<AdminQuestion> {
     return this.prisma.$transaction(async (tx) => {
@@ -345,8 +303,6 @@ export class QuestionsAdminService {
           },
         })
         .catch(notFound);
-      if (editor.agent)
-        await this.assertAgentSubject(tx, editor.id, old.subjectId);
       if (old.status !== "PUBLISHED")
         throw new ConflictException("Only a published question can be fixed");
       const checked = finishQuestion({

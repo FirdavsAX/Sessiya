@@ -36,6 +36,7 @@ async function Onboarding({ searchParams }: { searchParams: PageProps<'/onboardi
       universities={universities}
       redirectTo={editing ? '/profil' : '/'}
       requireTerms={!editing}
+      teacher={me.role === 'TEACHER'}
     />
   );
 }

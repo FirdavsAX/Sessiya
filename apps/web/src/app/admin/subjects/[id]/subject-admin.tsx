@@ -15,6 +15,7 @@ import {
 import { Field } from "../../universities/universities-admin";
 import { PriceField, priceReady } from "../../ui";
 import { Sheet } from "../../sheet";
+import SubjectTeachers from "../../savolchi/subject-teachers";
 import styles from "../../admin.module.css";
 import { Loading } from "../../../spinner";
 
@@ -120,6 +121,7 @@ function Active({
           </div>
         </div>
       </section>
+      <SubjectTeachers subjectId={subject.id} universityId={subject.university.id} />
       <Details subject={subject} onChange={merge} />
       <Settings subject={subject} onChange={merge} />
 

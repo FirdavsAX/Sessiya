@@ -93,4 +93,27 @@ describe.skipIf(!url)('ProfileService (database)', () => {
     await profiles.rename(ids.user, 'Yangi ism');
     expect((await prisma.user.findUniqueOrThrow({ where: { id: ids.user } })).displayName).toBe('Yangi ism');
   });
+
+  it('registers a teacher with only a university, and only on the first profile (D128)', async () => {
+    const t = await prisma.user.create({ data: { telegramId: BigInt(Date.now()) + 7n, displayName: 'Ustoz' } });
+    try {
+      await expect(profiles.upsert(t.id, { universityId: ids.uniA, asTeacher: true })).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        profiles.upsert(t.id, { universityId: ids.uniA, programTermId: ids.termA, asTeacher: true, acceptTerms: true }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(profiles.upsert(t.id, { universityId: ids.uniOff, asTeacher: true, acceptTerms: true })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      const view = await profiles.upsert(t.id, { universityId: ids.uniA, asTeacher: true, acceptTerms: true });
+      expect(view).toMatchObject({ university: { id: ids.uniA }, program: null, term: null });
+      expect((await prisma.user.findUniqueOrThrow({ where: { id: t.id } })).role).toBe('TEACHER');
+      // Editing: a teacher changes only the place, and cannot register again
+      expect((await profiles.upsert(t.id, { universityId: ids.uniB })).university.id).toBe(ids.uniB);
+      await expect(profiles.upsert(t.id, { universityId: ids.uniA, asTeacher: true })).rejects.toBeInstanceOf(BadRequestException);
+      // A student still needs a term
+      await expect(profiles.upsert(ids.user, { universityId: ids.uniA, acceptTerms: true })).rejects.toBeInstanceOf(BadRequestException);
+    } finally {
+      await prisma.user.delete({ where: { id: t.id } });
+    }
+  });
 });

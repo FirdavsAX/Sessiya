@@ -51,6 +51,8 @@ import {
 } from "./submissions.service.js";
 import {
   TeacherSubjectsService,
+  type SavolchiTeacherRow,
+  type SubjectTeacherRow,
   type TeacherSubjectRow,
 } from "./teacher-subjects.service.js";
 
@@ -218,6 +220,25 @@ export class TeacherSubjectsAdminController {
     @Param("subjectId", ParseUUIDPipe) subjectId: string,
   ): Promise<TeacherSubjectRow[]> {
     return this.subjects.unassign(auth.user.id, teacherId, subjectId);
+  }
+}
+
+/** The admin "Savolchi" section (D128): teachers, and who writes for a subject. */
+@Controller("admin")
+@Roles("ADMIN")
+export class SavolchiAdminController {
+  constructor(private readonly subjects: TeacherSubjectsService) {}
+
+  @Get("savolchi/teachers")
+  teachers(): Promise<SavolchiTeacherRow[]> {
+    return this.subjects.teachers();
+  }
+
+  @Get("subjects/:subjectId/teachers")
+  ofSubject(
+    @Param("subjectId", ParseUUIDPipe) subjectId: string,
+  ): Promise<SubjectTeacherRow[]> {
+    return this.subjects.ofSubject(subjectId);
   }
 }
 

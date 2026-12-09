@@ -370,16 +370,17 @@ model QuestionOption {
 /// Minimal profile (D33): the student's university and current term. The term
 /// must belong to the university (checked in the service). It never restricts
 /// purchases (D34).
+/// A teacher's profile (D128) has only the university or school: no programme or term.
 model StudentProfile {
   userId        String   @id @map("user_id") @db.Uuid
   universityId  String   @map("university_id") @db.Uuid
-  programTermId String   @map("program_term_id") @db.Uuid
+  programTermId String?  @map("program_term_id") @db.Uuid
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   university  University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
-  programTerm ProgramTerm @relation(fields: [programTermId], references: [id], onDelete: Restrict)
+  programTerm ProgramTerm? @relation(fields: [programTermId], references: [id], onDelete: Restrict)
 
   @@index([universityId])
   @@map("student_profiles")

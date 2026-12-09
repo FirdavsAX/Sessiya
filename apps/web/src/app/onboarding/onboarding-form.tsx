@@ -17,10 +17,19 @@ const termLabel = (t: Term) => `${t.course}-kurs ${t.semester}-semestr`;
 
 type Errors = Partial<Record<'university' | 'program' | 'term' | 'terms' | 'name' | 'form', string>>;
 
-/** Who the user is (D121): a university student or a school pupil. Pupils pick school → grade. */
-const KINDS: { kind: InstitutionKind; title: string; hint: string }[] = [
+/**
+ * Who the user is (D121, D128): a university student, a school pupil or a
+ * teacher. Pupils pick school → grade; a teacher picks only the university or school.
+ */
+type Who = InstitutionKind | 'TEACHER';
+const KINDS: { kind: Who; title: string; hint: string }[] = [
   { kind: 'UNIVERSITY', title: 'Talabaman', hint: 'Universitet, yo\'nalish, kurs' },
   { kind: 'SCHOOL', title: "Maktab o'quvchisiman", hint: 'Maktab va sinf' },
+  { kind: 'TEACHER', title: "O'qituvchiman", hint: 'Faqat universitet yoki maktab' },
+];
+const PLACE_KINDS: { kind: InstitutionKind; title: string }[] = [
+  { kind: 'UNIVERSITY', title: 'Universitet' },
+  { kind: 'SCHOOL', title: 'Maktab' },
 ];
 
 function initials(name: string): string {
@@ -37,16 +46,24 @@ export default function OnboardingForm({
   universities,
   redirectTo = '/',
   requireTerms = false,
+  teacher = false,
 }: {
   displayName: string;
   universities: Institution[];
   redirectTo?: string;
+  /** The user is already a teacher (D128): only the university or school is edited. */
+  teacher?: boolean;
   /** Registration (D111): the terms of use and platform rules must be accepted before the profile is saved. */
   requireTerms?: boolean;
 }) {
   // The choice shows only once an admin has added a school (D121)
   const hasSchools = universities.some((u) => u.kind === 'SCHOOL');
-  const [kind, setKind] = useState<InstitutionKind>('UNIVERSITY');
+  // Registering as a teacher is offered only on the first profile (D128)
+  const kinds = KINDS.filter((k) => (k.kind === 'TEACHER' ? requireTerms : hasSchools));
+  const [who, setWho] = useState<Who>(teacher ? 'TEACHER' : 'UNIVERSITY');
+  const [placeKind, setPlaceKind] = useState<InstitutionKind>('UNIVERSITY');
+  const isTeacher = who === 'TEACHER';
+  const kind: InstitutionKind = isTeacher ? placeKind : who;
   const isSchool = kind === 'SCHOOL';
   const institutions = universities
     .filter((u) => u.kind === kind)
@@ -63,16 +80,26 @@ export default function OnboardingForm({
   const [accepted, setAccepted] = useState(false);
 
   const termsOk = !requireTerms || accepted;
-  const complete = university !== null && program !== null && term !== null && termsOk;
+  const complete = university !== null && (isTeacher || (program !== null && term !== null)) && termsOk;
 
-  function chooseKind(next: InstitutionKind) {
-    if (next === kind) return;
-    setKind(next);
+  function reset() {
     setUniversity(null);
     setPrograms(null);
     setProgram(null);
     setTerm(null);
     setErrors((e) => ({ ...e, university: undefined, program: undefined, term: undefined, form: undefined }));
+  }
+
+  function chooseWho(next: Who) {
+    if (next === who) return;
+    setWho(next);
+    reset();
+  }
+
+  function choosePlaceKind(next: InstitutionKind) {
+    if (next === placeKind) return;
+    setPlaceKind(next);
+    reset();
   }
 
   async function chooseUniversity(option: Option) {
@@ -82,6 +109,7 @@ export default function OnboardingForm({
     setTerm(null);
     setPrograms(null);
     setErrors((e) => ({ ...e, university: undefined, form: undefined }));
+    if (isTeacher) return;
     const res = await fetch(`/api/universities/${option.id}/programs`);
     if (res.ok) setPrograms((await res.json()) as ProgramOption[]);
     else setErrors((e) => ({ ...e, form: "Yo'nalishlarni yuklab bo'lmadi. Qayta urinib ko'ring." }));
@@ -129,7 +157,8 @@ export default function OnboardingForm({
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         universityId: university.id,
-        programTermId: term.id,
+        ...(isTeacher ? {} : { programTermId: term!.id }),
+        ...(isTeacher && !teacher ? { asTeacher: true } : {}),
         ...(requireTerms ? { acceptTerms: true } : {}),
       }),
     });
@@ -190,23 +219,44 @@ export default function OnboardingForm({
           {errors.name && <p className={styles.fieldError}>{errors.name}</p>}
 
           <div className={styles.fields}>
-            {hasSchools && (
+            {!teacher && kinds.length > 1 && (
               <div className={styles.field} role="radiogroup" aria-labelledby="kind-label">
                 <span id="kind-label" className={styles.label}>
                   Kimsiz?
                 </span>
                 <div className={styles.kinds}>
-                  {KINDS.map((k) => (
+                  {kinds.map((k) => (
                     <button
                       key={k.kind}
                       type="button"
                       role="radio"
-                      aria-checked={kind === k.kind}
+                      aria-checked={who === k.kind}
                       className={styles.kind}
-                      onClick={() => chooseKind(k.kind)}
+                      onClick={() => chooseWho(k.kind)}
                     >
                       <span className={styles.kindTitle}>{k.title}</span>
                       <span className={styles.kindHint}>{k.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {isTeacher && hasSchools && (
+              <div className={styles.field} role="radiogroup" aria-labelledby="place-label">
+                <span id="place-label" className={styles.label}>
+                  Qayerda dars berasiz?
+                </span>
+                <div className={styles.grades}>
+                  {PLACE_KINDS.map((k) => (
+                    <button
+                      key={k.kind}
+                      type="button"
+                      role="radio"
+                      aria-checked={placeKind === k.kind}
+                      className={styles.year}
+                      onClick={() => choosePlaceKind(k.kind)}
+                    >
+                      {k.title}
                     </button>
                   ))}
                 </div>
@@ -221,7 +271,7 @@ export default function OnboardingForm({
               onChange={chooseUniversity}
               error={errors.university}
             />
-            {isSchool ? (
+            {isTeacher ? null : isSchool ? (
               <div className={styles.field} role="radiogroup" aria-labelledby="grade-label">
                 <span id="grade-label" className={styles.label}>
                   Sinf
