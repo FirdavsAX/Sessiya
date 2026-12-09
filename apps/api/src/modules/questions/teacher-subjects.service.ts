@@ -4,7 +4,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
-import type { Prisma } from "../../generated/prisma/client.js";
+import type { Prisma, UserRole } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { logAdminAction } from "../access/admin-journal.js";
 import { withCode } from "./coded-error.js";
@@ -63,6 +63,34 @@ export class TeacherSubjectsService {
         liveQuestionCount: _count.questions,
       }),
     );
+  }
+
+  /**
+   * The Savolchi app's own list. The super admin has no assignments: they get
+   * every live (not archived, not deleted) subject (D127).
+   */
+  async listOwn(user: { id: string; role: UserRole }): Promise<TeacherSubjectRow[]> {
+    if (user.role !== "SUPER_ADMIN") return this.list(user.id, true);
+    const subjects = await this.prisma.subject.findMany({
+      where: { deletedAt: null, archivedAt: null },
+      select: {
+        ...subjectLabelSelect,
+        createdAt: true,
+        _count: {
+          select: {
+            questions: { where: { status: "PUBLISHED", deletedAt: null } },
+          },
+        },
+      },
+      orderBy: { name: "asc" },
+    });
+    return subjects.map(({ programTerm, createdAt, _count, ...s }) => ({
+      subject: s,
+      ...subjectLabel({ programTerm }),
+      archived: false,
+      assignedAt: createdAt,
+      liveQuestionCount: _count.questions,
+    }));
   }
 
   async assign(
@@ -133,23 +161,28 @@ export class TeacherSubjectsService {
 
   /**
    * 404 for an unknown or deleted subject; 403 `SUBJECT_NOT_ASSIGNED` unless an
-   * admin assigned this live (not archived) subject to the teacher.
+   * admin assigned this live (not archived) subject to the teacher. The super
+   * admin may use every live subject (D127).
    */
   async assertAssigned(
     teacherId: string,
     subjectId: string,
     db: Prisma.TransactionClient = this.prisma,
   ): Promise<void> {
-    const subject = await db.subject.findUnique({
-      where: { id: subjectId },
-      select: {
-        archivedAt: true,
-        deletedAt: true,
-        teacherSubjects: { where: { teacherId }, select: { teacherId: true } },
-      },
-    });
+    const [subject, user] = await Promise.all([
+      db.subject.findUnique({
+        where: { id: subjectId },
+        select: {
+          archivedAt: true,
+          deletedAt: true,
+          teacherSubjects: { where: { teacherId }, select: { teacherId: true } },
+        },
+      }),
+      db.user.findUnique({ where: { id: teacherId }, select: { role: true } }),
+    ]);
     if (!subject || subject.deletedAt) throw new NotFoundException();
-    if (subject.archivedAt || subject.teacherSubjects.length === 0)
+    const superAdmin = user?.role === "SUPER_ADMIN";
+    if (subject.archivedAt || (!superAdmin && subject.teacherSubjects.length === 0))
       throw withCode(
         ForbiddenException,
         "This subject is not assigned to you",

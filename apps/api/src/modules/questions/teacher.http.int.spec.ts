@@ -202,6 +202,21 @@ describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
     expect((await call("TEACHER", "GET", `/teacher/subjects/${randomUUID()}/questions`)).status).toBe(404);
   });
 
+  it("the super admin works with every live subject, without assignments", async () => {
+    const mine = await call("SUPER_ADMIN", "GET", "/teacher/subjects");
+    expect(mine.status).toBe(200);
+    const listed = mine.body.map((r: Body) => r.subject.id);
+    expect(listed).toEqual(expect.arrayContaining([subjectId, otherSubjectId]));
+    expect(listed).not.toContain(archivedSubjectId);
+    expect((await call("SUPER_ADMIN", "GET", `/teacher/subjects/${otherSubjectId}/questions`)).status).toBe(200);
+    const archived = await call("SUPER_ADMIN", "GET", `/teacher/subjects/${archivedSubjectId}/questions`);
+    expect(archived.status).toBe(403);
+    expect(archived.body.code).toBe("SUBJECT_NOT_ASSIGNED");
+    // Still only from an activated PC
+    const noPc = await fetch(`${base}/api/teacher/subjects`, { headers: { cookie: `__Host-sid=${cookie.SUPER_ADMIN}` } });
+    expect(noPc.status).toBe(403);
+  });
+
   it("previews like the admin import and counts pending submissions", async () => {
     const res = await call(
       "TEACHER",
