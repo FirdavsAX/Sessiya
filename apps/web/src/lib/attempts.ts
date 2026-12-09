@@ -96,9 +96,9 @@ export type ShadowOverview = {
 
 export const MODE_LABEL: Record<AttemptMode, string> = {
   EXAM_SIMULATION: 'Imtihon',
-  PRACTICE: 'Practice',
+  PRACTICE: 'Mashq',
   SHADOW: 'Qayta ishlash',
-  ENDLESS: 'Endless',
+  ENDLESS: 'Uzluksiz mashq',
 };
 
 /** Choices of one question, kept in the browser until finish (D95). Older drafts may still carry an `at` field; it is ignored. */

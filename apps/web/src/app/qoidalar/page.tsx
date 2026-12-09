@@ -13,7 +13,7 @@ const sections: LegalSection[] = [
     ],
   },
   {
-    title: 'Mashq (Practice)',
+    title: 'Mashq qilish',
     items: [
       "Mavzularni yoki savollar oralig'ini va savollar sonini tanlab mashq qilasiz. Mashq ball bermaydi va reytingga ta'sir qilmaydi.",
       "«Qayta ishlash» oxirgi yakunlangan mashqdagi savollarni qayta ishlash imkonini beradi.",

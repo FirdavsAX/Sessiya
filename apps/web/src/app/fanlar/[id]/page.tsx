@@ -76,7 +76,7 @@ function NotOpened({ subject }: { subject: SubjectView }) {
             <Badge>{subject.sampleCount} savol</Badge>
           </div>
           <p className={styles.cardText}>
-            Practice rejimida {subject.sampleCount} ta namuna savolni ishlang. Boshqa rejimlar fan ochilgandan keyin.
+            «Mashq qilish» rejimida {subject.sampleCount} ta namuna savolni ishlang. Boshqa rejimlar fan ochilgandan keyin.
           </p>
           <Link href={`/fanlar/${subject.id}/practice`} className={styles.secondaryButton}>
             Namuna savollarni ishlash

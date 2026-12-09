@@ -151,7 +151,7 @@ export default function PracticeSetup({ subject, summary, shadow }: { subject: S
           <button type="button" role="switch" aria-checked={instant} aria-label="Darhol ko'rsatish" className={`${styles.switch} ${instant ? styles.switchOn : ''}`} onClick={() => setInstant(!instant)} />
         </div>
 
-        <div className={styles.notice}>Practice reyting balli bermaydi. Oxirgi natija saqlanadi va keyin uni qayta ishlash mumkin.</div>
+        <div className={styles.notice}>Mashq reyting balli bermaydi. Oxirgi natija saqlanadi va keyin uni qayta ishlash mumkin.</div>
         {error && <p className={styles.error}>{error}</p>}
 
         {summary.last && (
@@ -176,7 +176,7 @@ export default function PracticeSetup({ subject, summary, shadow }: { subject: S
                       Oxirgi urinish: {num(summary.last.score)} / {num(summary.last.maxScore)} · {Math.round(summary.last.scorePercent)}%
                     </b>
                     <small>
-                      {summary.last.mode === 'SHADOW' ? 'Qayta ishlash' : 'Practice'} · {summary.last.totalQuestions} savol
+                      {summary.last.mode === 'SHADOW' ? 'Qayta ishlash' : 'Mashq'} · {summary.last.totalQuestions} savol
                       {summary.last.finishedAt ? ` · ${dateLabel(summary.last.finishedAt)}` : ''}
                       {summary.last.isSample ? ' · namuna' : ''}
                     </small>

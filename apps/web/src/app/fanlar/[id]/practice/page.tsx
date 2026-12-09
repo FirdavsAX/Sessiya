@@ -8,7 +8,7 @@ import { redirectToLogin } from '@/lib/auth-redirect';
 import PracticeSetup from './practice-setup';
 import styles from '../../../student.module.css';
 
-export const metadata: Metadata = { title: 'Practice · Asosan' };
+export const metadata: Metadata = { title: 'Mashq qilish · Asosan' };
 
 // Figma S·10. Below the setup the Practice summary: attempts, total score and the latest result (D100); "Qayta ishlash" repeats that result.
 export default function PracticePage({ params }: PageProps<'/fanlar/[id]/practice'>) {
@@ -33,7 +33,7 @@ async function Practice({ params }: { params: Promise<{ id: string }> }) {
         <Link href={`/fanlar/${id}`} className={styles.back}>
           <Image src="/icons/back.svg" width={20} height={20} alt="Orqaga" unoptimized />
           <span className={styles.backText}>
-            <span className={styles.backTitle}>Practice</span>
+            <span className={styles.backTitle}>Mashq qilish</span>
             <span className={styles.backCode}>{subject.name}</span>
           </span>
         </Link>
