@@ -78,8 +78,8 @@ function download({ fileName, content }: SubmissionFile): StreamableFile {
 /**
  * A teacher's side (D126), used by the Sessiya Savolchi desktop app: reads
  * questions of assigned subjects and submits files for review. Never imports,
- * publishes, archives or fixes. SUPER_ADMIN passes the role check too, but
- * like everyone needs an activated PC (D127).
+ * publishes, archives or fixes. SUPER_ADMIN passes the role check too and
+ * works with every live subject, but like everyone needs an activated PC (D127).
  */
 @Controller("teacher")
 @Roles("TEACHER")
@@ -94,7 +94,7 @@ export class TeacherController {
 
   @Get("subjects")
   mySubjects(@CurrentAuth() auth: AuthContext): Promise<TeacherSubjectRow[]> {
-    return this.subjects.list(auth.user.id, true);
+    return this.subjects.listOwn(auth.user);
   }
 
   @Get("subjects/:id/questions")

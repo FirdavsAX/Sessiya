@@ -188,9 +188,11 @@ export default function UserCardAdmin({
         </>
       )}
 
-      {/* D127: TEACHER and AGENT by any admin; ADMIN only by the super admin */}
+      {/* D127: TEACHER and AGENT by any admin; ADMIN and the super admin (their own code) only by the super admin */}
       {!deleted &&
-        (card.role === "TEACHER" || card.role === "AGENT" || (card.role === "ADMIN" && isSuperAdmin)) && (
+        (card.role === "TEACHER" ||
+          card.role === "AGENT" ||
+          ((card.role === "ADMIN" || card.role === "SUPER_ADMIN") && isSuperAdmin)) && (
           <>
             <h2 className={styles.sectionTitle}>Savolchi</h2>
             <DesktopAccessBlock userId={card.id} />

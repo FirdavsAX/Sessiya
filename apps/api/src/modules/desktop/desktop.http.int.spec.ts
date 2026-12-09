@@ -101,6 +101,11 @@ describe.skipIf(!url)('Savolchi desktop activation over HTTP (D127)', () => {
     expect((await issue('ADMIN2', 'ADMIN')).status).toBe(403);
     expect((await issue('ADMIN2', 'SUPER_ADMIN')).status).toBe(201);
     expect((await issue('TEACHER', 'TEACHER')).status).toBe(403);
+    // The super admin issues a code for themselves (self-issue); nobody else can
+    expect((await issue('SUPER_ADMIN', 'ADMIN')).status).toBe(403);
+    const self = await issue('SUPER_ADMIN', 'SUPER_ADMIN');
+    expect(self.status).toBe(201);
+    expect(self.body.user).toMatchObject({ id: ids.SUPER_ADMIN, role: 'SUPER_ADMIN' });
 
     // Re-issuing revokes the old live code: the partial unique index keeps one
     const again = await issue('TEACHER', 'ADMIN');
