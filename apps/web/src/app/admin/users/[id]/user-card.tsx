@@ -15,7 +15,7 @@ import {
   type SubjectOption,
   type UserCard,
 } from "@/lib/admin";
-import QuestionSubjects from "../../agents/[id]/question-subjects";
+import TeacherSubjects from "../../savolchi/teacher-subjects";
 import DesktopAccessBlock from "./desktop-access";
 import { Field } from "../../universities/universities-admin";
 import { Sheet } from "../../sheet";
@@ -134,7 +134,9 @@ export default function UserCardAdmin({
             <div className={styles.listTitle}>{card.displayName}</div>
             <div className={styles.listMeta}>
               {p
-                ? p.university.kind === "SCHOOL"
+                ? !p.programTerm
+                  ? `${p.university.name} · o'qituvchi`
+                  : p.university.kind === "SCHOOL"
                   ? `${p.university.name} · ${p.programTerm.program.name} · o'quvchi`
                   : `${p.university.name} · ${p.programTerm.program.name} · ${termLabel(p.programTerm)}`
                 : "Profil to'ldirilmagan"}
@@ -172,29 +174,33 @@ export default function UserCardAdmin({
       </div>
 
       <div className={styles.sectionHead}>
-        <h2 className={styles.sectionTitle}>Fanlarga kirish</h2>
+        <h2 className={styles.sectionTitle}>Test ishlash huquqi</h2>
         {!deleted && (
           <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "grant" })}>
             + Kirish berish
           </button>
         )}
       </div>
+      <p className={styles.muted}>
+        Sotib olingan, kod bilan ochilgan yoki admin bergan fanlar. Faqat test ishlash uchun: Savolchi ilovasiga
+        ta&apos;sir qilmaydi.
+      </p>
       <AccessList card={card} onAction={setDialog} />
 
+      {/* Savolchi (D126–D128): a separate right, never opened by a purchase */}
       {card.role === "TEACHER" && (
         <>
-          <h2 className={styles.sectionTitle}>Fanlar</h2>
-          <QuestionSubjects kind="teachers" userId={card.id} canAdd={!deleted} />
+          <h2 className={styles.sectionTitle}>Savolchi: savol yozadigan fanlar</h2>
+          <TeacherSubjects userId={card.id} universityId={p?.university.id} canAdd={!deleted} />
         </>
       )}
 
-      {/* D127: TEACHER and AGENT by any admin; ADMIN and the super admin (their own code) only by the super admin */}
+      {/* D127, D128: TEACHER by any admin; ADMIN and the super admin (their own code) only by the super admin */}
       {!deleted &&
         (card.role === "TEACHER" ||
-          card.role === "AGENT" ||
           ((card.role === "ADMIN" || card.role === "SUPER_ADMIN") && isSuperAdmin)) && (
           <>
-            <h2 className={styles.sectionTitle}>Savolchi</h2>
+            <h2 className={styles.sectionTitle}>Savolchi: o&apos;rnatish kodi va kompyuterlar</h2>
             <DesktopAccessBlock userId={card.id} />
           </>
         )}

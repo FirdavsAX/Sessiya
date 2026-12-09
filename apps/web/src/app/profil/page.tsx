@@ -49,9 +49,11 @@ async function Profile() {
             <h1 className={styles.pageTitle}>{me.displayName}</h1>
             {profile && (
               <p className={styles.rowMeta}>
-                {profile.university.kind === 'SCHOOL'
-                  ? meta(profile.university.name, profile.program.name)
-                  : meta(profile.university.name, profile.program.name, `${profile.term.course}-kurs`)}
+                {!profile.program || !profile.term
+                  ? meta(profile.university.name, "O'qituvchi")
+                  : profile.university.kind === 'SCHOOL'
+                    ? meta(profile.university.name, profile.program.name)
+                    : meta(profile.university.name, profile.program.name, `${profile.term.course}-kurs`)}
               </p>
             )}
             <Link href="/onboarding?edit=1" className={styles.textLink}>

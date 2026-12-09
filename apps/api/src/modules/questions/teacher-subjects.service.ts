@@ -10,7 +10,7 @@ import { logAdminAction } from "../access/admin-journal.js";
 import { withCode } from "./coded-error.js";
 import { subjectLabel, subjectLabelSelect } from "./subject-label.js";
 
-/** Same shape as AgentSubjectRow, plus the live bank size and the archive mark (D126). */
+/** A subject row plus the live bank size and the archive mark (D126). */
 export interface TeacherSubjectRow {
   subject: { id: string; name: string };
   label: string;
@@ -20,6 +20,26 @@ export interface TeacherSubjectRow {
   assignedAt: Date;
   /** Published, non-archived questions of the subject now */
   liveQuestionCount: number;
+}
+
+/** A row of the admin "Savolchi" section (D128): a teacher, their subjects and desktop state. */
+export interface SavolchiTeacherRow {
+  id: string;
+  displayName: string;
+  telegramUsername: string | null;
+  status: string;
+  university: { id: string; name: string; kind: string } | null;
+  subjectCount: number;
+  /** Activated computers now */
+  activeComputers: number;
+  /** A setup code was issued and is neither used, revoked nor expired */
+  liveCode: boolean;
+}
+
+/** A teacher who writes questions for one subject (D128, the subject page block). */
+export interface SubjectTeacherRow {
+  teacher: { id: string; displayName: string; telegramUsername: string | null };
+  assignedAt: Date;
 }
 
 /**
@@ -91,6 +111,48 @@ export class TeacherSubjectsService {
       assignedAt: createdAt,
       liveQuestionCount: _count.questions,
     }));
+  }
+
+  /** Every teacher who is not deleted, newest first (D128). */
+  async teachers(now = new Date()): Promise<SavolchiTeacherRow[]> {
+    const rows = await this.prisma.user.findMany({
+      where: { role: "TEACHER", status: { not: "DELETED" } },
+      select: {
+        id: true,
+        displayName: true,
+        telegramUsername: true,
+        status: true,
+        profile: { select: { university: { select: { id: true, name: true, kind: true } } } },
+        _count: {
+          select: {
+            teacherSubjects: { where: { subject: { deletedAt: null, archivedAt: null } } },
+            desktopActivations: { where: { revokedAt: null } },
+            desktopCodes: { where: { usedAt: null, revokedAt: null, expiresAt: { gt: now } } },
+          },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map(({ profile, _count, ...u }) => ({
+      ...u,
+      university: profile?.university ?? null,
+      subjectCount: _count.teacherSubjects,
+      activeComputers: _count.desktopActivations,
+      liveCode: _count.desktopCodes > 0,
+    }));
+  }
+
+  /** Teachers assigned to one subject, by name (D128). */
+  async ofSubject(subjectId: string): Promise<SubjectTeacherRow[]> {
+    const rows = await this.prisma.teacherSubject.findMany({
+      where: { subjectId, teacher: { status: { not: "DELETED" } } },
+      select: {
+        createdAt: true,
+        teacher: { select: { id: true, displayName: true, telegramUsername: true } },
+      },
+      orderBy: { teacher: { displayName: "asc" } },
+    });
+    return rows.map(({ createdAt, teacher }) => ({ teacher, assignedAt: createdAt }));
   }
 
   async assign(

@@ -127,6 +127,8 @@ export type SubjectOption = {
   code: string | null;
   priceAmount: number;
   place: string;
+  /** The subject's university or school: the teacher picker filters by it (D128) */
+  universityId: string;
   /** Free subject (price 0, D124): pickers for codes and grants leave it out */
   isFree: boolean;
 };
@@ -145,7 +147,7 @@ const ACTIVE = { archivedAt: null, deletedAt: null } as const;
 
 const placeSelect = {
   programTerm: {
-    select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true, kind: true } } } } },
+    select: { course: true, semester: true, program: { select: { name: true, university: { select: { id: true, name: true, kind: true } } } } },
   },
 } satisfies Prisma.SubjectSelect;
 type PlaceRow = Prisma.SubjectGetPayload<{ select: typeof placeSelect }>;
@@ -168,6 +170,7 @@ export class SubjectsAdminService {
     return rows.map(({ programTerm, ...s }) => ({
       ...s,
       place: placeOf({ programTerm }),
+      universityId: programTerm.program.university.id,
       isFree: s.priceAmount === 0,
     }));
   }
@@ -184,6 +187,7 @@ export class SubjectsAdminService {
       archivedAt: archivedAt!,
       questionCount: _count.questions,
       place: placeOf({ programTerm }),
+      universityId: programTerm.program.university.id,
       isFree: s.priceAmount === 0,
     }));
   }

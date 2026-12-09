@@ -158,9 +158,11 @@ export class UsersAdminService {
           where: { teacherId: id, status: 'PENDING' },
           data: { status: 'WITHDRAWN', withdrawnAt: new Date() },
         });
+        // A teacher's profile has no programme or term (D128): the next role registers it again.
+        await tx.studentProfile.deleteMany({ where: { userId: id, programTermId: null } });
       }
-      // A student keeps no Savolchi code or activated PC (D127).
-      if (role === 'STUDENT') await revokeDesktopAccess(tx, id, actor.id);
+      // A student or agent keeps no Savolchi code or activated PC (D127, D128).
+      if (role === 'STUDENT' || role === 'AGENT') await revokeDesktopAccess(tx, id, actor.id);
       const user = await tx.user.update({ where: { id }, data: { role }, select: userSelect });
       await logAdminAction(tx, {
         adminId: actor.id,

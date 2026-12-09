@@ -7,7 +7,6 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Put,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -17,10 +16,6 @@ import { z } from "zod";
 import { CurrentAuth } from "../auth/auth.guard.js";
 import { Roles } from "../auth/roles.decorator.js";
 import type { AuthContext } from "../auth/sessions.service.js";
-import {
-  AgentSubjectsService,
-  type AgentSubjectRow,
-} from "./agent-subjects.service.js";
 import { MAX_FILE_BYTES } from "./import/parsed-question.js";
 import {
   QuestionImportService,
@@ -156,82 +151,6 @@ export class QuestionsAdminController {
     @Param("id", ParseUUIDPipe) id: string,
     @Body({ schema: fixQuestionSchema }) body: FixQuestion,
   ): Promise<AdminQuestion> {
-    return this.questions.fix(id, body, { id: auth.user.id, agent: false });
-  }
-}
-
-/**
- * An agent's questions (D108): only in subjects an admin assigned; a fix
- * takes effect at once, like an admin's. No import and no archive.
- */
-@Controller("agent")
-@Roles("AGENT")
-export class AgentQuestionsController {
-  constructor(
-    private readonly questions: QuestionsAdminService,
-    private readonly subjects: AgentSubjectsService,
-  ) {}
-
-  @Get("subjects")
-  mySubjects(@CurrentAuth() auth: AuthContext): Promise<AgentSubjectRow[]> {
-    return this.subjects.list(auth.user.id, true);
-  }
-
-  @Get("subjects/:id/questions")
-  list(
-    @CurrentAuth() auth: AuthContext,
-    @Param("id", ParseUUIDPipe) subjectId: string,
-    @Query({ schema: listQuestionsSchema }) query: ListQuestions,
-  ): Promise<QuestionPage> {
-    return this.questions.listForAgent(auth.user.id, subjectId, query);
-  }
-
-  @Get("questions/:id")
-  get(
-    @CurrentAuth() auth: AuthContext,
-    @Param("id", ParseUUIDPipe) id: string,
-  ): Promise<AdminQuestion> {
-    return this.questions.getForAgent(auth.user.id, id);
-  }
-
-  @Post("questions/:id/fix")
-  fix(
-    @CurrentAuth() auth: AuthContext,
-    @Param("id", ParseUUIDPipe) id: string,
-    @Body({ schema: fixQuestionSchema }) body: FixQuestion,
-  ): Promise<AdminQuestion> {
-    return this.questions.fix(id, body, { id: auth.user.id, agent: true });
-  }
-}
-
-/** Admin gives and takes back an agent's right to fix a subject's questions (D108). */
-@Controller("admin/agents/:agentId/subjects")
-@Roles("ADMIN")
-export class AgentSubjectsAdminController {
-  constructor(private readonly subjects: AgentSubjectsService) {}
-
-  @Get()
-  list(
-    @Param("agentId", ParseUUIDPipe) agentId: string,
-  ): Promise<AgentSubjectRow[]> {
-    return this.subjects.list(agentId);
-  }
-
-  @Put(":subjectId")
-  assign(
-    @CurrentAuth() auth: AuthContext,
-    @Param("agentId", ParseUUIDPipe) agentId: string,
-    @Param("subjectId", ParseUUIDPipe) subjectId: string,
-  ): Promise<AgentSubjectRow[]> {
-    return this.subjects.assign(auth.user.id, agentId, subjectId);
-  }
-
-  @Delete(":subjectId")
-  unassign(
-    @CurrentAuth() auth: AuthContext,
-    @Param("agentId", ParseUUIDPipe) agentId: string,
-    @Param("subjectId", ParseUUIDPipe) subjectId: string,
-  ): Promise<AgentSubjectRow[]> {
-    return this.subjects.unassign(auth.user.id, agentId, subjectId);
+    return this.questions.fix(id, body, { id: auth.user.id });
   }
 }

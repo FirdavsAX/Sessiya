@@ -176,9 +176,14 @@ describe.skipIf(!url)('Savolchi desktop activation over HTTP (D127)', () => {
     expect((await call('TEACHER', 'GET', '/teacher/subjects', undefined, token)).body.code).toBe('DESKTOP_NOT_ACTIVATED');
   });
 
-  it('refuses a student, allows 3 PCs, and replaces the activation of the same PC', async () => {
-    // A student never gets a code; a code issued while they were an agent stops at the role check
-    await f.prisma.user.update({ where: { id: ids.STUDENT }, data: { role: 'AGENT' } });
+  it('refuses a student and an agent, allows 3 PCs, and replaces the activation of the same PC', async () => {
+    // An agent gets no code (D128)
+    const agentIssue = await issue('AGENT');
+    expect(agentIssue.status).toBe(422);
+    expect(agentIssue.body.code).toBe('ROLE_NOT_ALLOWED');
+    await f.prisma.user.update({ where: { id: ids.AGENT }, data: { role: 'TEACHER' } });
+    // A student never gets a code; a code issued while they were a teacher stops at the role check
+    await f.prisma.user.update({ where: { id: ids.STUDENT }, data: { role: 'TEACHER' } });
     const studentCode = (await issue('STUDENT')).body.code!;
     await f.prisma.user.update({ where: { id: ids.STUDENT }, data: { role: 'STUDENT' } });
     expect((await activate('STUDENT', studentCode)).body.code).toBe('ROLE_NOT_ALLOWED');

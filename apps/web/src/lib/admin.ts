@@ -251,7 +251,8 @@ export type UserCard = AdminUser & {
   avatarUrl: string | null;
   profile: {
     university: { id: string; name: string; kind: "UNIVERSITY" | "SCHOOL" };
-    programTerm: { course: number; semester: number; program: { id: string; name: string } };
+    /** Null for a teacher (D128) */
+    programTerm: { course: number; semester: number; program: { id: string; name: string } } | null;
   } | null;
   purchases: CardPurchase[];
   subjectAccess: CardAccess[];
@@ -263,6 +264,8 @@ export type SubjectOption = {
   code: string | null;
   priceAmount: number;
   place: string;
+  /** The subject's university or school (D128 teacher picker) */
+  universityId: string;
   /** Free subject (price 0, D124): left out of code and grant pickers */
   isFree: boolean;
 };
@@ -402,16 +405,31 @@ export type AdminQuestion = {
   createdBy: { id: string; displayName: string; role: Role } | null;
   options: { id: string; position: number; text: string; isCorrect: boolean }[];
 };
-/** A subject whose questions an agent may fix (D108). */
-export type AgentSubjectRow = {
+/** A subject a teacher writes questions for in Savolchi (D126). */
+export type TeacherSubjectRow = {
   subject: { id: string; name: string };
   label: string;
-  /** School subject (D123): fixed like any other */
   isSchool: boolean;
   assignedAt: string;
+  archived: boolean;
+  liveQuestionCount: number;
 };
-/** A teacher's subject (D126): the agent row plus the archive mark and the live bank size. */
-export type TeacherSubjectRow = AgentSubjectRow & { archived: boolean; liveQuestionCount: number };
+/** A row of the admin "Savolchi" section (D128). */
+export type SavolchiTeacherRow = {
+  id: string;
+  displayName: string;
+  telegramUsername: string | null;
+  status: string;
+  university: { id: string; name: string; kind: "UNIVERSITY" | "SCHOOL" } | null;
+  subjectCount: number;
+  activeComputers: number;
+  liveCode: boolean;
+};
+/** A teacher who writes questions for one subject (D128). */
+export type SubjectTeacherRow = {
+  teacher: { id: string; displayName: string; telegramUsername: string | null };
+  assignedAt: string;
+};
 export type QuestionPage = {
   items: AdminQuestion[];
   total: number;
