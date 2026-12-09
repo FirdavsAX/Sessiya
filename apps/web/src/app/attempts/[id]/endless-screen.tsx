@@ -201,7 +201,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
               </p>
             </div>
             <div className={styles.timer}>
-              <span>Streak · eng yaxshi {stats.best}</span>
+              <span>Ketma-ket · rekord {stats.best}</span>
               <b>{stats.current}</b>
             </div>
           </div>
@@ -295,7 +295,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
         <div className={styles.scrim} onClick={() => !busy && setExit(false)}>
           <div className={styles.sheet} role="dialog" aria-label="To'xtatish" onClick={(e) => e.stopPropagation()}>
             <span className={styles.grabber} />
-            <h2 className={styles.exitTitle}>Endless&apos;ni to&apos;xtatasizmi?</h2>
+            <h2 className={styles.exitTitle}>Uzluksiz mashqni to&apos;xtatasizmi?</h2>
             <p className={styles.exitText}>
               To&apos;xtatsangiz urinish yakunlanadi va statistika ko&apos;rsatiladi: javoblar soni, to&apos;g&apos;rilari va eng
               yaxshi streak. Keyin xohlagan payt yangisini boshlaysiz.

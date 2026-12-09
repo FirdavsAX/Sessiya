@@ -56,7 +56,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
         <Link href={back} className={shell.back}>
           <Image src="/icons/back.svg" width={20} height={20} alt="Orqaga" unoptimized />
           <span className={shell.backText}>
-            <span className={shell.backTitle}>{exam ? 'Imtihon natijasi' : shadow ? 'Qayta ishlash natijasi' : 'Practice natijasi'}</span>
+            <span className={shell.backTitle}>{exam ? 'Imtihon natijasi' : shadow ? 'Qayta ishlash natijasi' : 'Mashq natijasi'}</span>
             <span className={shell.backCode}>
               {attempt.subjectName} · {attempt.totalQuestions} savol · {day}
             </span>
@@ -94,7 +94,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
                     {compare(result.score ?? 0, result.source.score)}.{' '}
                   </>
                 )}
-                {shadow ? 'Qayta ishlash' : 'Practice'} ball bermaydi va reytingga ta&apos;sir qilmaydi.
+                {shadow ? 'Qayta ishlash' : 'Mashq'} ball bermaydi va reytingga ta&apos;sir qilmaydi.
               </div>
             )}
           </>
@@ -148,7 +148,7 @@ function EndlessResult({
         <Link href={back} className={shell.back}>
           <Image src="/icons/back.svg" width={20} height={20} alt="Orqaga" unoptimized />
           <span className={shell.backText}>
-            <span className={shell.backTitle}>Endless natijasi</span>
+            <span className={shell.backTitle}>Uzluksiz mashq natijasi</span>
             <span className={shell.backCode}>{attempt.subjectName}</span>
           </span>
         </Link>
@@ -161,11 +161,11 @@ function EndlessResult({
           </div>
           <p className={styles.scoreSub}>to&apos;g&apos;ri javob</p>
         </section>
-        <div className={styles.notice}>Endless ball bermaydi va reytingga ta&apos;sir qilmaydi.</div>
+        <div className={styles.notice}>Uzluksiz mashq ball bermaydi va reytingga ta&apos;sir qilmaydi.</div>
         <section className={styles.breakdown}>
           <div><span>Javoblar</span><b>{stats.answered}</b></div>
           <div><span>To&apos;g&apos;ri</span><b>{stats.correct}</b></div>
-          <div><span>Eng yaxshi streak</span><b>{stats.bestStreak}</b></div>
+          <div><span>Eng uzun ketma-ketlik</span><b>{stats.bestStreak}</b></div>
         </section>
       </main>
       <footer className={styles.bottom}>

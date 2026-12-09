@@ -29,7 +29,7 @@ export default function EndlessCard({ subjectId }: { subjectId: string }) {
         status === '400'
           ? "Savollar hozircha yo'q"
           : status === '429'
-            ? "Bugun bu fandan Endless'ni 5 marta boshladingiz. Ertaga yana boshlashingiz mumkin."
+            ? "Bugun bu fandan uzluksiz mashqni 5 marta boshladingiz. Ertaga yana boshlashingiz mumkin."
             : "Boshlab bo'lmadi. Qayta urinib ko'ring.",
       );
       fail();
@@ -40,7 +40,7 @@ export default function EndlessCard({ subjectId }: { subjectId: string }) {
     <>
       <button type="button" className={styles.mode} onClick={start} disabled={busy} style={{ width: '100%', font: 'inherit', textAlign: 'left' }}>
         <span className={styles.modeText}>
-          <span className={styles.modeTitle}>Endless</span>
+          <span className={styles.modeTitle}>Uzluksiz mashq</span>
           <span className={styles.rowMeta}>Vaqt chegarasisiz, to&apos;xtagan joydan davom ettirish</span>
         </span>
         <Image src="/icons/chev-right.svg" width={16} height={16} alt="" unoptimized />
