@@ -124,6 +124,11 @@ model Session {
   expiresAt    DateTime             @map("expires_at")
   revokedAt    DateTime?            @map("revoked_at")
   revokeReason SessionRevokeReason? @map("revoke_reason")
+  /// The Telegram login request that opened it (no foreign key: requests are
+  /// deleted after an hour). One confirmed login can sign in two browsers
+  /// (the polling page and the bot's "Saytga qaytish" button, D102); both
+  /// count as one device for the 3-device limit (D35).
+  loginId      String?              @map("login_id") @db.Uuid
 
   user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   wsTickets WsTicket[]
