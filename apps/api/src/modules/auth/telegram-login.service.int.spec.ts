@@ -175,4 +175,30 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     expect((await login.check(fourth.secret, { userAgent: firefox }, at(5000))).status).toBe('ok');
     expect(bot.sent).toEqual([{ chatId: telegramId, text: BOT_TEXT.evicted('Firefox · Windows', ['Chrome · Android']), button: undefined }]);
   });
+
+  it('counts the page and the bot button of one login as one device (D35, D102)', async () => {
+    const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: BigInt(telegramId) } });
+    await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: base, revokeReason: 'LOGOUT' } });
+
+    // Two logins, each finished both by the polling page and by the bot's button: 4 sessions, 2 devices.
+    for (const t of [0, 10_000]) {
+      const { secret, url: link } = await login.start(at(t));
+      await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(t + 1000));
+      expect((await login.check(secret, {}, at(t + 2000))).status).toBe('ok');
+      expect((await login.handoff(handoffOf(), {}, at(t + 3000))).status).toBe('ok');
+    }
+    expect(await prisma.session.count({ where: { userId: user.id, revokedAt: null } })).toBe(4);
+    expect(bot.sent).toEqual([]);
+
+    // A third login still fits; a fourth closes both sessions of the oldest one.
+    for (const t of [20_000, 30_000]) {
+      const { secret, url: link } = await login.start(at(t));
+      await login.handleUpdate(pressConfirm(`login:${codeOf(link)}`), at(t + 1000));
+      expect((await login.check(secret, {}, at(t + 2000))).status).toBe('ok');
+    }
+    const open = await prisma.session.findMany({ where: { userId: user.id, revokedAt: null } });
+    expect(open).toHaveLength(4);
+    expect(new Set(open.map((x) => x.loginId)).size).toBe(3);
+    expect(open.every((x) => x.createdAt.getTime() >= at(10_000).getTime())).toBe(true);
+  });
 });

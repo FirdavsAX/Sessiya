@@ -31,7 +31,7 @@ Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, `t.me` havolasin
 - Next.js server komponentlari API'ga so'rovda kelgan cookie'ni uzatadi.
 - Chiqish (logout) sessiyani `revokedAt` bilan yopadi va cookie'ni o'chiradi.
 - Duel (Socket.IO) uchun `POST /auth/ws-ticket`: 30 soniyalik, bir martalik ticket, bazada xeshi (`ws_tickets`), sessiyaga bog'langan. Batafsil: 10-duel.md.
-- ✅ Bitta foydalanuvchiga **ko'pi bilan 3 ta faol sessiya** (D9).
+- ✅ Bitta foydalanuvchiga **ko'pi bilan 3 ta faol sessiya** (D9). Bitta Telegram login ochgan sessiyalar (sahifa va botdagi «Saytga qaytish» tugmasi) bitta qurilma hisoblanadi (D129).
 - ✅ 4-qurilmadan kirilganda **eng uzoq ishlatilmagan sessiya avtomatik yopiladi** va u qurilma keyingi so'rovda login sahifasiga qaytadi.
 - ✅ Shunda bot talabaga xabar yuboradi: qaysi qurilmadan kirildi va qaysi qurilma chiqarildi. Akkaunt boshqa odamga berilgan bo'lsa, egasi buni darhol ko'radi.
 - ✅ **«Qurilmalarim»** (Profil sahifasi, #64): talaba faol sessiyalarini ko'radi (qurilma: brauzer · OS, kirgan yoki oxirgi faollik vaqti, «Shu qurilma» belgisi) va boshqa istalgan qurilmani yoki hammasini birdaniga chiqaradi (`revokeReason = REVOKED_BY_USER`). IP manzil va to'liq User-Agent ko'rsatilmaydi. Joriy qurilma oddiy «Chiqish» bilan chiqadi. API: `GET /me/sessions`, `DELETE /me/sessions/:id` (boshqa foydalanuvchining sessiyasi 404), `POST /me/sessions/revoke-others`. Figma'da hali ekran yo'q: profil sahifasining mavjud ro'yxat qatorlari ishlatildi.

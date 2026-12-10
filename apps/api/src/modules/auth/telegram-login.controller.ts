@@ -25,8 +25,9 @@ export class TelegramLoginController {
 
   @Public()
   @Post('auth/telegram/start')
-  // Each call writes a login request row (D112)
-  @RateLimit(perMinute('ip', 20), perMinute('all', 300))
+  // Each call writes a login request row (D112). Every visit to /login starts
+  // one, and many students can share one address (university Wi-Fi, CGNAT).
+  @RateLimit(perMinute('ip', 60), perMinute('all', 300))
   @HttpCode(200)
   async start(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ url: string; webUrl: string }> {
     // `next` is optional and only a hint: an unsafe value is dropped, never an error.
@@ -42,8 +43,10 @@ export class TelegramLoginController {
    */
   @Public()
   @Post('auth/telegram/check')
-  // The page polls every 2 s; a whole classroom behind one address fits (D112)
-  @RateLimit(perMinute('ip', 240))
+  // The page polls every 2 s (30 a minute). Students on one university Wi-Fi
+  // or one mobile operator's shared address (CGNAT) poll together, and a 429
+  // leaves the page spinning, so the limit fits about 30 logins at once (D112).
+  @RateLimit(perMinute('ip', 900))
   async check(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<{ status: string; next?: string }> {
     const secret = readCookie(req.headers.cookie, LOGIN_COOKIE);
     const result = secret ? await this.login.check(secret, requestMeta(req)) : ({ status: 'gone' } as const);
@@ -68,7 +71,7 @@ export class TelegramLoginController {
    */
   @Public()
   @Post('auth/telegram/handoff')
-  @RateLimit(perMinute('ip', 20), perMinute('all', 300))
+  @RateLimit(perMinute('ip', 60), perMinute('all', 300))
   async handoff(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<{ status: string; next?: string }> {
     const parsed = handoffBodySchema.safeParse(body);
     const result = parsed.success ? await this.login.handoff(parsed.data.token, requestMeta(req)) : ({ status: 'gone' } as const);

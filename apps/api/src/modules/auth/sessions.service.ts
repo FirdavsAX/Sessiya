@@ -7,6 +7,12 @@ import { LAST_USED_UPDATE_MS, MAX_ACTIVE_SESSIONS, hashSessionToken, newSessionT
 export interface SessionMeta {
   userAgent?: string;
   ipAddress?: string;
+  /**
+   * The Telegram login request this session comes from. Sessions of one
+   * login (the polling page and the bot's button, D102) share one of the
+   * 3 device slots and are closed together (D35).
+   */
+  loginId?: string;
 }
 
 export interface AuthContext {
@@ -38,8 +44,10 @@ export class SessionsService {
 
   /**
    * Opens a session. The user row is locked so that parallel logins of the
-   * same user are serialised and never leave more than 3 active sessions;
-   * the least recently used ones are revoked (D9, D35). An admin's session
+   * same user are serialised and never leave more than 3 active devices;
+   * the least recently used ones are revoked (D9, D35). A device is one
+   * login: sessions with the same `loginId` count once, by their latest use,
+   * and a session joining a login already counted takes no new slot. An admin's session
    * lives a day, everyone else's 30 days (D113).
    */
   async create(userId: string, meta: SessionMeta, now = new Date()): Promise<CreatedSession> {
@@ -51,10 +59,9 @@ export class SessionsService {
 
       const active = await tx.session.findMany({
         where: { userId, revokedAt: null, expiresAt: { gt: now } },
-        orderBy: { lastUsedAt: 'asc' },
-        select: { id: true, userAgent: true },
+        select: { id: true, userAgent: true, lastUsedAt: true, loginId: true },
       });
-      const closed = active.slice(0, Math.max(0, active.length - (MAX_ACTIVE_SESSIONS - 1)));
+      const closed = sessionsOverLimit(active, meta.loginId);
       if (closed.length > 0) {
         await tx.session.updateMany({
           where: { id: { in: closed.map((s) => s.id) } },
@@ -68,12 +75,13 @@ export class SessionsService {
           tokenHash: hashSessionToken(token),
           userAgent: meta.userAgent?.slice(0, 512),
           ipAddress: meta.ipAddress?.slice(0, 64),
+          loginId: meta.loginId,
           createdAt: now,
           lastUsedAt: now,
           expiresAt,
         },
       });
-      return { expiresAt, evicted: closed.map((s) => deviceLabel(s.userAgent ?? undefined)) };
+      return { expiresAt, evicted: [...new Set(closed.map((s) => deviceLabel(s.userAgent ?? undefined)))] };
     });
 
     return { token, expiresAt, evicted };
@@ -156,6 +164,26 @@ export class SessionsService {
       data: { revokedAt: now, revokeReason: 'LOGOUT' },
     });
   }
+}
+
+type ActiveSession = { id: string; userAgent: string | null; lastUsedAt: Date; loginId: string | null };
+
+/**
+ * The sessions to close before opening one more from login `loginId` (D35):
+ * sessions are grouped by login (a session without one is its own device),
+ * the new session's own login needs no new slot, and the least recently used
+ * devices go until MAX_ACTIVE_SESSIONS - 1 others are left.
+ */
+export function sessionsOverLimit(active: ActiveSession[], loginId?: string): ActiveSession[] {
+  const devices = new Map<string, ActiveSession[]>();
+  for (const s of active) {
+    const key = s.loginId ?? `session:${s.id}`;
+    if (key === loginId) continue;
+    devices.set(key, [...(devices.get(key) ?? []), s]);
+  }
+  const lastUsed = (group: ActiveSession[]) => Math.max(...group.map((s) => s.lastUsedAt.getTime()));
+  const byAge = [...devices.values()].sort((a, b) => lastUsed(a) - lastUsed(b));
+  return byAge.slice(0, Math.max(0, byAge.length - (MAX_ACTIVE_SESSIONS - 1))).flat();
 }
 
 /** Not revoked, not expired (by its date or its user's role), and the user is active. */

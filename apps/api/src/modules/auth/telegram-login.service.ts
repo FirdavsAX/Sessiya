@@ -103,7 +103,7 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
     const user = await this.prisma.user.update({ where: { id: request.userId }, data: { lastLoginAt: now } });
     if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
-    const session = await this.openSession(user, meta, now);
+    const session = await this.openSession(user, { ...meta, loginId: request.id }, now);
     return { status: 'ok', token: session.token, expiresAt: session.expiresAt, returnTo: request.returnTo ?? '/' };
   }
 
@@ -127,7 +127,7 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
     const user = await this.prisma.user.update({ where: { id: request.userId }, data: { lastLoginAt: now } });
     if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
-    const session = await this.openSession(user, meta, now);
+    const session = await this.openSession(user, { ...meta, loginId: request.id }, now);
     return { status: 'ok', token: session.token, expiresAt: session.expiresAt, returnTo: request.returnTo ?? '/' };
   }
 
