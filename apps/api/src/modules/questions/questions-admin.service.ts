@@ -10,6 +10,10 @@ import { PrismaService } from "../../prisma/prisma.service.js";
 import { logAdminAction } from "../access/admin-journal.js";
 import { finishQuestion } from "./import/parsed-question.js";
 import { syncSamples } from "./question-samples.js";
+import {
+  moveToFixedVersion,
+  removeFromCollections,
+} from "../collections/collection-positions.js";
 
 export const listQuestionsSchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
@@ -254,6 +258,8 @@ export class QuestionsAdminService {
         throw new ConflictException(
           "Archive the question before deleting it permanently",
         );
+      // Collections only point at questions; membership is not history
+      await removeFromCollections(tx, id);
       const used =
         !!question.replacedBy ||
         question._count.attemptQuestions > 0 ||
@@ -345,6 +351,8 @@ export class QuestionsAdminService {
         },
         select: questionSelect,
       });
+      // Collections keep their place for the question, now on its new version
+      await moveToFixedVersion(tx, id, created.id);
       return created;
     });
   }

@@ -71,6 +71,8 @@ Fan bitta semestrga tegishli (D64); `subjects` va `topics` M3 da qo'shildi. Fan 
 | **DesktopAuthEvent** | `type`, `userId?`, `subject?`, `ip?`, `userAgent?`, `reason?` | Faollashtirish jurnali va limitlar uchun ma'lumot (D127) |
 | **QuestionSubmission** | `subjectId`, `teacherId`, `clientRequestId` (o'qituvchi bo'yicha unikal), `status` (PENDING/PUBLISHED/PARTIALLY_PUBLISHED/REJECTED/WITHDRAWN), `fileName`, `content` (≤ 10 MB), `contentSha256`, `questionCount`, `title?`, `note?`, `reviewedById?`, `reviewedAt?`, `adminComment?`, `reviewNotes?` (JSON, `at` bo'yicha), `createdCount?`, `firstNumber?`, `lastNumber?` | O'qituvchi yuborgan fayl (D126). Nashrgacha savollar bazasiga tegmaydi; admin nashri import bilan bir xil (D69, D70) |
 | **QuestionOption** | `questionId`, `position`, `text`, `isCorrect` | Nashrdan keyin o'zgarmaydi; savol o'chirilmaydi (`ON DELETE RESTRICT`) |
+| **Collection** | `subjectId`, `title`, `description?`, `createdById`, `status` (DRAFT/PUBLISHED/ARCHIVED), `purposes[]` (PREPARATION/ASSESSMENT, 1–2 ta), `publishedAt?`, `archivedAt?` | Fan ichidagi qayta ishlatiladigan savollar guruhi (D130) |
+| **CollectionQuestion** | `collectionId`, `questionId`, `position` (1..n), `addedById`, `addedAt` | To'plamdagi savol o'rni; savol ko'chirilmaydi. `(collectionId, position)` noyob (D130) |
 
 Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bilan.
 
