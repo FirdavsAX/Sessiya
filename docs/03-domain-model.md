@@ -74,6 +74,8 @@ Fan bitta semestrga tegishli (D64); `subjects` va `topics` M3 da qo'shildi. Fan 
 | **QuestionOption** | `questionId`, `position`, `text`, `isCorrect` | Nashrdan keyin o'zgarmaydi; savol o'chirilmaydi (`ON DELETE RESTRICT`) |
 | **Collection** | `subjectId`, `title`, `description?`, `createdById`, `status` (DRAFT/PUBLISHED/ARCHIVED), `purposes[]` (PREPARATION/ASSESSMENT, 1–2 ta), `publishedAt?`, `archivedAt?` | Fan ichidagi qayta ishlatiladigan savollar guruhi (D130) |
 | **CollectionQuestion** | `collectionId`, `questionId`, `position` (1..n), `addedById`, `addedAt` | To'plamdagi savol o'rni; savol ko'chirilmaydi. `(collectionId, position)` noyob (D130) |
+| **Assessment** | `subjectId`, `collectionId`, `title`, `description?`, `questionCount`, `durationMinutes`, `startsAt`, `endsAt`, `createdById`, `status` (DRAFT/PUBLISHED/IN_PROGRESS/COMPLETED/CANCELLED), `accessCode`, `accessToken`, `identityCodeHash`, `identityCodeHint`, `publishedAt?`, `cancelledAt?` | ASSESSMENT to'plami asosidagi imtihon tadbiri (D132) |
+| **AssessmentQuestion** | `assessmentId`, `questionId`, `position` | Nashrda muzlatilgan savollar puli; savol ko'chirilmaydi (D132) |
 
 Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bilan.
 

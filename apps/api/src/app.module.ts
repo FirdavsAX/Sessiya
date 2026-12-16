@@ -14,8 +14,9 @@ import { DuelModule } from './modules/duel/duel.module.js';
 import { DesktopModule } from './modules/desktop/desktop.module.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
 import { PermissionsModule } from './modules/permissions/permissions.module.js';
+import { AssessmentsModule } from './modules/assessments/assessments.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule, DesktopModule, CollectionsModule, PermissionsModule],
+  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule, DesktopModule, CollectionsModule, PermissionsModule, AssessmentsModule],
 })
 export class AppModule {}

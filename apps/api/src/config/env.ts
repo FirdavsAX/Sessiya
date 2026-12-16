@@ -39,6 +39,10 @@ const envSchema = z.object({
   // desktop code routes answer 503. Never logged.
   SAVOLCHI_CODE_PEPPER: z.string().min(32).optional(),
   SAVOLCHI_CODE_TTL_HOURS: z.coerce.number().int().min(1).max(720).default(72),
+  // Assessment participant identity codes (D132): secret key for their hashes
+  // (32+ random characters). Without it in production, making or renewing an
+  // assessment's codes answers 503. Never logged.
+  ASSESSMENT_CODE_PEPPER: z.string().min(32).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
