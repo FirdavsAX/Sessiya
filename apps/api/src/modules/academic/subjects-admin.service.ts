@@ -395,6 +395,8 @@ export class SubjectsAdminService {
                 attempts: true,
                 practiceSummaries: true,
                 duels: true,
+                // A published assessment is an event that happened (D131); drafts are not
+                assessments: { where: { publishedAt: { not: null } } },
               },
             },
           },
@@ -412,6 +414,7 @@ export class SubjectsAdminService {
         if (count !== 1) throw new ConflictException("The subject was changed meanwhile");
       } else {
         // Collections are authored content of the subject, not history: they go with it
+        await tx.assessment.deleteMany({ where: { subjectId: id } });
         await tx.collection.deleteMany({ where: { subjectId: id } });
         await tx.questionOption.deleteMany({ where: { question: { subjectId: id } } });
         await tx.question.updateMany({ where: { subjectId: id, replacesId: { not: null } }, data: { replacesId: null } });
