@@ -77,6 +77,16 @@ export const listAssessmentsSchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+/** A collection an assessment can be built on, for the create form. */
+export interface UsableCollection {
+  id: string;
+  title: string;
+  subject: { id: string; name: string; code: string | null };
+  createdBy: { id: string; displayName: string };
+  /** Published, not deleted questions: the most an assessment can ask */
+  liveQuestionCount: number;
+}
+
 export type CreateAssessment = z.infer<typeof createAssessmentSchema>;
 export type UpdateAssessment = z.infer<typeof updateAssessmentSchema>;
 export type ListAssessments = z.infer<typeof listAssessmentsSchema>;
@@ -169,6 +179,33 @@ export class AssessmentsService {
       this.prisma.assessment.count({ where }),
     ]);
     return { items: rows.map((r) => this.view(r, now)), total, page: query.page, pageSize: PAGE_SIZE };
+  }
+
+  /**
+   * Collections the caller may build an assessment on (canUseCollection):
+   * published, made for assessment, in a live subject where the caller runs
+   * assessments; whoever made them. Admins: every such collection.
+   */
+  async usableCollections(actor: Actor): Promise<UsableCollection[]> {
+    const rows = await this.prisma.collection.findMany({
+      where: {
+        status: "PUBLISHED",
+        purposes: { has: "ASSESSMENT" },
+        subject: isAdmin(actor)
+          ? { deletedAt: null, archivedAt: null }
+          : { ...grantedSubjects(actor.id, { assessments: true }), archivedAt: null },
+      },
+      select: {
+        id: true,
+        title: true,
+        subject: { select: { id: true, name: true, code: true } },
+        createdBy: { select: { id: true, displayName: true } },
+        _count: { select: { questions: { where: { question: { status: "PUBLISHED", deletedAt: null } } } } },
+      },
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      take: 500,
+    });
+    return rows.map(({ _count, ...c }) => ({ ...c, liveQuestionCount: _count.questions }));
   }
 
   async get(actor: Actor, id: string, now = new Date()): Promise<AssessmentView> {

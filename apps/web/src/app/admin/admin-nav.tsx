@@ -17,6 +17,8 @@ const ADMIN_MENU: NavItem[] = [
   { href: '/admin/agents', label: 'Agentlar', hint: 'Kodlar, sotuvlar va pul' },
   { href: '/admin/savolchi', label: 'Savolchi', hint: "O'qituvchilar, savol fanlari va o'rnatish kodlari" },
   { href: '/admin/submissions', label: 'Tekshiruv navbati', hint: "O'qituvchilar yuborgan savollar" },
+  { href: '/admin/collections', label: "To'plamlar", hint: 'Savollardan tayyorgarlik va nazorat guruhlari' },
+  { href: '/admin/assessments', label: 'Nazoratlar', hint: 'Havola, kodlar, qatnashchilar va natijalar' },
 ];
 
 /**

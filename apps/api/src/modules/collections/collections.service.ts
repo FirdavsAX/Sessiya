@@ -56,6 +56,14 @@ export const listCollectionsSchema = z.object({
   page: z.coerce.number().int().min(1).max(1000).default(1),
 });
 
+/** Published questions of a subject, for choosing what to add (D130). */
+export const listSubjectQuestionsSchema = z.object({
+  /** Words from the text, or the question's number */
+  q: z.string().trim().max(200).optional(),
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+export type ListSubjectQuestions = z.infer<typeof listSubjectQuestionsSchema>;
+
 export type CreateCollection = z.infer<typeof createCollectionSchema>;
 export type UpdateCollection = z.infer<typeof updateCollectionSchema>;
 export type AddQuestions = z.infer<typeof addQuestionsSchema>;
@@ -108,6 +116,47 @@ export interface CollectionPage {
   pageSize: number;
 }
 
+/** A subject the caller may make collections in. */
+export interface CollectionSubject {
+  id: string;
+  name: string;
+  code: string | null;
+  /** University or school, programme and term, for telling same-named subjects apart */
+  place: string;
+}
+
+/** A question that can join a collection: published and not deleted. */
+export interface AddableQuestion {
+  id: string;
+  number: number;
+  type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+  text: string;
+  options: { id: string; text: string }[];
+}
+
+export interface AddableQuestionPage {
+  items: AddableQuestion[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+const QUESTION_PAGE_SIZE = 30;
+
+const subjectPlaceSelect = {
+  id: true,
+  name: true,
+  code: true,
+  programTerm: {
+    select: { course: true, semester: true, program: { select: { name: true, university: { select: { name: true } } } } },
+  },
+} satisfies Prisma.SubjectSelect;
+
+type SubjectPlaceRow = Prisma.SubjectGetPayload<{ select: typeof subjectPlaceSelect }>;
+
+export const subjectPlace = ({ programTerm: t }: SubjectPlaceRow): string =>
+  `${t.program.university.name} · ${t.program.name} · ${t.course}-kurs ${t.semester}-semestr`;
+
 const view = ({ _count, ...c }: CollectionRow): CollectionView => ({ ...c, questionCount: _count.questions });
 
 /**
@@ -143,6 +192,49 @@ export class CollectionsService {
       this.prisma.collection.count({ where }),
     ]);
     return { items: rows.map(view), total, page: query.page, pageSize: PAGE_SIZE };
+  }
+
+  /**
+   * Subjects in which the caller may create a collection: every live subject
+   * for admins, the assigned ones (either grant) for a teacher. Archived
+   * subjects take no changes, so they are left out.
+   */
+  async subjects(actor: Actor): Promise<CollectionSubject[]> {
+    const rows = await this.prisma.subject.findMany({
+      where: { deletedAt: null, archivedAt: null, ...(!isAdmin(actor) && grantedSubjects(actor.id)) },
+      select: subjectPlaceSelect,
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    });
+    return rows.map((r) => ({ id: r.id, name: r.name, code: r.code, place: subjectPlace(r) }));
+  }
+
+  /** Published questions of a subject the caller may make collections in, by number. */
+  async addableQuestions(actor: Actor, subjectId: string, query: ListSubjectQuestions): Promise<AddableQuestionPage> {
+    assertAllowed(canCreateCollection(actor, await loadSubjectScope(this.prisma, actor, subjectId)));
+    const q = query.q;
+    const number = q && /^\d{1,9}$/.test(q) ? Number(q) : null;
+    const where: Prisma.QuestionWhereInput = {
+      subjectId,
+      status: "PUBLISHED",
+      deletedAt: null,
+      ...(q && { OR: [{ text: { contains: q, mode: "insensitive" } }, ...(number !== null ? [{ position: number }] : [])] }),
+    };
+    const [rows, total] = await this.prisma.$transaction([
+      this.prisma.question.findMany({
+        where,
+        select: { id: true, position: true, type: true, text: true, options: { select: { id: true, text: true }, orderBy: { position: "asc" } } },
+        orderBy: [{ position: "asc" }, { id: "asc" }],
+        skip: (query.page - 1) * QUESTION_PAGE_SIZE,
+        take: QUESTION_PAGE_SIZE,
+      }),
+      this.prisma.question.count({ where }),
+    ]);
+    return {
+      items: rows.map(({ position, ...r }) => ({ ...r, number: position })),
+      total,
+      page: query.page,
+      pageSize: QUESTION_PAGE_SIZE,
+    };
   }
 
   async get(actor: Actor, id: string): Promise<CollectionDetail> {

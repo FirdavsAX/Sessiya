@@ -13,6 +13,7 @@ import {
   type CreateAssessment,
   type ListAssessments,
   type UpdateAssessment,
+  type UsableCollection,
 } from "./assessments.service.js";
 
 /**
@@ -33,6 +34,12 @@ export class AssessmentsController {
   @Post()
   create(@CurrentAuth() { user }: AuthContext, @Body({ schema: createAssessmentSchema }) body: CreateAssessment): Promise<AssessmentWithIdentityCode> {
     return this.assessments.create(user, body);
+  }
+
+  /** Collections a new assessment can use (declared before :id). */
+  @Get("collections")
+  collections(@CurrentAuth() { user }: AuthContext): Promise<UsableCollection[]> {
+    return this.assessments.usableCollections(user);
   }
 
   @Get(":id")
