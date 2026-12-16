@@ -114,6 +114,8 @@ describe.skipIf(!url)("Assessment attempts over HTTP", () => {
     await app?.close();
     if (f) {
       const assessment = { subjectId };
+      await f.prisma.assessmentResultQuestion.deleteMany({ where: { result: { assessment } } });
+      await f.prisma.assessmentResult.deleteMany({ where: { assessment } });
       await f.prisma.assessmentAttemptQuestion.deleteMany({ where: { attempt: { assessment } } });
       await f.prisma.assessmentAttempt.deleteMany({ where: { assessment } });
       await f.prisma.assessmentParticipant.deleteMany({ where: { assessment } });

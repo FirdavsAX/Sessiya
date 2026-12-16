@@ -6,6 +6,7 @@ import { effectiveAssessmentStatus } from "../assessments/assessment-codes.js";
 import { checkSelection } from "../attempts/answer-check.js";
 import { GRACE_SECONDS, shuffle } from "../attempts/attempts.service.js";
 import { withCode } from "../questions/coded-error.js";
+import { finalizeAttempt } from "../assessment-results/finalize.js";
 
 export const startAttemptSchema = z.strictObject({ assessmentId: z.uuid() });
 export type StartAttemptInput = z.infer<typeof startAttemptSchema>;
@@ -266,10 +267,12 @@ export class AssessmentAttemptsService {
   }
 
   /**
-   * Runs once per attempt, in the transaction that submitted or expired it.
-   * Grading (a separate task) hooks in here; it must be idempotent.
+   * Runs once per attempt, in the transaction that submitted or expired it:
+   * grades it and stores the result (D135, idempotent).
    */
-  protected async onFinished(_tx: Db, _attemptId: string): Promise<void> {}
+  protected async onFinished(tx: Db, attemptId: string): Promise<void> {
+    await finalizeAttempt(tx, attemptId);
+  }
 
   /** The caller's attempt, expired first when its time is over. Someone else's is not found. */
   private async load(userId: string, attemptId: string, now: Date): Promise<AttemptRow> {
