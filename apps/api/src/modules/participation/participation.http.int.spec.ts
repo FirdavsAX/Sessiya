@@ -87,11 +87,7 @@ describe.skipIf(!url)("Assessment participation over HTTP", () => {
 
   afterAll(async () => {
     await app?.close();
-    if (f) {
-      await f.prisma.assessmentParticipant.deleteMany({ where: { assessment: { subjectId } } });
-      await f.prisma.assessment.deleteMany({ where: { subjectId } });
-      await f.cleanup();
-    }
+    await f?.cleanup();
   });
 
   it("needs a signed-in user", async () => {
