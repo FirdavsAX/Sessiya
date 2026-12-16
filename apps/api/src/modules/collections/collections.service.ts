@@ -1,15 +1,11 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
-import type { CollectionStatus, Prisma, UserRole } from "../../generated/prisma/client.js";
+import type { CollectionStatus, Prisma } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { withCode } from "../questions/coded-error.js";
-import { TeacherSubjectsService } from "../questions/teacher-subjects.service.js";
+import { grantedSubjects, isAdmin, loadSubjectScope, type Actor } from "../permissions/academic-scope.js";
+import { canChangeCollection, canCreateCollection, canReadCollection } from "../permissions/collection-policy.js";
+import { assertAllowed } from "../permissions/decision.js";
 import {
   MAX_COLLECTION_QUESTIONS,
   lockCollection,
@@ -66,15 +62,9 @@ export type AddQuestions = z.infer<typeof addQuestionsSchema>;
 export type Reorder = z.infer<typeof reorderSchema>;
 export type ListCollections = z.infer<typeof listCollectionsSchema>;
 
-/** The caller: an admin manages every collection, a teacher their own in assigned subjects. */
-export interface Actor {
-  id: string;
-  role: UserRole;
-}
+export type { Actor };
 
 const PAGE_SIZE = 50;
-
-const isAdmin = (a: Actor): boolean => a.role === "ADMIN" || a.role === "SUPER_ADMIN";
 
 const collectionSelect = {
   id: true,
@@ -123,17 +113,15 @@ const view = ({ _count, ...c }: CollectionRow): CollectionView => ({ ...c, quest
 /**
  * Collections (reusable question groups of one subject). Questions are not
  * copied: published questions are immutable (D53), so a collection only
- * points at them and orders them. Admins manage all collections; a teacher
- * manages the collections they made, and only while an admin keeps the
- * subject assigned to them (teacher_subjects, D126). A subject that is
- * archived or deleted takes no changes.
+ * points at them and orders them. Who may do what is decided by the
+ * collection policy (D131): admins manage all collections; a teacher manages
+ * the collections they made, and only while an admin keeps a grant in the
+ * subject (teacher_subjects or assessment_grants). A subject that is archived
+ * or deleted takes no changes.
  */
 @Injectable()
 export class CollectionsService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly teacherSubjects: TeacherSubjectsService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list(actor: Actor, query: ListCollections): Promise<CollectionPage> {
     const where: Prisma.CollectionWhereInput = {
@@ -142,10 +130,7 @@ export class CollectionsService {
       ...(query.status && { status: query.status }),
       ...(query.purpose && { purposes: { has: query.purpose } }),
       ...(query.q && { title: { contains: query.q, mode: "insensitive" } }),
-      ...(!isAdmin(actor) && {
-        createdById: actor.id,
-        subject: { deletedAt: null, teacherSubjects: { some: { teacherId: actor.id } } },
-      }),
+      ...(!isAdmin(actor) && { createdById: actor.id, subject: grantedSubjects(actor.id) }),
     };
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.collection.findMany({
@@ -167,7 +152,7 @@ export class CollectionsService {
 
   async create(actor: Actor, input: CreateCollection): Promise<CollectionDetail> {
     return this.prisma.$transaction(async (tx) => {
-      await this.assertSubject(tx, actor, input.subjectId, true);
+      assertAllowed(canCreateCollection(actor, await loadSubjectScope(tx, actor, input.subjectId)));
       const ids = input.questionIds ?? [];
       await this.assertAddable(tx, input.subjectId, ids);
       const created = await tx.collection.create({
@@ -334,9 +319,9 @@ export class CollectionsService {
   }
 
   /**
-   * Finds the collection the actor may see (404 otherwise, also for another
-   * teacher's collection) and checks the subject. `write`: takes the row lock
-   * and needs a subject that is not archived.
+   * Finds the collection and asks the collection policy: another teacher's
+   * collection is 404, a subject without a grant 403. `write`: takes the row
+   * lock and needs a subject that is not archived.
    */
   private async access(
     db: Db,
@@ -347,27 +332,12 @@ export class CollectionsService {
     if (write) await lockCollection(db, id);
     const row = await db.collection.findUnique({
       where: { id },
-      select: { status: true, subjectId: true, createdById: true, publishedAt: true, subject: { select: { deletedAt: true } } },
+      select: { status: true, subjectId: true, createdById: true, publishedAt: true },
     });
-    if (!row || row.subject.deletedAt || (!isAdmin(actor) && row.createdById !== actor.id)) {
-      throw new NotFoundException("Collection not found");
-    }
-    await this.assertSubject(db, actor, row.subjectId, write);
+    if (!row) throw new NotFoundException("Collection not found");
+    const scope = await loadSubjectScope(db, actor, row.subjectId);
+    assertAllowed(write ? canChangeCollection(actor, scope, row) : canReadCollection(actor, scope, row));
     return row;
-  }
-
-  /**
-   * Admins: the subject exists and is not deleted (and, to change anything,
-   * not archived). Teachers: the subject is assigned to them and not archived,
-   * the same check as the Savolchi routes.
-   */
-  private async assertSubject(db: Db, actor: Actor, subjectId: string, write: boolean): Promise<void> {
-    if (!isAdmin(actor)) return this.teacherSubjects.assertAssigned(actor.id, subjectId, db);
-    const subject = await db.subject.findUnique({ where: { id: subjectId }, select: { archivedAt: true, deletedAt: true } });
-    if (!subject || subject.deletedAt) throw new NotFoundException("Subject not found");
-    if (write && subject.archivedAt) {
-      throw withCode(ForbiddenException, "The subject is archived", "SUBJECT_ARCHIVED");
-    }
   }
 
   /** Only live (published, not deleted) questions of the same subject can join a collection. */
