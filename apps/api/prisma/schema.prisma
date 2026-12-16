@@ -97,6 +97,7 @@ model User {
   duelAnswers               DuelAnswer[]
   collectionsCreated        Collection[]           @relation("CollectionCreator")
   collectionQuestionsAdded  CollectionQuestion[]   @relation("CollectionQuestionAddedBy")
+  assessmentsCreated        Assessment[]           @relation("AssessmentCreator")
 
   @@map("users")
 }
@@ -285,6 +286,7 @@ model Subject {
   practiceSummaries PracticeSummary[]
   duels             Duel[]
   collections       Collection[]
+  assessments       Assessment[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -348,15 +350,16 @@ model Question {
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
 
-  subject          Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  topic            Topic?            @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  replaces         Question?         @relation("QuestionFix", fields: [replacesId], references: [id], onDelete: Restrict)
-  replacedBy       Question?         @relation("QuestionFix")
-  createdBy        User?             @relation("QuestionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  subject          Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic            Topic?               @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  replaces         Question?            @relation("QuestionFix", fields: [replacesId], references: [id], onDelete: Restrict)
+  replacedBy       Question?            @relation("QuestionFix")
+  createdBy        User?                @relation("QuestionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
   options          QuestionOption[]
   attemptQuestions AttemptQuestion[]
   duelQuestions    DuelQuestion[]
   collections      CollectionQuestion[]
+  assessments      AssessmentQuestion[]
 
   @@index([subjectId, status])
   @@index([subjectId, contentHash])
@@ -387,8 +390,8 @@ model StudentProfile {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  university  University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  university  University   @relation(fields: [universityId], references: [id], onDelete: Restrict)
   programTerm ProgramTerm? @relation(fields: [programTermId], references: [id], onDelete: Restrict)
 
   @@index([universityId])
@@ -1045,9 +1048,10 @@ model Collection {
   createdAt   DateTime            @default(now()) @map("created_at")
   updatedAt   DateTime            @updatedAt @map("updated_at")
 
-  subject   Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  createdBy User                 @relation("CollectionCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  questions CollectionQuestion[]
+  subject     Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  createdBy   User                 @relation("CollectionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  questions   CollectionQuestion[]
+  assessments Assessment[]
 
   @@index([subjectId, status])
   @@index([createdById])
@@ -1070,4 +1074,73 @@ model CollectionQuestion {
   @@unique([collectionId, position])
   @@index([questionId])
   @@map("collection_questions")
+}
+
+/// DRAFT → PUBLISHED → IN_PROGRESS (startsAt) → COMPLETED (endsAt); CANCELLED by
+/// hand. IN_PROGRESS and COMPLETED follow from the clock: the column is brought
+/// up to date when assessments are read or changed (no background job, D131).
+enum AssessmentStatus {
+  DRAFT
+  PUBLISHED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+/// An examination event built on a collection with the ASSESSMENT purpose (D131).
+model Assessment {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The collection's subject, kept here for scope checks and lists
+  subjectId        String           @map("subject_id") @db.Uuid
+  collectionId     String           @map("collection_id") @db.Uuid
+  title            String
+  description      String?
+  /// Questions each participant gets; at most the collection's size
+  questionCount    Int              @map("question_count")
+  durationMinutes  Int              @map("duration_minutes")
+  startsAt         DateTime         @map("starts_at")
+  /// Access ends here, whatever time is left on an attempt
+  endsAt           DateTime         @map("ends_at")
+  createdById      String           @map("created_by_id") @db.Uuid
+  status           AssessmentStatus @default(DRAFT)
+  /// Typed by participants, e.g. 7K2M-9QXA (open, unique)
+  accessCode       String           @unique @map("access_code")
+  /// The secret part of the shareable link
+  accessToken      String           @unique @map("access_token")
+  /// HMAC-SHA256 of the participant identity code (ASSESSMENT_CODE_PEPPER); the code is shown once
+  identityCodeHash String           @map("identity_code_hash")
+  /// Last 4 characters of the identity code
+  identityCodeHint String           @map("identity_code_hint")
+  publishedAt      DateTime?        @map("published_at")
+  cancelledAt      DateTime?        @map("cancelled_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+
+  subject    Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  collection Collection           @relation(fields: [collectionId], references: [id], onDelete: Restrict)
+  createdBy  User                 @relation("AssessmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  questions  AssessmentQuestion[]
+
+  @@index([subjectId, status])
+  @@index([createdById])
+  @@index([collectionId])
+  @@index([status, startsAt])
+  @@map("assessments")
+}
+
+/// The question pool, copied from the collection when the assessment is
+/// published, so later collection edits do not reach it. Questions are not
+/// copied (published questions never change, D53), only pointed at.
+model AssessmentQuestion {
+  assessmentId String @map("assessment_id") @db.Uuid
+  questionId   String @map("question_id") @db.Uuid
+  position     Int
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([assessmentId, questionId])
+  @@unique([assessmentId, position])
+  @@index([questionId])
+  @@map("assessment_questions")
 }
