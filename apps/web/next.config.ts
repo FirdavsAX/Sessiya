@@ -23,9 +23,12 @@ const nextConfig: NextConfig = {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
   partialPrefetching: true,
-  // The admin panel opens on its first section.
+  // The admin and teacher panels open on their first section.
   async redirects() {
-    return [{ source: '/admin', destination: '/admin/universities', permanent: false }];
+    return [
+      { source: '/admin', destination: '/admin/universities', permanent: false },
+      { source: '/oqituvchi', destination: '/oqituvchi/collections', permanent: false },
+    ];
   },
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiOrigin}/api/:path*` }];
