@@ -129,6 +129,15 @@ export class DbFixture {
     await p.activationCode.deleteMany({ where: codes });
     await p.purchase.deleteMany({ where: { userId: users } });
     await p.session.deleteMany({ where: { userId: users } });
+    await p.assessmentParticipant.deleteMany({
+      where: {
+        OR: [
+          { userId: users },
+          { assessment: { createdById: users } },
+          ...(this.universityId ? [{ assessment: { subject: { programTerm: { program: { universityId: this.universityId } } } } }] : []),
+        ],
+      },
+    });
     await p.assessment.deleteMany({
       where: {
         OR: [
