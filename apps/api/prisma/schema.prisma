@@ -97,6 +97,8 @@ model User {
   duelAnswers               DuelAnswer[]
   collectionsCreated        Collection[]           @relation("CollectionCreator")
   collectionQuestionsAdded  CollectionQuestion[]   @relation("CollectionQuestionAddedBy")
+  assessmentGrants          AssessmentGrant[]      @relation("AssessmentGrantTeacher")
+  assessmentGrantsSet       AssessmentGrant[]      @relation("AssessmentGrantAssignedBy")
 
   @@map("users")
 }
@@ -285,6 +287,7 @@ model Subject {
   practiceSummaries PracticeSummary[]
   duels             Duel[]
   collections       Collection[]
+  assessmentGrants  AssessmentGrant[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -348,11 +351,11 @@ model Question {
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
 
-  subject          Subject           @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  topic            Topic?            @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  replaces         Question?         @relation("QuestionFix", fields: [replacesId], references: [id], onDelete: Restrict)
-  replacedBy       Question?         @relation("QuestionFix")
-  createdBy        User?             @relation("QuestionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  subject          Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic            Topic?               @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  replaces         Question?            @relation("QuestionFix", fields: [replacesId], references: [id], onDelete: Restrict)
+  replacedBy       Question?            @relation("QuestionFix")
+  createdBy        User?                @relation("QuestionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
   options          QuestionOption[]
   attemptQuestions AttemptQuestion[]
   duelQuestions    DuelQuestion[]
@@ -387,8 +390,8 @@ model StudentProfile {
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  university  University  @relation(fields: [universityId], references: [id], onDelete: Restrict)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  university  University   @relation(fields: [universityId], references: [id], onDelete: Restrict)
   programTerm ProgramTerm? @relation(fields: [programTermId], references: [id], onDelete: Restrict)
 
   @@index([universityId])
@@ -601,6 +604,25 @@ model TeacherSubject {
   @@map("teacher_subjects")
 }
 
+/// A teacher authorized to run Assessments in a subject (D131). Separate from
+/// teacher_subjects (writing questions in Savolchi, D126): a teacher may hold
+/// either grant, both or neither for a subject. Rights, not history: they go
+/// with the TEACHER role and with the subject.
+model AssessmentGrant {
+  teacherId    String   @map("teacher_id") @db.Uuid
+  subjectId    String   @map("subject_id") @db.Uuid
+  assignedById String   @map("assigned_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  teacher    User    @relation("AssessmentGrantTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  subject    Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  assignedBy User    @relation("AssessmentGrantAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@id([teacherId, subjectId])
+  @@index([subjectId])
+  @@map("assessment_grants")
+}
+
 enum SubmissionStatus {
   /// Waiting for an admin
   PENDING
@@ -758,6 +780,8 @@ enum AdminActionType {
   UNASSIGN_AGENT_SUBJECT
   ASSIGN_TEACHER_SUBJECT
   UNASSIGN_TEACHER_SUBJECT
+  ASSIGN_ASSESSMENT_SUBJECT
+  UNASSIGN_ASSESSMENT_SUBJECT
   PUBLISH_SUBMISSION
   REJECT_SUBMISSION
   ISSUE_DESKTOP_CODE
