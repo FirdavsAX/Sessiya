@@ -105,6 +105,34 @@ describe.skipIf(!url)("Collections over HTTP", () => {
     expect((await create("SUPER_ADMIN")).status).toBe(201);
   });
 
+  it("lists the subjects and published questions a caller may build collections from", async () => {
+    const subjects = (await call("TEACHER", "GET", "/collections/subjects")).body as unknown as { id: string; place: string }[];
+    expect(subjects.map((s) => s.id)).toEqual([subjectId]);
+    expect(subjects[0]!.place).toMatch(/kurs/);
+    expect((await call("LONE_TEACHER", "GET", "/collections/subjects")).body).toEqual([]);
+    const all = (await call("ADMIN", "GET", "/collections/subjects")).body as unknown as { id: string }[];
+    expect(all.map((s) => s.id)).toEqual(expect.arrayContaining([subjectId, otherSubjectId]));
+    expect((await call("STUDENT", "GET", "/collections/subjects")).status).toBe(403);
+
+    type QPage = { items: { id: string; number: number; options: unknown[] }[]; total: number };
+    const draft = await f.question(subjectId, 7, [true, false]);
+    await f.prisma.question.update({ where: { id: draft.id }, data: { status: "DRAFT" } });
+    try {
+      const page = (await call("TEACHER", "GET", `/collections/subjects/${subjectId}/questions`)).body as unknown as QPage;
+      expect(page.items.map((x) => x.id)).toEqual(q);
+      expect(page.total).toBe(6);
+      expect(page.items[0]!.options).toHaveLength(2);
+      const byNumber = (await call("TEACHER", "GET", `/collections/subjects/${subjectId}/questions?q=3`)).body as unknown as QPage;
+      expect(byNumber.items.map((x) => x.number)).toContain(3);
+      const lone = await call("LONE_TEACHER", "GET", `/collections/subjects/${subjectId}/questions`);
+      expect(lone.status).toBe(403);
+      expect((await call("TEACHER", "GET", `/collections/subjects/${otherSubjectId}/questions`)).status).toBe(403);
+    } finally {
+      await f.prisma.questionOption.deleteMany({ where: { questionId: draft.id } });
+      await f.prisma.question.delete({ where: { id: draft.id } });
+    }
+  });
+
   it("validates title, purposes and questions", async () => {
     expect((await create("ADMIN", { title: "   " })).status).toBe(400);
     expect((await create("ADMIN", { purposes: [] })).status).toBe(400);

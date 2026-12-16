@@ -7,9 +7,13 @@ import {
   CollectionsService,
   createCollectionSchema,
   listCollectionsSchema,
+  listSubjectQuestionsSchema,
   reorderSchema,
   updateCollectionSchema,
   type AddQuestions,
+  type AddableQuestionPage,
+  type CollectionSubject,
+  type ListSubjectQuestions,
   type CollectionDetail,
   type CollectionPage,
   type CreateCollection,
@@ -36,6 +40,22 @@ export class CollectionsController {
   @Post()
   create(@CurrentAuth() { user }: AuthContext, @Body({ schema: createCollectionSchema }) body: CreateCollection): Promise<CollectionDetail> {
     return this.collections.create(user, body);
+  }
+
+  /** Subjects the caller may make collections in (declared before :id). */
+  @Get("subjects")
+  subjects(@CurrentAuth() { user }: AuthContext): Promise<CollectionSubject[]> {
+    return this.collections.subjects(user);
+  }
+
+  /** Published questions of such a subject, to choose from. */
+  @Get("subjects/:subjectId/questions")
+  questions(
+    @CurrentAuth() { user }: AuthContext,
+    @Param("subjectId", ParseUUIDPipe) subjectId: string,
+    @Query({ schema: listSubjectQuestionsSchema }) query: ListSubjectQuestions,
+  ): Promise<AddableQuestionPage> {
+    return this.collections.addableQuestions(user, subjectId, query);
   }
 
   @Get(":id")

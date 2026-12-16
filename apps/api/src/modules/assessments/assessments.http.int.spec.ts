@@ -166,6 +166,19 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
     expect((await create("SUPER_ADMIN")).status).toBe(201);
   });
 
+  it("lists the collections a new assessment can use", async () => {
+    type Usable = { id: string; liveQuestionCount: number }[];
+    const prep = await collection("ADMIN", [q[7]!], ["PREPARATION"]);
+    const teacher = (await call("TEACHER", "GET", "/assessments/collections")).body as unknown as Usable;
+    // Any published ASSESSMENT collection of the subject, whoever made it
+    expect(teacher.map((c) => c.id)).toEqual(expect.arrayContaining([teacherCollection, adminCollection]));
+    expect(teacher.some((c) => c.id === prep)).toBe(false);
+    expect(teacher.find((c) => c.id === teacherCollection)!.liveQuestionCount).toBe(4);
+    // A Question Creator runs no assessments
+    expect((await call("CREATOR", "GET", "/assessments/collections")).body).toEqual([]);
+    expect((await call("STUDENT", "GET", "/assessments/collections")).status).toBe(403);
+  });
+
   it("validates the collection, question count and schedule", async () => {
     const tooMany = await create("TEACHER", { questionCount: 5 });
     expect(tooMany.status).toBe(400);
