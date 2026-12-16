@@ -102,6 +102,7 @@ model User {
   assessmentGrantsSet       AssessmentGrant[]      @relation("AssessmentGrantAssignedBy")
 
   assessmentParticipations AssessmentParticipant[]
+  assessmentAttempts       AssessmentAttempt[]
 
   @@map("users")
 }
@@ -365,6 +366,7 @@ model Question {
   duelQuestions    DuelQuestion[]
   collections      CollectionQuestion[]
   assessments      AssessmentQuestion[]
+  assessmentAttemptQuestions AssessmentAttemptQuestion[]
 
   @@index([subjectId, status])
   @@index([subjectId, contentHash])
@@ -1148,6 +1150,7 @@ model Assessment {
   questions  AssessmentQuestion[]
 
   participants AssessmentParticipant[]
+  attempts     AssessmentAttempt[]
 
   @@index([subjectId, status])
   @@index([createdById])
@@ -1186,10 +1189,71 @@ model AssessmentParticipant {
   /// The earlier of startedAt + duration and the assessment's end (CHECK in the migration)
   deadlineAt   DateTime @map("deadline_at")
 
-  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
-  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  assessment Assessment         @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  user       User               @relation(fields: [userId], references: [id], onDelete: Restrict)
+  attempt    AssessmentAttempt?
 
   @@unique([assessmentId, userId])
   @@index([userId])
   @@map("assessment_participants")
+}
+
+/// IN_PROGRESS → SUBMITTED (the student) or EXPIRED (the deadline passed). Never back.
+enum AssessmentAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+}
+
+/// A participant's one attempt at an assessment (D134). Separate from
+/// test_attempts: no subject access, no points, no Exam Simulation rules.
+/// Everything but `status` and `finishedAt` is written once (trigger).
+model AssessmentAttempt {
+  id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentId  String                  @map("assessment_id") @db.Uuid
+  /// One attempt per participant (and so per user and assessment)
+  participantId String                  @unique @map("participant_id") @db.Uuid
+  userId        String                  @map("user_id") @db.Uuid
+  status        AssessmentAttemptStatus @default(IN_PROGRESS)
+  startedAt     DateTime                @default(now()) @map("started_at")
+  /// The participant's deadline (D133), copied: the server's clock decides, never the browser's
+  deadlineAt    DateTime                @map("deadline_at")
+  /// Questions picked for this attempt
+  questionCount Int                     @map("question_count")
+  /// SUBMITTED: when the student submitted. EXPIRED: the deadline
+  finishedAt    DateTime?               @map("finished_at")
+
+  assessment  Assessment                  @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  participant AssessmentParticipant       @relation(fields: [participantId], references: [id], onDelete: Restrict)
+  user        User                        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  questions   AssessmentAttemptQuestion[]
+
+  @@unique([assessmentId, userId])
+  @@index([userId])
+  @@index([status, deadlineAt])
+  @@map("assessment_attempts")
+}
+
+/// The attempt's snapshot (D134): which question version (a published question
+/// never changes, D53), at which place, its options in the order shown and the
+/// key, all frozen at start. Only the answer changes, while the attempt is open.
+model AssessmentAttemptQuestion {
+  attemptId         String    @map("attempt_id") @db.Uuid
+  position          Int
+  questionId        String    @map("question_id") @db.Uuid
+  /// Option ids in the order shown to this student
+  optionOrder       String[]  @map("option_order") @db.Uuid
+  /// The correct option ids at start; never sent while the attempt is open
+  correctOptionIds  String[]  @map("correct_option_ids") @db.Uuid
+  selectedOptionIds String[]  @default([]) @map("selected_option_ids") @db.Uuid
+  /// Last time the answer was saved; null when never answered
+  answeredAt        DateTime? @map("answered_at")
+
+  attempt  AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  question Question          @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([attemptId, position])
+  @@unique([attemptId, questionId])
+  @@index([questionId])
+  @@map("assessment_attempt_questions")
 }

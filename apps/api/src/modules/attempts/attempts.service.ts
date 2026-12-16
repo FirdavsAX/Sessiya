@@ -5,6 +5,7 @@ import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
+import { checkSelection } from './answer-check.js';
 import { EXAM_POINTS_PER_DAY, finishedTooFast, tashkentDayStart } from '../profile/points-limits.js';
 
 /**
@@ -444,15 +445,8 @@ export class AttemptsService {
 
   /** Number of correct options picked. Rejects foreign options, duplicates and picks above the correct count (D27). */
   private validate(aq: Pick<AttemptRow['questions'][number], 'optionOrder' | 'question'>, selected: string[]): number {
-    const shown = new Set(aq.optionOrder);
-    const unique = new Set(selected);
-    const correct = aq.question.options.filter((o) => o.isCorrect);
-    if (unique.size !== selected.length || selected.some((id) => !shown.has(id))) {
-      throw new BadRequestException('Invalid options');
-    }
-    if (selected.length > correct.length) throw new BadRequestException('Too many options selected');
-    const correctIds = new Set(correct.map((o) => o.id));
-    return selected.filter((id) => correctIds.has(id)).length;
+    const correct = aq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
+    return checkSelection(aq.optionOrder, correct, selected);
   }
 
   /**
