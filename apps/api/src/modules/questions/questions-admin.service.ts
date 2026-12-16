@@ -265,7 +265,7 @@ export class QuestionsAdminService {
         !!question.replacedBy ||
         question._count.attemptQuestions > 0 ||
         question._count.duelQuestions > 0 ||
-        // A published assessment's frozen pool is history too (D131)
+        // A published assessment's frozen pool is history too (D132)
         question._count.assessments > 0;
       if (used) {
         const { count } = await tx.question.updateMany({

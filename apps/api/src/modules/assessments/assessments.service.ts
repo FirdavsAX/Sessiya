@@ -8,12 +8,14 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { z } from "zod";
-import type { AssessmentStatus, Prisma, UserRole } from "../../generated/prisma/client.js";
+import type { AssessmentStatus, Prisma } from "../../generated/prisma/client.js";
 import { ENV, type Env } from "../../config/env.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { MAX_COLLECTION_QUESTIONS } from "../collections/collection-positions.js";
 import { withCode } from "../questions/coded-error.js";
-import { TeacherSubjectsService } from "../questions/teacher-subjects.service.js";
+import { grantedSubjects, isAdmin, loadSubjectScope, type Actor } from "../permissions/academic-scope.js";
+import { canManageAssessment, canUseCollection } from "../permissions/assessment-policy.js";
+import { assertAllowed } from "../permissions/decision.js";
 import {
   accessLink,
   assessmentCodePepper,
@@ -79,14 +81,9 @@ export type CreateAssessment = z.infer<typeof createAssessmentSchema>;
 export type UpdateAssessment = z.infer<typeof updateAssessmentSchema>;
 export type ListAssessments = z.infer<typeof listAssessmentsSchema>;
 
-export interface Actor {
-  id: string;
-  role: UserRole;
-}
+export type { Actor };
 
 const PAGE_SIZE = 50;
-
-const isAdmin = (a: Actor): boolean => a.role === "ADMIN" || a.role === "SUPER_ADMIN";
 
 const assessmentSelect = {
   id: true,
@@ -131,7 +128,7 @@ export type AssessmentWithIdentityCode = AssessmentView & { identityCode: string
 
 /**
  * Assessments: examination events on a published collection with the
- * ASSESSMENT purpose (D131). The organiser sets how many of its questions each
+ * ASSESSMENT purpose (D132). The organiser sets how many of its questions each
  * participant gets, the attempt length and the window (start, end). Publishing
  * freezes the question pool (assessment_questions), so collection edits after
  * that do not reach it. IN_PROGRESS and COMPLETED follow from the clock.
@@ -145,7 +142,6 @@ export type AssessmentWithIdentityCode = AssessmentView & { identityCode: string
 export class AssessmentsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly teacherSubjects: TeacherSubjectsService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -159,7 +155,7 @@ export class AssessmentsService {
       ...(query.q && { title: { contains: query.q, mode: "insensitive" } }),
       ...(!isAdmin(actor) && {
         createdById: actor.id,
-        subject: { deletedAt: null, teacherSubjects: { some: { teacherId: actor.id } } },
+        subject: grantedSubjects(actor.id, { assessments: true }),
       }),
     };
     const [rows, total] = await this.prisma.$transaction([
@@ -186,7 +182,7 @@ export class AssessmentsService {
   async create(actor: Actor, input: CreateAssessment, now = new Date()): Promise<AssessmentWithIdentityCode> {
     const pepper = this.pepper();
     return this.prisma.$transaction(async (tx) => {
-      const collection = await this.usableCollection(tx, actor, input.collectionId);
+      const collection = await this.usableCollection(tx, actor, input.collectionId, null);
       await this.assertCount(tx, input.collectionId, input.questionCount, "collection");
       assertEndsAhead(input.endsAt, now);
       const identityCode = newIdentityCode();
@@ -247,7 +243,7 @@ export class AssessmentsService {
       if (changed.endsAt || changed.startsAt || changed.durationMinutes) assertEndsAhead(next.endsAt, now);
 
       let subjectId = row.subjectId;
-      if (changed.collectionId) subjectId = (await this.usableCollection(tx, actor, next.collectionId)).subjectId;
+      if (changed.collectionId) subjectId = (await this.usableCollection(tx, actor, next.collectionId, row.subjectId)).subjectId;
       if (changed.collectionId || changed.questionCount) {
         await this.assertCount(tx, status === "DRAFT" ? next.collectionId : id, next.questionCount, status === "DRAFT" ? "collection" : "pool");
       }
@@ -278,7 +274,7 @@ export class AssessmentsService {
   async publish(actor: Actor, id: string, now = new Date()): Promise<AssessmentView> {
     return this.change(actor, id, now, async (tx, row, status) => {
       if (status !== "DRAFT") throw notInStatus("Only a draft assessment can be published");
-      await this.usableCollection(tx, actor, row.collectionId);
+      await this.usableCollection(tx, actor, row.collectionId, row.subjectId);
       assertEndsAhead(row.endsAt, now);
       const pool = await liveQuestions(tx, row.collectionId);
       if (pool.length < row.questionCount) throw tooFew(row.questionCount, pool.length, "collection");
@@ -358,8 +354,8 @@ export class AssessmentsService {
   }
 
   /**
-   * Finds the assessment the actor may manage (404 otherwise, also for another
-   * teacher's) and checks the subject. `write`: takes the row lock and needs a
+   * Finds the assessment the actor may manage (canManageAssessment, D131: 404
+   * for another teacher's, 403 without an assessment grant). `write`: takes the row lock and needs a
    * subject that is not archived. Brings the stored status up to the clock.
    */
   private async access(db: Db, actor: Actor, id: string, write: boolean, now: Date): Promise<LockedRow> {
@@ -376,48 +372,33 @@ export class AssessmentsService {
         durationMinutes: true,
         startsAt: true,
         endsAt: true,
-        subject: { select: { deletedAt: true } },
       },
     });
-    if (!row || row.subject.deletedAt || (!isAdmin(actor) && row.createdById !== actor.id)) {
-      throw new NotFoundException("Assessment not found");
-    }
-    await this.assertSubject(db, actor, row.subjectId, write);
+    if (!row) throw new NotFoundException("Assessment not found");
+    const scope = await loadSubjectScope(db, actor, row.subjectId);
+    assertAllowed(canManageAssessment(actor, scope, row));
+    if (write && scope!.archived) throw withCode(ForbiddenException, "The subject is archived", "SUBJECT_ARCHIVED");
     return row;
   }
 
   /**
-   * Admins: the subject exists and is not deleted (and, to change anything,
-   * not archived). Teachers: the subject is assigned to them and not archived.
+   * A collection an assessment can be built on (canUseCollection, D131):
+   * published, with the ASSESSMENT purpose, of the assessment's subject, in
+   * which the actor may run assessments; whoever made it.
    */
-  private async assertSubject(db: Db, actor: Actor, subjectId: string, write: boolean): Promise<void> {
-    if (!isAdmin(actor)) return this.teacherSubjects.assertAssigned(actor.id, subjectId, db);
-    const subject = await db.subject.findUnique({ where: { id: subjectId }, select: { archivedAt: true, deletedAt: true } });
-    if (!subject || subject.deletedAt) throw new NotFoundException("Subject not found");
-    if (write && subject.archivedAt) throw withCode(ForbiddenException, "The subject is archived", "SUBJECT_ARCHIVED");
-  }
-
-  /**
-   * A collection an assessment can be built on: published, with the ASSESSMENT
-   * purpose, in a subject the actor may run assessments in. 404 when the actor
-   * may not see it.
-   */
-  private async usableCollection(db: Db, actor: Actor, collectionId: string): Promise<{ subjectId: string }> {
+  private async usableCollection(
+    db: Db,
+    actor: Actor,
+    collectionId: string,
+    assessmentSubjectId: string | null,
+  ): Promise<{ subjectId: string }> {
     const c = await db.collection.findUnique({
       where: { id: collectionId },
-      select: { subjectId: true, status: true, purposes: true, createdById: true, subject: { select: { deletedAt: true } } },
+      select: { subjectId: true, status: true, purposes: true, subject: { select: { deletedAt: true } } },
     });
-    if (!c || c.subject.deletedAt || (!isAdmin(actor) && c.createdById !== actor.id)) {
-      throw new NotFoundException("Collection not found");
-    }
-    await this.assertSubject(db, actor, c.subjectId, true);
-    if (c.status !== "PUBLISHED" || !c.purposes.includes("ASSESSMENT")) {
-      throw withCode(
-        ConflictException,
-        "Only a published collection with the ASSESSMENT purpose can be used",
-        "COLLECTION_NOT_USABLE",
-      );
-    }
+    if (!c || c.subject.deletedAt) throw new NotFoundException("Collection not found");
+    const scope = await loadSubjectScope(db, actor, c.subjectId);
+    assertAllowed(canUseCollection(actor, scope, assessmentSubjectId ?? c.subjectId, c));
     return { subjectId: c.subjectId };
   }
 

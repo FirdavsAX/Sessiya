@@ -66,6 +66,7 @@ Fan bitta semestrga tegishli (D64); `subjects` va `topics` M3 da qo'shildi. Fan 
 | **Question** | `subjectId`, `topicId?`, `position`, `type` (SINGLE_CHOICE/MULTIPLE_CHOICE), `status` (DRAFT/PUBLISHED/ARCHIVED; import darhol PUBLISHED, D69), `text`, `explanation?`, `contentHash`, `isSample`, `replacesId?`, `createdById?` | DRAFT da tahrirlanadi, PUBLISHED bo'lgach o'zgarmaydi. Tuzatish — nusxa (`replacesId` eski savolga), eskisi ARCHIVED (D53). Versiyalar jadvali yo'q; `createdById` = shu versiyani kim yaratgan (D108) |
 | **AgentSubject** | `agentId`, `subjectId`, `assignedById`, `createdAt` | Agent savollarini tuzata oladigan fan (D108). Olib tashlash = qatorni o'chirish (jurnalga) |
 | **TeacherSubject** | `teacherId`, `subjectId`, `assignedById`, `createdAt` | O'qituvchi savol yozadigan fan (D126). Olib tashlash = qatorni o'chirish (jurnalga) |
+| **AssessmentGrant** | `teacherId`, `subjectId`, `assignedById`, `createdAt` | O'qituvchi Assessment o'tkazadigan fan (D131), `teacher_subjects` dan alohida. Olib tashlash = qatorni o'chirish (jurnalga) |
 | **DesktopSetupCode** | `userId`, `codeHash` (HMAC), `hint`, `expiresAt`, `usedAt?`, `revokedAt?`, `createdById` | Savolchi o'rnatish kodi (D127): bitta foydalanuvchiga, bir marta; jonli kod bittadan ortiq emas |
 | **DesktopActivation** | `userId`, `codeId`, `tokenHash`, `deviceId`, `deviceName?`, `appVersion?`, `lastSeenAt?`, `revokedAt?` | Faollashtirilgan kompyuter (D127), foydalanuvchiga ko'pi bilan 3 ta |
 | **DesktopAuthEvent** | `type`, `userId?`, `subject?`, `ip?`, `userAgent?`, `reason?` | Faollashtirish jurnali va limitlar uchun ma'lumot (D127) |
@@ -73,6 +74,8 @@ Fan bitta semestrga tegishli (D64); `subjects` va `topics` M3 da qo'shildi. Fan 
 | **QuestionOption** | `questionId`, `position`, `text`, `isCorrect` | Nashrdan keyin o'zgarmaydi; savol o'chirilmaydi (`ON DELETE RESTRICT`) |
 | **Collection** | `subjectId`, `title`, `description?`, `createdById`, `status` (DRAFT/PUBLISHED/ARCHIVED), `purposes[]` (PREPARATION/ASSESSMENT, 1–2 ta), `publishedAt?`, `archivedAt?` | Fan ichidagi qayta ishlatiladigan savollar guruhi (D130) |
 | **CollectionQuestion** | `collectionId`, `questionId`, `position` (1..n), `addedById`, `addedAt` | To'plamdagi savol o'rni; savol ko'chirilmaydi. `(collectionId, position)` noyob (D130) |
+| **Assessment** | `subjectId`, `collectionId`, `title`, `description?`, `questionCount`, `durationMinutes`, `startsAt`, `endsAt`, `createdById`, `status` (DRAFT/PUBLISHED/IN_PROGRESS/COMPLETED/CANCELLED), `accessCode`, `accessToken`, `identityCodeHash`, `identityCodeHint`, `publishedAt?`, `cancelledAt?` | ASSESSMENT to'plami asosidagi imtihon tadbiri (D132) |
+| **AssessmentQuestion** | `assessmentId`, `questionId`, `position` | Nashrda muzlatilgan savollar puli; savol ko'chirilmaydi (D132) |
 
 Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bilan.
 

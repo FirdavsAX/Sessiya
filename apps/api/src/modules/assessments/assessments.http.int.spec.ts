@@ -104,6 +104,7 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
       ["TEACHER", "TEACHER"],
       ["TEACHER2", "TEACHER"],
       ["LONE_TEACHER", "TEACHER"],
+      ["CREATOR", "TEACHER"],
       ["ADMIN", "ADMIN"],
       ["SUPER_ADMIN", "SUPER_ADMIN"],
     ] as const) {
@@ -114,9 +115,12 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
     subjectId = (await f.subject("Fizika")).id;
     q = [];
     for (let n = 1; n <= 8; n++) q.push((await f.question(subjectId, n, [true, false])).id);
+    // Authorized Teachers (D131): an assessment grant, which also lets them make collections
     for (const who of ["TEACHER", "TEACHER2"]) {
-      await f.prisma.teacherSubject.create({ data: { teacherId: ids[who]!, subjectId, assignedById: ids.ADMIN! } });
+      await f.prisma.assessmentGrant.create({ data: { teacherId: ids[who]!, subjectId, assignedById: ids.ADMIN! } });
     }
+    // A Question Creator only (teacher_subjects): collections, but no assessments
+    await f.prisma.teacherSubject.create({ data: { teacherId: ids.CREATOR!, subjectId, assignedById: ids.ADMIN! } });
     teacherCollection = await collection("TEACHER", [q[0]!, q[1]!, q[2]!, q[3]!]);
     adminCollection = await collection("ADMIN", [q[4]!, q[5]!, q[6]!]);
   });
@@ -130,7 +134,13 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
     expect((await call(null, "GET", "/assessments")).status).toBe(401);
     expect((await create("STUDENT")).status).toBe(403);
     expect((await create("AGENT")).status).toBe(403);
-    expect((await create("LONE_TEACHER")).status).toBe(404);
+    const lone = await create("LONE_TEACHER");
+    expect(lone.status).toBe(403);
+    expect(lone.body.code).toBe("ASSESSMENT_NOT_AUTHORIZED");
+    const creatorCollection = await collection("CREATOR", [q[0]!]);
+    const creator = await create("CREATOR", { collectionId: creatorCollection, questionCount: 1 });
+    expect(creator.status).toBe(403);
+    expect(creator.body.code).toBe("ASSESSMENT_NOT_AUTHORIZED");
 
     const r = await create("TEACHER", { description: "  " });
     expect(r.status).toBe(201);
@@ -174,8 +184,10 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
     expect((await create("TEACHER", { collectionId: prep })).body.code).toBe("COLLECTION_NOT_USABLE");
     const draft = await call("TEACHER", "POST", "/collections", { subjectId, title: "D", purposes: ["ASSESSMENT"], questionIds: [q[0]] });
     expect((await create("TEACHER", { collectionId: draft.body.id, questionCount: 1 })).body.code).toBe("COLLECTION_NOT_USABLE");
-    // A teacher cannot use another teacher's collection
-    expect((await create("TEACHER2", { questionCount: 1 })).status).toBe(404);
+    // Any published ASSESSMENT collection of the subject will do, whoever made it (D131)
+    const other = await create("TEACHER2", { questionCount: 1 });
+    expect(other.status).toBe(201);
+    expect(other.body.createdBy.id).toBe(ids.TEACHER2);
     expect((await create("TEACHER", { collectionId: "00000000-0000-4000-8000-000000000000" })).status).toBe(404);
   });
 
@@ -195,6 +207,17 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
     const all = await call("ADMIN", "GET", `/assessments?subjectId=${subjectId}`);
     expect(all.body.items.some((a) => a.createdBy.id === ids.TEACHER)).toBe(true);
     expect(all.body.items.some((a) => a.createdBy.id === ids.ADMIN)).toBe(true);
+
+    // Taking the grant away takes the rights away at once
+    await f.prisma.assessmentGrant.delete({ where: { teacherId_subjectId: { teacherId: ids.TEACHER!, subjectId } } });
+    try {
+      const r = await call("TEACHER", "GET", `/assessments/${id}`);
+      expect(r.status).toBe(403);
+      expect(r.body.code).toBe("ASSESSMENT_NOT_AUTHORIZED");
+      expect((await call("TEACHER", "GET", "/assessments")).body.items).toEqual([]);
+    } finally {
+      await f.prisma.assessmentGrant.create({ data: { teacherId: ids.TEACHER!, subjectId, assignedById: ids.ADMIN! } });
+    }
   });
 
   it("publishes with a frozen question pool that collection edits do not reach", async () => {

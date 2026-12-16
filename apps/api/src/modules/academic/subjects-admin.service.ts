@@ -395,7 +395,7 @@ export class SubjectsAdminService {
                 attempts: true,
                 practiceSummaries: true,
                 duels: true,
-                // A published assessment is an event that happened (D131); drafts are not
+                // A published assessment is an event that happened (D132); drafts are not
                 assessments: { where: { publishedAt: { not: null } } },
               },
             },

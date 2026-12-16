@@ -16,7 +16,7 @@ import {
 } from "./assessments.service.js";
 
 /**
- * Assessment management on the website for admins and teachers (D131).
+ * Assessment management on the website for admins and teachers (D132).
  * SUPER_ADMIN passes the role check too; who may touch which assessment is
  * decided in the service. Participants join elsewhere.
  */
