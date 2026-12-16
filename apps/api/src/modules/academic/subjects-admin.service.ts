@@ -411,6 +411,8 @@ export class SubjectsAdminService {
         });
         if (count !== 1) throw new ConflictException("The subject was changed meanwhile");
       } else {
+        // Collections are authored content of the subject, not history: they go with it
+        await tx.collection.deleteMany({ where: { subjectId: id } });
         await tx.questionOption.deleteMany({ where: { question: { subjectId: id } } });
         await tx.question.updateMany({ where: { subjectId: id, replacesId: { not: null } }, data: { replacesId: null } });
         await tx.question.deleteMany({ where: { subjectId: id } });

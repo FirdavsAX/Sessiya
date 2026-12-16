@@ -27,5 +27,6 @@ import { TeacherSubjectsService } from "./teacher-subjects.service.js";
     TeacherSubjectsService,
     SubmissionsService,
   ],
+  exports: [TeacherSubjectsService],
 })
 export class QuestionsModule {}

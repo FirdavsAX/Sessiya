@@ -95,6 +95,8 @@ model User {
   duelsCreated              Duel[]                 @relation("DuelCreator")
   duelsJoined               Duel[]                 @relation("DuelOpponent")
   duelAnswers               DuelAnswer[]
+  collectionsCreated        Collection[]           @relation("CollectionCreator")
+  collectionQuestionsAdded  CollectionQuestion[]   @relation("CollectionQuestionAddedBy")
 
   @@map("users")
 }
@@ -282,6 +284,7 @@ model Subject {
   attempts          TestAttempt[]
   practiceSummaries PracticeSummary[]
   duels             Duel[]
+  collections       Collection[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -353,6 +356,7 @@ model Question {
   options          QuestionOption[]
   attemptQuestions AttemptQuestion[]
   duelQuestions    DuelQuestion[]
+  collections      CollectionQuestion[]
 
   @@index([subjectId, status])
   @@index([subjectId, contentHash])
@@ -1006,4 +1010,64 @@ model DuelAnswer {
   @@id([duelId, position, userId])
   @@index([userId])
   @@map("duel_answers")
+}
+
+// ─────────────────────────────── Collections ───────────────────────────────
+
+/// DRAFT → PUBLISHED → ARCHIVED; an archived collection goes back to DRAFT when restored.
+enum CollectionStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+/// What a collection is for; one or both (checked in the database).
+enum CollectionPurpose {
+  PREPARATION
+  ASSESSMENT
+}
+
+/// A reusable, ordered group of questions of one subject, made by an admin or
+/// by a teacher assigned to the subject (teacher_subjects). Questions are not
+/// copied: a row points at the question, and one question may sit in many
+/// collections. A fix (D53) moves the membership to the new version.
+model Collection {
+  id          String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectId   String              @map("subject_id") @db.Uuid
+  title       String
+  description String?
+  createdById String              @map("created_by_id") @db.Uuid
+  status      CollectionStatus    @default(DRAFT)
+  /// At least one, no repeats (CHECK in the migration)
+  purposes    CollectionPurpose[]
+  publishedAt DateTime?           @map("published_at")
+  archivedAt  DateTime?           @map("archived_at")
+  createdAt   DateTime            @default(now()) @map("created_at")
+  updatedAt   DateTime            @updatedAt @map("updated_at")
+
+  subject   Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  createdBy User                 @relation("CollectionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  questions CollectionQuestion[]
+
+  @@index([subjectId, status])
+  @@index([createdById])
+  @@map("collections")
+}
+
+/// A question's place in a collection: positions run 1..n with no gaps.
+model CollectionQuestion {
+  collectionId String   @map("collection_id") @db.Uuid
+  questionId   String   @map("question_id") @db.Uuid
+  position     Int
+  addedById    String   @map("added_by_id") @db.Uuid
+  addedAt      DateTime @default(now()) @map("added_at")
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  question   Question   @relation(fields: [questionId], references: [id], onDelete: Restrict)
+  addedBy    User       @relation("CollectionQuestionAddedBy", fields: [addedById], references: [id], onDelete: Restrict)
+
+  @@id([collectionId, questionId])
+  @@unique([collectionId, position])
+  @@index([questionId])
+  @@map("collection_questions")
 }
