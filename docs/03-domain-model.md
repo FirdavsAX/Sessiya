@@ -77,6 +77,8 @@ Fan bitta semestrga tegishli (D64); `subjects` va `topics` M3 da qo'shildi. Fan 
 | **CollectionQuestion** | `collectionId`, `questionId`, `position` (1..n), `addedById`, `addedAt` | To'plamdagi savol o'rni; savol ko'chirilmaydi. `(collectionId, position)` noyob (D130) |
 | **Assessment** | `subjectId`, `collectionId`, `title`, `description?`, `questionCount`, `durationMinutes`, `startsAt`, `endsAt`, `createdById`, `status` (DRAFT/PUBLISHED/IN_PROGRESS/COMPLETED/CANCELLED), `accessCode`, `accessToken`, `identityCodeHash`, `identityCodeHint`, `publishedAt?`, `cancelledAt?` | ASSESSMENT to'plami asosidagi imtihon tadbiri (D132) |
 | **AssessmentQuestion** | `assessmentId`, `questionId`, `position` | Nashrda muzlatilgan savollar puli; savol ko'chirilmaydi (D132) |
+| **AssessmentAttempt** | `assessmentId`, `participantId` (noyob), `userId`, `status` (IN_PROGRESS/SUBMITTED/EXPIRED), `startedAt`, `deadlineAt`, `questionCount`, `finishedAt?` | Qatnashchining yagona urinishi; `status` va `finishedAt` dan boshqasi o'zgarmaydi (D134) |
+| **AssessmentAttemptQuestion** | `attemptId`, `position`, `questionId`, `optionOrder[]`, `correctOptionIds[]`, `selectedOptionIds[]`, `answeredAt?` | Urinish snapshot'i: savol versiyasi, variantlar tartibi va kalit muzlatilgan; faqat javob o'zgaradi, urinish ochiq paytda (D134) |
 
 Import tarixi alohida jadvalda saqlanmaydi (MVP); kerak bo'lsa alohida qaror bilan.
 
