@@ -99,6 +99,8 @@ model User {
   collectionQuestionsAdded  CollectionQuestion[]   @relation("CollectionQuestionAddedBy")
   assessmentsCreated        Assessment[]           @relation("AssessmentCreator")
 
+  assessmentParticipations AssessmentParticipant[]
+
   @@map("users")
 }
 
@@ -1121,6 +1123,8 @@ model Assessment {
   createdBy  User                 @relation("AssessmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
   questions  AssessmentQuestion[]
 
+  participants AssessmentParticipant[]
+
   @@index([subjectId, status])
   @@index([createdById])
   @@index([collectionId])
@@ -1143,4 +1147,25 @@ model AssessmentQuestion {
   @@unique([assessmentId, position])
   @@index([questionId])
   @@map("assessment_questions")
+}
+
+/// A user registered for an assessment with its access code (or link) and
+/// identity code (D133). One per user and assessment (unique); written once at
+/// join and never changed. Late joiners get only the time left before `endsAt`.
+model AssessmentParticipant {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  assessmentId String   @map("assessment_id") @db.Uuid
+  userId       String   @map("user_id") @db.Uuid
+  joinedAt     DateTime @default(now()) @map("joined_at")
+  /// When this participant's time starts: the later of joining and the assessment's start
+  startedAt    DateTime @map("started_at")
+  /// The earlier of startedAt + duration and the assessment's end (CHECK in the migration)
+  deadlineAt   DateTime @map("deadline_at")
+
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([assessmentId, userId])
+  @@index([userId])
+  @@map("assessment_participants")
 }

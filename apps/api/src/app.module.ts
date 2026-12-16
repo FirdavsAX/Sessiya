@@ -13,8 +13,9 @@ import { AttemptsModule } from './modules/attempts/attempts.module.js';
 import { DuelModule } from './modules/duel/duel.module.js';
 import { DesktopModule } from './modules/desktop/desktop.module.js';
 import { CollectionsModule } from './modules/collections/collections.module.js';
+import { ParticipationModule } from './modules/participation/participation.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule, DesktopModule, CollectionsModule],
+  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule, DesktopModule, CollectionsModule, ParticipationModule],
 })
 export class AppModule {}
