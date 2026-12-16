@@ -103,6 +103,7 @@ model User {
 
   assessmentParticipations AssessmentParticipant[]
   assessmentAttempts       AssessmentAttempt[]
+  assessmentResults        AssessmentResult[]
 
   @@map("users")
 }
@@ -356,17 +357,18 @@ model Question {
   createdAt   DateTime       @default(now()) @map("created_at")
   updatedAt   DateTime       @updatedAt @map("updated_at")
 
-  subject          Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
-  topic            Topic?               @relation(fields: [topicId], references: [id], onDelete: Restrict)
-  replaces         Question?            @relation("QuestionFix", fields: [replacesId], references: [id], onDelete: Restrict)
-  replacedBy       Question?            @relation("QuestionFix")
-  createdBy        User?                @relation("QuestionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
-  options          QuestionOption[]
-  attemptQuestions AttemptQuestion[]
-  duelQuestions    DuelQuestion[]
-  collections      CollectionQuestion[]
-  assessments      AssessmentQuestion[]
+  subject                    Subject                     @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  topic                      Topic?                      @relation(fields: [topicId], references: [id], onDelete: Restrict)
+  replaces                   Question?                   @relation("QuestionFix", fields: [replacesId], references: [id], onDelete: Restrict)
+  replacedBy                 Question?                   @relation("QuestionFix")
+  createdBy                  User?                       @relation("QuestionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  options                    QuestionOption[]
+  attemptQuestions           AttemptQuestion[]
+  duelQuestions              DuelQuestion[]
+  collections                CollectionQuestion[]
+  assessments                AssessmentQuestion[]
   assessmentAttemptQuestions AssessmentAttemptQuestion[]
+  assessmentResultQuestions  AssessmentResultQuestion[]
 
   @@index([subjectId, status])
   @@index([subjectId, contentHash])
@@ -1117,32 +1119,36 @@ enum AssessmentStatus {
 
 /// An examination event built on a collection with the ASSESSMENT purpose (D132).
 model Assessment {
-  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id               String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The collection's subject, kept here for scope checks and lists
-  subjectId        String           @map("subject_id") @db.Uuid
-  collectionId     String           @map("collection_id") @db.Uuid
+  subjectId        String                     @map("subject_id") @db.Uuid
+  collectionId     String                     @map("collection_id") @db.Uuid
   title            String
   description      String?
   /// Questions each participant gets; at most the collection's size
-  questionCount    Int              @map("question_count")
-  durationMinutes  Int              @map("duration_minutes")
-  startsAt         DateTime         @map("starts_at")
+  questionCount    Int                        @map("question_count")
+  durationMinutes  Int                        @map("duration_minutes")
+  startsAt         DateTime                   @map("starts_at")
   /// Access ends here, whatever time is left on an attempt
-  endsAt           DateTime         @map("ends_at")
-  createdById      String           @map("created_by_id") @db.Uuid
-  status           AssessmentStatus @default(DRAFT)
+  endsAt           DateTime                   @map("ends_at")
+  createdById      String                     @map("created_by_id") @db.Uuid
+  status           AssessmentStatus           @default(DRAFT)
   /// Typed by participants, e.g. 7K2M-9QXA (open, unique)
-  accessCode       String           @unique @map("access_code")
+  accessCode       String                     @unique @map("access_code")
   /// The secret part of the shareable link
-  accessToken      String           @unique @map("access_token")
+  accessToken      String                     @unique @map("access_token")
   /// HMAC-SHA256 of the participant identity code (ASSESSMENT_CODE_PEPPER); the code is shown once
-  identityCodeHash String           @map("identity_code_hash")
+  identityCodeHash String                     @map("identity_code_hash")
   /// Last 4 characters of the identity code
-  identityCodeHint String           @map("identity_code_hint")
-  publishedAt      DateTime?        @map("published_at")
-  cancelledAt      DateTime?        @map("cancelled_at")
-  createdAt        DateTime         @default(now()) @map("created_at")
-  updatedAt        DateTime         @updatedAt @map("updated_at")
+  identityCodeHint String                     @map("identity_code_hint")
+  /// When participants see their own score (D135)
+  resultVisibility AssessmentResultVisibility @default(ON_FINISH) @map("result_visibility")
+  /// When participants see the answer key; never before the end (D135)
+  answerVisibility AssessmentAnswerVisibility @default(HIDDEN) @map("answer_visibility")
+  publishedAt      DateTime?                  @map("published_at")
+  cancelledAt      DateTime?                  @map("cancelled_at")
+  createdAt        DateTime                   @default(now()) @map("created_at")
+  updatedAt        DateTime                   @updatedAt @map("updated_at")
 
   subject    Subject              @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   collection Collection           @relation(fields: [collectionId], references: [id], onDelete: Restrict)
@@ -1151,6 +1157,7 @@ model Assessment {
 
   participants AssessmentParticipant[]
   attempts     AssessmentAttempt[]
+  results      AssessmentResult[]
 
   @@index([subjectId, status])
   @@index([createdById])
@@ -1227,6 +1234,7 @@ model AssessmentAttempt {
   participant AssessmentParticipant       @relation(fields: [participantId], references: [id], onDelete: Restrict)
   user        User                        @relation(fields: [userId], references: [id], onDelete: Restrict)
   questions   AssessmentAttemptQuestion[]
+  result      AssessmentResult?
 
   @@unique([assessmentId, userId])
   @@index([userId])
@@ -1256,4 +1264,68 @@ model AssessmentAttemptQuestion {
   @@unique([attemptId, questionId])
   @@index([questionId])
   @@map("assessment_attempt_questions")
+}
+
+/// ON_FINISH: a participant sees their score once their attempt is submitted
+/// or expired; AFTER_END: once the assessment has ended; HIDDEN: not yet (D135)
+enum AssessmentResultVisibility {
+  ON_FINISH
+  AFTER_END
+  HIDDEN
+}
+
+/// The answer key is never shown before the assessment ends (late joiners may
+/// still be answering). AFTER_END shows it then, with the participant's own
+/// score; HIDDEN never (D135)
+enum AssessmentAnswerVisibility {
+  HIDDEN
+  AFTER_END
+}
+
+/// The graded result of a finished (submitted or expired) assessment attempt
+/// (D135). Written once by the backend when the attempt finishes, from the
+/// attempt's frozen questions and saved answers; never changed (trigger).
+/// One point a question with partial credit (scoring.ts); not competitive points.
+model AssessmentResult {
+  attemptId       String   @id @map("attempt_id") @db.Uuid
+  assessmentId    String   @map("assessment_id") @db.Uuid
+  userId          String   @map("user_id") @db.Uuid
+  totalQuestions  Int      @map("total_questions")
+  correctCount    Int      @map("correct_count")
+  /// Answered but not fully correct
+  incorrectCount  Int      @map("incorrect_count")
+  unansweredCount Int      @map("unanswered_count")
+  score           Decimal  @db.Decimal(6, 2)
+  maxScore        Decimal  @map("max_score") @db.Decimal(6, 2)
+  scorePercent    Decimal  @map("score_percent") @db.Decimal(5, 2)
+  gradedAt        DateTime @default(now()) @map("graded_at")
+
+  attempt    AssessmentAttempt          @relation(fields: [attemptId], references: [id], onDelete: Restrict)
+  assessment Assessment                 @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+  user       User                       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  questions  AssessmentResultQuestion[]
+
+  @@index([assessmentId])
+  @@index([userId])
+  @@map("assessment_results")
+}
+
+/// One graded question of a result, in the attempt's order (D135). Never changed.
+model AssessmentResultQuestion {
+  attemptId    String  @map("attempt_id") @db.Uuid
+  position     Int
+  assessmentId String  @map("assessment_id") @db.Uuid
+  /// The question version the participant got (D53)
+  questionId   String  @map("question_id") @db.Uuid
+  score        Decimal @db.Decimal(4, 2)
+  isCorrect    Boolean @map("is_correct")
+  answered     Boolean
+
+  result   AssessmentResult @relation(fields: [attemptId], references: [attemptId], onDelete: Cascade)
+  question Question         @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@id([attemptId, position])
+  @@index([assessmentId, questionId])
+  @@index([questionId])
+  @@map("assessment_result_questions")
 }
