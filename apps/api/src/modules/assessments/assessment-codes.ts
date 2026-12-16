@@ -93,3 +93,16 @@ export async function syncAssessmentStatuses(db: Db, now = new Date(), id?: stri
       AND (${id ?? null}::uuid IS NULL OR id = ${id ?? null}::uuid)
       AND ((status = 'PUBLISHED' AND starts_at <= ${now}) OR ends_at <= ${now})`;
 }
+
+/**
+ * A question was fixed (D53): published assessments that have not started yet
+ * take the new version in the same place. Started ones keep the version their
+ * attempts may already show.
+ */
+export async function moveNotStartedAssessments(db: Db, oldId: string, newId: string, now = new Date()): Promise<void> {
+  await db.$executeRaw`
+    UPDATE assessment_questions aq SET question_id = ${newId}::uuid
+    FROM assessments a
+    WHERE aq.assessment_id = a.id AND aq.question_id = ${oldId}::uuid
+      AND a.status = 'PUBLISHED' AND a.starts_at > ${now}`;
+}

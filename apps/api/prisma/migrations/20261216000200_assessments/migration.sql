@@ -1,4 +1,4 @@
--- Assessments: examination events on ASSESSMENT collections (D131)
+-- Assessments: examination events on ASSESSMENT collections (D132)
 -- CreateEnum
 CREATE TYPE "AssessmentStatus" AS ENUM ('DRAFT', 'PUBLISHED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED');
 

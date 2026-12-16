@@ -98,6 +98,8 @@ model User {
   collectionsCreated        Collection[]           @relation("CollectionCreator")
   collectionQuestionsAdded  CollectionQuestion[]   @relation("CollectionQuestionAddedBy")
   assessmentsCreated        Assessment[]           @relation("AssessmentCreator")
+  assessmentGrants          AssessmentGrant[]      @relation("AssessmentGrantTeacher")
+  assessmentGrantsSet       AssessmentGrant[]      @relation("AssessmentGrantAssignedBy")
 
   assessmentParticipations AssessmentParticipant[]
 
@@ -289,6 +291,7 @@ model Subject {
   duels             Duel[]
   collections       Collection[]
   assessments       Assessment[]
+  assessmentGrants  AssessmentGrant[]
 
   @@unique([programTermId, name])
   @@map("subjects")
@@ -606,6 +609,25 @@ model TeacherSubject {
   @@map("teacher_subjects")
 }
 
+/// A teacher authorized to run Assessments in a subject (D131). Separate from
+/// teacher_subjects (writing questions in Savolchi, D126): a teacher may hold
+/// either grant, both or neither for a subject. Rights, not history: they go
+/// with the TEACHER role and with the subject.
+model AssessmentGrant {
+  teacherId    String   @map("teacher_id") @db.Uuid
+  subjectId    String   @map("subject_id") @db.Uuid
+  assignedById String   @map("assigned_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  teacher    User    @relation("AssessmentGrantTeacher", fields: [teacherId], references: [id], onDelete: Restrict)
+  subject    Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  assignedBy User    @relation("AssessmentGrantAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@id([teacherId, subjectId])
+  @@index([subjectId])
+  @@map("assessment_grants")
+}
+
 enum SubmissionStatus {
   /// Waiting for an admin
   PENDING
@@ -763,6 +785,8 @@ enum AdminActionType {
   UNASSIGN_AGENT_SUBJECT
   ASSIGN_TEACHER_SUBJECT
   UNASSIGN_TEACHER_SUBJECT
+  ASSIGN_ASSESSMENT_SUBJECT
+  UNASSIGN_ASSESSMENT_SUBJECT
   PUBLISH_SUBMISSION
   REJECT_SUBMISSION
   ISSUE_DESKTOP_CODE
@@ -1080,7 +1104,7 @@ model CollectionQuestion {
 
 /// DRAFT → PUBLISHED → IN_PROGRESS (startsAt) → COMPLETED (endsAt); CANCELLED by
 /// hand. IN_PROGRESS and COMPLETED follow from the clock: the column is brought
-/// up to date when assessments are read or changed (no background job, D131).
+/// up to date when assessments are read or changed (no background job, D132).
 enum AssessmentStatus {
   DRAFT
   PUBLISHED
@@ -1089,7 +1113,7 @@ enum AssessmentStatus {
   CANCELLED
 }
 
-/// An examination event built on a collection with the ASSESSMENT purpose (D131).
+/// An examination event built on a collection with the ASSESSMENT purpose (D132).
 model Assessment {
   id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The collection's subject, kept here for scope checks and lists

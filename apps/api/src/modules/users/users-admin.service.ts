@@ -154,6 +154,19 @@ export class UsersAdminService {
             details: { subjectId, reason: 'role' },
           });
         }
+        // Assessment grants go with the role too (D131)
+        const grants = await tx.assessmentGrant.findMany({ where: { teacherId: id }, select: { subjectId: true } });
+        await tx.assessmentGrant.deleteMany({ where: { teacherId: id } });
+        for (const { subjectId } of grants) {
+          await logAdminAction(tx, {
+            adminId: actor.id,
+            action: 'UNASSIGN_ASSESSMENT_SUBJECT',
+            targetType: 'users',
+            targetId: id,
+            targetUserId: id,
+            details: { subjectId, reason: 'role' },
+          });
+        }
         await tx.questionSubmission.updateMany({
           where: { teacherId: id, status: 'PENDING' },
           data: { status: 'WITHDRAWN', withdrawnAt: new Date() },

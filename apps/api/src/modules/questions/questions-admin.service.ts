@@ -14,6 +14,7 @@ import {
   moveToFixedVersion,
   removeFromCollections,
 } from "../collections/collection-positions.js";
+import { moveNotStartedAssessments } from "../assessments/assessment-codes.js";
 
 export const listQuestionsSchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
@@ -250,7 +251,7 @@ export class QuestionsAdminService {
             status: true,
             position: true,
             replacedBy: { select: { id: true } },
-            _count: { select: { attemptQuestions: true, duelQuestions: true } },
+            _count: { select: { attemptQuestions: true, duelQuestions: true, assessments: true } },
           },
         })
         .catch(notFound);
@@ -263,7 +264,9 @@ export class QuestionsAdminService {
       const used =
         !!question.replacedBy ||
         question._count.attemptQuestions > 0 ||
-        question._count.duelQuestions > 0;
+        question._count.duelQuestions > 0 ||
+        // A published assessment's frozen pool is history too (D132)
+        question._count.assessments > 0;
       if (used) {
         const { count } = await tx.question.updateMany({
           where: { id, status: "ARCHIVED", deletedAt: null },
@@ -353,6 +356,8 @@ export class QuestionsAdminService {
       });
       // Collections keep their place for the question, now on its new version
       await moveToFixedVersion(tx, id, created.id);
+      // Assessments that have not started take the fix too; running ones keep what they started with
+      await moveNotStartedAssessments(tx, id, created.id);
       return created;
     });
   }
