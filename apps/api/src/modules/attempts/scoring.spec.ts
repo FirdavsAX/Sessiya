@@ -59,6 +59,13 @@ describe('scoreSession', () => {
     expect(r.passed).toBe(true);
   });
 
+  it('never loses points to rounding: every total is reachable', () => {
+    for (const count of [3, 7, 26, 30, 100]) {
+      const r = scoreSession(Array.from({ length: count }, () => full(3)), { totalPoints: 100, questionCount: count });
+      expect([r.score, r.maxScore, r.scorePercent]).toEqual([100, 100, 100]);
+    }
+  });
+
   it('unanswered session scores 0 and has no passed flag without a threshold', () => {
     const r = scoreSession([{ correctCount: 1, foundCorrect: 0 }], { totalPoints: 1.2, questionCount: 1 });
     expect(r.score).toBe(0);

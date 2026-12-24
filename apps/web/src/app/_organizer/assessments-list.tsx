@@ -18,6 +18,7 @@ import { Sheet } from '../admin/sheet';
 import { Field } from '../admin/universities/universities-admin';
 import { Chips, ListRow, PageHeader, Pill } from '../admin/ui';
 import { Loading } from '../spinner';
+import { GradingFields, gradingBody, newGradingForm } from './grading-fields';
 import styles from '../admin/admin.module.css';
 
 type Filter = 'ALL' | AssessmentStatus;
@@ -99,9 +100,15 @@ export default function AssessmentsList({ base }: { base: string }) {
                 key={a.id}
                 href={`${base}/assessments/${a.id}`}
                 title={a.title}
-                meta={[a.subject.name, windowText(a.startsAt, a.endsAt), `${a.questionCount} savol · ${a.durationMinutes} daqiqa`].join(
-                  ' · ',
-                )}
+                meta={[
+                  a.subject.name,
+                  // An admin sees everyone's assessments
+                  base === '/admin' && a.createdBy.displayName,
+                  windowText(a.startsAt, a.endsAt),
+                  `${a.questionCount} savol · ${a.durationMinutes} daqiqa`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
                 pill={<Pill tone={assessmentTone(a.status)}>{ASSESSMENT_STATUS_LABEL[a.status]}</Pill>}
               />
             ))}
@@ -132,6 +139,7 @@ function CreateAssessment({ base }: { base: string }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [form, setForm] = useState(() => ({ questionCount: '20', durationMinutes: '40', ...defaultWindow() }));
+  const [grading, setGrading] = useState(newGradingForm);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -154,6 +162,8 @@ function CreateAssessment({ base }: { base: string }) {
     const startsAt = fromLocalInput(form.startsAt);
     const endsAt = fromLocalInput(form.endsAt);
     if (!startsAt || !endsAt) return setError('Boshlanish va tugash vaqtini kiriting');
+    const rule = gradingBody(grading, Number(form.questionCount));
+    if (!rule.ok) return setError(rule.error);
     setBusy(true);
     setError(null);
     const r = await api<AssessmentWithIdentityCode>('/assessments', 'POST', {
@@ -164,6 +174,7 @@ function CreateAssessment({ base }: { base: string }) {
       durationMinutes: Number(form.durationMinutes),
       startsAt,
       endsAt,
+      ...rule.body,
     });
     if (!r.ok) {
       setBusy(false);
@@ -227,6 +238,7 @@ function CreateAssessment({ base }: { base: string }) {
         />
       </Field>
       <ScheduleFields form={form} onChange={setForm} max={collection?.liveQuestionCount} />
+      <GradingFields form={grading} onChange={setGrading} count={Number(form.questionCount)} />
       <button type="submit" className={styles.button} disabled={busy || !collectionId || !title.trim()}>
         {busy ? 'Yaratilmoqda…' : 'Qoralama yaratish'}
       </button>

@@ -18,6 +18,9 @@ interface View {
   title: string;
   description: string | null;
   questionCount: number;
+  totalPoints: number;
+  passPoints: number | null;
+  gradeScale: { label: string; minPercent: number }[] | null;
   durationMinutes: number;
   startsAt: string;
   endsAt: string;
@@ -286,6 +289,43 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
     expect((await call("TEACHER", "GET", `/assessments/${a.body.id}`)).body.status).toBe("DRAFT");
   });
 
+  it("lets the creator and an admin set the grading rule until the start (D138)", async () => {
+    const plain = await create("TEACHER");
+    expect(plain.body).toMatchObject({ totalPoints: 100, passPoints: 70, gradeScale: null });
+    expect((await create("TEACHER", { totalPoints: 30 })).body).toMatchObject({ totalPoints: 30, passPoints: 21 });
+
+    const gradeScale = [
+      { label: "2", minPercent: 0 },
+      { label: "5", minPercent: 90 },
+      { label: "3", minPercent: 60 },
+    ];
+    const a = await create("TEACHER", { totalPoints: 50, passPoints: 30, gradeScale });
+    expect(a.status).toBe(201);
+    expect(a.body).toMatchObject({ totalPoints: 50, passPoints: 30 });
+    expect(a.body.gradeScale!.map((l) => l.label)).toEqual(["5", "3", "2"]);
+
+    const path = `/assessments/${a.body.id}`;
+    // An admin corrects a teacher's rule; another teacher cannot see it
+    const byAdmin = await call("ADMIN", "PATCH", path, { passPoints: 45 });
+    expect(byAdmin.body).toMatchObject({ totalPoints: 50, passPoints: 45 });
+    expect((await call("TEACHER2", "PATCH", path, { passPoints: 30 })).status).toBe(404);
+
+    // Parts that do not fit together are refused and nothing changes
+    for (const bad of [{ passPoints: 35 }, { totalPoints: 40 }, { gradeScale: null, passPoints: 60 }]) {
+      const r = await call("TEACHER", "PATCH", path, bad);
+      expect([r.status, r.body.code]).toEqual([400, "GRADING_INVALID"]);
+    }
+    expect((await call("TEACHER", "PATCH", path, { totalPoints: 0 })).status).toBe(400);
+    expect((await call("TEACHER", "PATCH", path, { gradeScale: null, passPoints: null })).body).toMatchObject({
+      totalPoints: 50,
+      passPoints: null,
+      gradeScale: null,
+    });
+    // Published but not started: still open
+    await call("TEACHER", "POST", `${path}/publish`);
+    expect((await call("TEACHER", "PATCH", path, { totalPoints: 60, passPoints: 42 })).body).toMatchObject({ totalPoints: 60, passPoints: 42 });
+  });
+
   it("runs by the clock and protects running attempts", async () => {
     const a = await create("TEACHER");
     const id = a.body.id;
@@ -303,6 +343,8 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
       { durationMinutes: 20 },
       { startsAt: at(-2 * HOUR) },
       { endsAt: at(HOUR / 2) },
+      { totalPoints: 50, passPoints: 35 },
+      { passPoints: 60 },
     ]) {
       const refused = await call("TEACHER", "PATCH", `/assessments/${id}`, change);
       expect(refused.status).toBe(409);

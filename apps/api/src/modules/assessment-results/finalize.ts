@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { policyOf } from './grading-policy.js';
 import { gradeAssessment } from './grading.js';
 
 type Tx = Prisma.TransactionClient;
@@ -13,8 +14,9 @@ type Tx = Prisma.TransactionClient;
  * Idempotent: an attempt that is still running or already has a result is
  * left alone, and the result's primary key (attempt_id) makes a parallel call
  * wait and then skip. The grade comes only from the attempt's frozen snapshot
- * (question version, shown options and their key), so later question fixes
- * (D53) never change it. Returns true when this call wrote the result.
+ * (question version, shown options and their key) and the assessment's grading
+ * rule, locked since the start (D138), so later question fixes (D53) never
+ * change it. Returns true when this call wrote the result.
  */
 export async function finalizeAttempt(tx: Tx, attemptId: string): Promise<boolean> {
   const attempt = await tx.assessmentAttempt.findUnique({
@@ -25,6 +27,7 @@ export async function finalizeAttempt(tx: Tx, attemptId: string): Promise<boolea
       userId: true,
       status: true,
       result: { select: { attemptId: true } },
+      assessment: { select: { totalPoints: true, passPoints: true, gradeScale: true } },
       questions: {
         orderBy: { position: 'asc' },
         select: { position: true, questionId: true, optionOrder: true, correctOptionIds: true, selectedOptionIds: true },
@@ -40,6 +43,7 @@ export async function finalizeAttempt(tx: Tx, attemptId: string): Promise<boolea
       correctOptionIds: q.correctOptionIds,
       selectedOptionIds: q.selectedOptionIds,
     })),
+    policyOf(attempt.assessment),
   );
   const written = await tx.assessmentResult.createMany({
     data: [
@@ -54,6 +58,8 @@ export async function finalizeAttempt(tx: Tx, attemptId: string): Promise<boolea
         score: grade.score,
         maxScore: grade.maxScore,
         scorePercent: grade.scorePercent,
+        passed: grade.passed,
+        grade: grade.grade,
       },
     ],
     skipDuplicates: true,

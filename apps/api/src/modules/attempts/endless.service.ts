@@ -2,7 +2,8 @@ import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nes
 import { tashkentDayStart } from '../profile/points-limits.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
-import { AttemptsService, QUESTION_VALUE } from './attempts.service.js';
+import { AttemptsService } from './attempts.service.js';
+import { examTotalFor } from '../academic/exam-rules.js';
 
 /** New Endless runs of one subject a student may start per Tashkent day (D116). */
 export const ENDLESS_STARTS_PER_DAY = 5;
@@ -62,7 +63,7 @@ export class EndlessService {
           mode: 'ENDLESS',
           // Only counted here: questions are served in batches later (D116)
           questionIds: pool.map((q) => q.id),
-          config: { totalPoints: Math.round(pool.length * QUESTION_VALUE * 100) / 100 },
+          config: { totalPoints: examTotalFor(pool.length) },
         };
       },
     );

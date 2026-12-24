@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { formatDate } from '@/lib/admin';
 import { call, clock, durationText, participantError, type MyResult, type Participation } from '@/lib/assessment';
-import { percent, score } from '@/lib/organizer';
+import { percent, score, verdict } from '@/lib/organizer';
 import { AnswerList } from '../../_organizer/answer-list';
 import { Badge } from '../../student-ui';
 import { Loading } from '../../spinner';
@@ -83,6 +83,7 @@ export default function ParticipationView({ id }: { id: string }) {
   const { result } = data;
   const a = p.assessment;
   const attempt = result.attempt;
+  const rule = result.assessment;
   const cancelled = result.assessment.status === 'CANCELLED';
   const finished = attempt && attempt.status !== 'IN_PROGRESS';
   const canWork = !cancelled && p.state === 'ACTIVE' && (!attempt || attempt.status === 'IN_PROGRESS');
@@ -109,6 +110,20 @@ export default function ParticipationView({ id }: { id: string }) {
             <span className={styles.rowMeta}>
               {durationText(p.allottedSeconds)} · {a.questionCount} savol
               {p.allottedSeconds < a.durationMinutes * 60 && ' (tugash vaqtigacha qolgani)'}
+            </span>
+          </span>
+        </li>
+        <li className={styles.row}>
+          <span className={styles.rowText}>
+            <span className={styles.rowTitle}>Baholash</span>
+            <span className={styles.rowMeta}>
+              {[
+                `Jami ${score(rule.totalPoints)} ball`,
+                rule.passPoints !== null && `o'tish ${score(rule.passPoints)} ball`,
+                ...(rule.gradeScale ?? []).map((l) => `${l.label}: ${l.minPercent}% dan`),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </span>
           </span>
         </li>
@@ -168,8 +183,9 @@ function ResultBlock({ r }: { r: MyResult }) {
       {result ? (
         <div className={styles.card}>
           <strong style={{ fontSize: 22 }}>
-            {score(result.score)} / {result.maxScore} ball · {percent(result.scorePercent)}
+            {score(result.score)} / {score(result.maxScore)} ball · {percent(result.scorePercent)}
           </strong>
+          {verdict(result) && <strong>{verdict(result)}</strong>}
           <span className={styles.rowMeta}>
             To&apos;g&apos;ri {result.correctCount} · noto&apos;g&apos;ri {result.incorrectCount} · javobsiz {result.unansweredCount}
           </span>

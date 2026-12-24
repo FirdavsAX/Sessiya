@@ -4,6 +4,7 @@
 // ones), answered while open, then submitted or expired by the engine.
 import { StandardSchemaValidationPipe, type INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { DbFixture } from '../../test/db-fixtures.js';
 import { SessionsService } from '../auth/sessions.service.js';
 import { hashIdentityCode, newAccessCode, newAccessToken } from '../assessments/assessment-codes.js';
@@ -46,8 +47,8 @@ describe.skipIf(!url)('Assessment grading and results over HTTP', () => {
   }
 
   /** A running assessment of the three questions, started `startedAgo` minutes ago, `endsIn` minutes from now. */
-  async function assessment(opts: { startedAgo?: number; endsIn?: number; duration?: number; createdById?: string } = {}) {
-    const { startedAgo = 30, endsIn = 90, duration = 60, createdById = owner.id } = opts;
+  async function assessment(opts: { startedAgo?: number; endsIn?: number; duration?: number; createdById?: string; grading?: Pick<Prisma.AssessmentUncheckedCreateInput, 'totalPoints' | 'passPoints' | 'gradeScale'> } = {}) {
+    const { startedAgo = 30, endsIn = 90, duration = 60, createdById = owner.id, grading = { totalPoints: 3 } } = opts;
     const now = Date.now();
     const a = await f.prisma.assessment.create({
       data: {
@@ -59,6 +60,7 @@ describe.skipIf(!url)('Assessment grading and results over HTTP', () => {
         startsAt: new Date(now - startedAgo * MIN),
         endsAt: new Date(now + endsIn * MIN),
         createdById,
+        ...grading,
         status: 'IN_PROGRESS',
         accessCode: newAccessCode(),
         accessToken: newAccessToken(),
@@ -186,6 +188,29 @@ describe.skipIf(!url)('Assessment grading and results over HTTP', () => {
     await expect(
       f.prisma.assessmentResultQuestion.update({ where: { attemptId_position: { attemptId: at.id, position: 2 } }, data: { isCorrect: true } }),
     ).rejects.toThrow();
+  });
+
+  it("grades by the organiser's points, pass mark and grade scale (D138)", async () => {
+    const gradeScale = [
+      { label: "A'lo", minPercent: 90 },
+      { label: 'Yaxshi', minPercent: 70 },
+      { label: 'Qoniqarsiz', minPercent: 0 },
+    ];
+    const a = await assessment({ grading: { totalPoints: 100, passPoints: 70, gradeScale } });
+    const [best, half] = [await person(), await person()];
+    await submit(await attempt(a, best.id, [[1], [0], [0, 2]]));
+    await submit(await attempt(a, half.id, [[1], [2], [0]]));
+
+    // 100 points over 3 questions: 33.33 each, but all correct is exactly 100
+    const mine = await call(best.cookie, 'GET', `/assessment-results/${a.id}`);
+    expect(mine.body.result).toMatchObject({ score: 100, maxScore: 100, scorePercent: 100, passed: true, grade: "A'lo" });
+    expect(mine.body.assessment).toMatchObject({ totalPoints: 100, passPoints: 70, gradeScale });
+    const other = await call(half.cookie, 'GET', `/assessment-results/${a.id}`);
+    expect(other.body.result).toMatchObject({ score: 50, passed: false, grade: 'Qoniqarsiz' });
+
+    const report = await call(owner.cookie, 'GET', `/assessments/${a.id}/report`);
+    expect(report.body.counts).toMatchObject({ graded: 2, passed: 1 });
+    expect(report.body.averageScore).toBe(75);
   });
 
   it('parallel finishing of different attempts grades each once', async () => {
@@ -319,7 +344,7 @@ describe.skipIf(!url)('Assessment grading and results over HTTP', () => {
     const res = await call(owner.cookie, 'GET', `/assessments/${a.id}/report`);
     expect(res.status).toBe(200);
     const r = res.body;
-    expect(r.counts).toEqual({ participants: 5, started: 4, inProgress: 1, submitted: 3, expired: 0, notStarted: 1, graded: 3 });
+    expect(r.counts).toEqual({ participants: 5, started: 4, inProgress: 1, submitted: 3, expired: 0, notStarted: 1, graded: 3, passed: null });
     // 100, 50 and 33.33 percent
     expect(r.averagePercent).toBe(61.11);
     expect(r.averageScore).toBe(1.83);

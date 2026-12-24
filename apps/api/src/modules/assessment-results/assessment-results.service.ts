@@ -15,6 +15,7 @@ import { canManageAssessment, canViewAssessmentResults } from '../permissions/as
 import { assertAllowed } from '../permissions/decision.js';
 import { withCode } from '../questions/coded-error.js';
 import { gradePending } from './finalize.js';
+import { policyOf, type GradingPolicy } from './grading-policy.js';
 import { participantDisclosure, type Disclosure } from './visibility.js';
 
 type Tx = Prisma.TransactionClient;
@@ -35,6 +36,10 @@ export interface ResultSummary {
   score: number;
   maxScore: number;
   scorePercent: number;
+  /** Null: the assessment has no pass mark (D138) */
+  passed: boolean | null;
+  /** Null: no grade scale (D138) */
+  grade: string | null;
   gradedAt: Date;
 }
 
@@ -45,7 +50,7 @@ export interface AttemptInfo {
   finishedAt: Date | null;
 }
 
-export interface ResultAssessment {
+export interface ResultAssessment extends GradingPolicy {
   id: string;
   title: string;
   subject: { id: string; name: string };
@@ -100,7 +105,7 @@ export interface QuestionPerformance {
   /** Answered but not fully correct */
   incorrect: number;
   unanswered: number;
-  /** Mean of the 0..1 question scores, 2 decimals */
+  /** Mean of the question's points, 2 decimals */
   averageScore: number;
   /** Fully correct ÷ served, percent, 2 decimals */
   correctPercent: number;
@@ -122,6 +127,8 @@ export interface AssessmentReport {
     expired: number;
     notStarted: number;
     graded: number;
+    /** Null: no pass mark (D138) */
+    passed: number | null;
   };
   /** Over graded attempts (submitted and expired); null when none */
   averageScore: number | null;
@@ -154,6 +161,9 @@ const assessmentSelect = {
   durationMinutes: true,
   resultVisibility: true,
   answerVisibility: true,
+  totalPoints: true,
+  passPoints: true,
+  gradeScale: true,
   subject: { select: { id: true, name: true } },
 } satisfies Prisma.AssessmentSelect;
 type AssessmentRow = Prisma.AssessmentGetPayload<{ select: typeof assessmentSelect }>;
@@ -166,6 +176,8 @@ const resultSelect = {
   score: true,
   maxScore: true,
   scorePercent: true,
+  passed: true,
+  grade: true,
   gradedAt: true,
 } satisfies Prisma.AssessmentResultSelect;
 type ResultRow = Prisma.AssessmentResultGetPayload<{ select: typeof resultSelect }>;
@@ -188,6 +200,8 @@ const summary = (r: ResultRow): ResultSummary => ({
   score: Number(r.score),
   maxScore: Number(r.maxScore),
   scorePercent: Number(r.scorePercent),
+  passed: r.passed,
+  grade: r.grade,
   gradedAt: r.gradedAt,
 });
 
@@ -201,6 +215,7 @@ const assessmentInfo = (a: AssessmentRow, now: Date): ResultAssessment => ({
   status: effectiveAssessmentStatus(a, now),
   startsAt: a.startsAt,
   endsAt: a.endsAt,
+  ...policyOf(a),
 });
 
 /**
@@ -363,6 +378,7 @@ export class AssessmentResultsService {
         expired: byStatus.EXPIRED,
         notStarted: participants.length - started,
         graded: stats._count._all,
+        passed: a.passPoints === null ? null : participants.filter((p) => p.attempt?.result?.passed).length,
       },
       averageScore: avg(stats._avg.score),
       averagePercent: avg(stats._avg.scorePercent),

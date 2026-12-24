@@ -8,9 +8,10 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { z } from "zod";
-import type { AssessmentStatus, Prisma } from "../../generated/prisma/client.js";
+import { Prisma, type AssessmentStatus } from "../../generated/prisma/client.js";
 import { ENV, type Env } from "../../config/env.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { defaultGrading, gradingFields, policyOf, policyProblem, type GradingPolicy } from "../assessment-results/grading-policy.js";
 import { MAX_COLLECTION_QUESTIONS } from "../collections/collection-positions.js";
 import { withCode } from "../questions/coded-error.js";
 import { grantedSubjects, isAdmin, loadSubjectScope, type Actor } from "../permissions/academic-scope.js";
@@ -54,6 +55,7 @@ export const createAssessmentSchema = z
     durationMinutes,
     startsAt: instant,
     endsAt: instant,
+    ...gradingFields,
   })
   .refine(fitsWindow, windowMessage);
 export const updateAssessmentSchema = z
@@ -65,6 +67,7 @@ export const updateAssessmentSchema = z
     durationMinutes: durationMinutes.optional(),
     startsAt: instant.optional(),
     endsAt: instant.optional(),
+    ...gradingFields,
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: "Nothing to change" })
   .refine(fitsWindow, windowMessage);
@@ -107,6 +110,9 @@ const assessmentSelect = {
   accessCode: true,
   accessToken: true,
   identityCodeHint: true,
+  totalPoints: true,
+  passPoints: true,
+  gradeScale: true,
   publishedAt: true,
   cancelledAt: true,
   createdAt: true,
@@ -119,7 +125,7 @@ const assessmentSelect = {
 
 type AssessmentRow = Prisma.AssessmentGetPayload<{ select: typeof assessmentSelect }>;
 
-export type AssessmentView = Omit<AssessmentRow, "_count" | "accessToken"> & {
+export type AssessmentView = Omit<AssessmentRow, "_count" | "accessToken" | keyof GradingPolicy> & GradingPolicy & {
   /** The shareable link (carries the access token) */
   accessLink: string;
   /** Questions frozen for participants when published; null for a draft */
@@ -145,7 +151,8 @@ export type AssessmentWithIdentityCode = AssessmentView & { identityCode: string
  *
  * What may change: a draft, anything. Published, before the start: everything
  * but the collection (the pool is frozen). In progress: only the title, the
- * description and a later end, so nobody's running attempt changes.
+ * description and a later end, so nobody's running attempt changes and
+ * everyone is graded by the same rule (D138).
  * Completed or cancelled: nothing.
  */
 @Injectable()
@@ -222,6 +229,7 @@ export class AssessmentsService {
       const collection = await this.usableCollection(tx, actor, input.collectionId, null);
       await this.assertCount(tx, input.collectionId, input.questionCount, "collection");
       assertEndsAhead(input.endsAt, now);
+      const grading = nextPolicy(defaultGrading(input.totalPoints), input);
       const identityCode = newIdentityCode();
       const created = await tx.assessment.create({
         data: {
@@ -234,6 +242,7 @@ export class AssessmentsService {
           startsAt: input.startsAt,
           endsAt: input.endsAt,
           createdById: actor.id,
+          ...policyData(grading),
           ...(await freshAccess(tx)),
           identityCodeHash: hashIdentityCode(pepper, identityCode),
           identityCodeHint: identityCodeHint(identityCode),
@@ -260,12 +269,16 @@ export class AssessmentsService {
         startsAt: next.startsAt.getTime() !== row.startsAt.getTime(),
         endsAt: next.endsAt.getTime() !== row.endsAt.getTime(),
       };
+      const policy = policyOf(row);
+      const grading = nextPolicy(policy, input);
+      const gradingChanged = JSON.stringify(grading) !== JSON.stringify(policy);
 
       // Published: the pool is frozen. In progress: attempts may be running.
       const locked: string[] = [];
       if (status !== "DRAFT" && changed.collectionId) locked.push("collectionId");
       if (status === "IN_PROGRESS") {
         for (const f of ["questionCount", "durationMinutes", "startsAt"] as const) if (changed[f]) locked.push(f);
+        if (gradingChanged) locked.push("the grading rule");
         if (changed.endsAt && next.endsAt < row.endsAt) locked.push("endsAt (only a later end)");
       }
       if (locked.length > 0) {
@@ -295,6 +308,7 @@ export class AssessmentsService {
           ...(changed.durationMinutes && { durationMinutes: next.durationMinutes }),
           ...(changed.startsAt && { startsAt: next.startsAt }),
           ...(changed.endsAt && { endsAt: next.endsAt }),
+          ...(gradingChanged && policyData(grading)),
         },
       });
       // A start moved into the past begins it now
@@ -409,6 +423,9 @@ export class AssessmentsService {
         durationMinutes: true,
         startsAt: true,
         endsAt: true,
+        totalPoints: true,
+        passPoints: true,
+        gradeScale: true,
       },
     });
     if (!row) throw new NotFoundException("Assessment not found");
@@ -458,6 +475,7 @@ export class AssessmentsService {
   private view({ _count, accessToken, ...a }: AssessmentRow, now: Date): AssessmentView {
     return {
       ...a,
+      ...policyOf(a),
       status: effectiveAssessmentStatus(a, now),
       accessLink: accessLink(this.env.WEB_URL, accessToken),
       poolSize: a.status === "DRAFT" ? null : _count.questions,
@@ -474,7 +492,28 @@ type LockedRow = {
   durationMinutes: number;
   startsAt: Date;
   endsAt: Date;
+  totalPoints: Prisma.Decimal;
+  passPoints: Prisma.Decimal | null;
+  gradeScale: Prisma.JsonValue;
 };
+
+/** The rule after a request; refuses parts that do not fit together. */
+function nextPolicy(current: GradingPolicy, input: Partial<GradingPolicy>): GradingPolicy {
+  const next: GradingPolicy = {
+    totalPoints: input.totalPoints ?? current.totalPoints,
+    passPoints: input.passPoints === undefined ? current.passPoints : input.passPoints,
+    gradeScale: (input.gradeScale === undefined ? current.gradeScale : input.gradeScale)?.map(({ label, minPercent }) => ({ label, minPercent })) ?? null,
+  };
+  const problem = policyProblem(next);
+  if (problem) throw withCode(BadRequestException, problem, "GRADING_INVALID");
+  return next;
+}
+
+const policyData = (p: GradingPolicy) => ({
+  totalPoints: p.totalPoints,
+  passPoints: p.passPoints,
+  gradeScale: p.gradeScale === null ? Prisma.DbNull : p.gradeScale.map((l) => ({ ...l })),
+});
 
 /** The collection's questions that can still be asked (published, not deleted), in its order. */
 async function liveQuestions(db: Db, collectionId: string): Promise<string[]> {

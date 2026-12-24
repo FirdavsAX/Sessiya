@@ -2,7 +2,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AttemptsService, QUESTION_VALUE, shuffle } from './attempts.service.js';
+import { AttemptsService, shuffle } from './attempts.service.js';
+import { examTotalFor } from '../academic/exam-rules.js';
 
 /** Most questions in one Practice (D98) */
 export const MAX_PRACTICE_QUESTIONS = 200;
@@ -88,7 +89,7 @@ export class PracticeService {
       mode: 'PRACTICE',
       questionIds: ordered.map((q) => q.id),
       isSample: sample,
-      config: { totalPoints: Math.round(ordered.length * QUESTION_VALUE * 100) / 100, instantFeedback: input.instantFeedback },
+      config: { totalPoints: examTotalFor(ordered.length), instantFeedback: input.instantFeedback },
     });
   }
 

@@ -96,3 +96,33 @@
   margin-top: 2px;
   font-weight: 400;
 }
+
+/* Grading rule (D138) */
+.grading {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.grading legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.level {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 84px 118px 24px;
+  align-items: center;
+  gap: 8px;
+}
