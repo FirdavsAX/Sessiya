@@ -40,7 +40,8 @@ export function AssessmentRanking({ id, ranking }: { id: string; ranking: NonNul
       </div>
       {!ranking.open && (
         <p className={styles.note}>
-          Reyting nazorat tugagach ochiladi{ranking.availableAt && `: ${formatDate(ranking.availableAt, true)}`}.
+          Reyting nazorat tugagach ochiladi{ranking.availableAt && `: ${formatDate(ranking.availableAt, true)}`}. Unda ismingiz va
+          balingizni shu nazorat qatnashchilari ko&apos;radi.
         </p>
       )}
       {error && (

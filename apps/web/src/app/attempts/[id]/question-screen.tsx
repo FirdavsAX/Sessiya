@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { MODE_LABEL, answersKey, mmss, practiceKey, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
+import { useRunningTest } from '@/lib/telegram';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from './icons';
 import styles from './question-screen.module.css';
 
@@ -51,6 +52,7 @@ export function forget(attempt: Pick<AttemptView, 'id' | 'subjectId'>) {
 
 function Screen({ attempt, original }: Props) {
   const router = useRouter();
+  useRunningTest(true);
   const { questions } = attempt;
   const [answers, setAnswers] = useState<Answers>(() => restore(attempt));
   const [index, setIndex] = useState(0);

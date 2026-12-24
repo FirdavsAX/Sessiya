@@ -42,9 +42,6 @@ export function TopBar({ me, children }: { me: Me; children?: React.ReactNode })
               O&apos;qituvchi paneli
             </Link>
           )}
-          <Link href="/assessments" className={styles.menuItem}>
-            Nazoratlar
-          </Link>
           {me.role === 'TEACHER' && (
             // D126: a teacher writes questions in the desktop app; the site stays the student view.
             <p className={styles.menuNote}>

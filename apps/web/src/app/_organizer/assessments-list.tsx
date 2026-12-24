@@ -106,6 +106,7 @@ export default function AssessmentsList({ base }: { base: string }) {
                   base === '/admin' && a.createdBy.displayName,
                   windowText(a.startsAt, a.endsAt),
                   `${a.questionCount} savol · ${a.durationMinutes} daqiqa`,
+                  a.rankingEnabled && 'reytingli',
                 ]
                   .filter(Boolean)
                   .join(' · ')}

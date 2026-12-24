@@ -35,3 +35,13 @@ body {
 button {
   font: inherit;
 }
+
+/* iOS zooms the page into a focused field with text under 16px, in Safari and in the
+   Mini App. The design's 13px stays on a computer. */
+@media (hover: none) and (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
