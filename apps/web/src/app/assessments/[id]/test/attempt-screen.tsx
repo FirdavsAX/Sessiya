@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { call, clock, participantError, pendingKey, type AssessmentAttempt, type SavedAnswer } from '@/lib/assessment';
+import { useRunningTest } from '@/lib/telegram';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from '../../../attempts/[id]/icons';
 import { Loading } from '../../../spinner';
 import styles from '../../../attempts/[id]/question-screen.module.css';
@@ -240,6 +241,7 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
   }, [pastGrace, id]);
   const endedText =
     ended ?? (pastGrace ? "Vaqt tugadi. Server o'zida saqlangan javoblarni hisobga oldi; internet qaytgach natijani ko'ring." : null);
+  useRunningTest(endedText === null);
 
   if (endedText) {
     return (

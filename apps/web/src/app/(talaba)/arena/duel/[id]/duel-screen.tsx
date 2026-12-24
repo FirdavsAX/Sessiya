@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { io, type Socket } from 'socket.io-client';
 import { CANCEL_LABEL, OUTCOME_LABEL, type DuelView } from '@/lib/duel';
+import { inTelegram, shareInTelegram, useRunningTest } from '@/lib/telegram';
 import { Check, Close, Radio } from '../../../../attempts/[id]/icons';
 import q from '../../../../attempts/[id]/question-screen.module.css';
 import s from '../../../../student.module.css';
@@ -36,6 +37,11 @@ export default function DuelScreen({ initial, socketOrigin }: { initial: DuelVie
 
   // Live updates. Each (re)connect asks for a fresh one-time ticket (D52) and re-syncs.
   const open = duel.status !== 'COMPLETED' && duel.status !== 'CANCELLED';
+  useRunningTest(open);
+  // The last question leaves a phone scrolled down, past the result
+  useEffect(() => {
+    if (!open) window.scrollTo(0, 0);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const socket: Socket = io(`${socketOrigin}/duel`, {
@@ -194,6 +200,11 @@ function Waiting({ duel, remaining }: { duel: DuelView; remaining: number }) {
     () => window.location.origin,
     () => '',
   );
+  const telegram = useSyncExternalStore(
+    () => () => {},
+    inTelegram,
+    () => false,
+  );
   const link = duel.inviteCode ? `${origin}/arena/taklif/${duel.inviteCode}` : null;
   return (
     <section className={`${s.card} ${s.accessCard}`}>
@@ -213,6 +224,15 @@ function Waiting({ duel, remaining }: { duel: DuelView; remaining: number }) {
         </div>
       ) : (
         <p className={s.note}>Raqib qo&apos;shilishi kutilmoqda.</p>
+      )}
+      {link && telegram && (
+        <button
+          type="button"
+          className={s.secondaryButton}
+          onClick={() => void shareInTelegram(link, `Asosan'da duelga chaqiraman: ${duel.subject.name}`)}
+        >
+          Telegram&apos;da yuborish
+        </button>
       )}
       <p className={s.note}>Taklif {mmss(remaining)} dan keyin tugaydi.</p>
     </section>

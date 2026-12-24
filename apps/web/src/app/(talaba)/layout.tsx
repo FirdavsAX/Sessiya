@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { getMe } from '@/lib/api';
 import { redirectToLogin } from '@/lib/auth-redirect';
 import { TopBar } from '../student-ui';
-import TabNav from './tab-nav';
+import TabNav from '../tab-nav';
 import styles from '../student.module.css';
 
 // Student shell (Figma S·01, S·02): top bar, page, bottom tab bar. On a wide

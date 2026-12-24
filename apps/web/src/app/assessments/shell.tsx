@@ -3,13 +3,15 @@ import Link from 'next/link';
 import { getMe } from '@/lib/api';
 import { redirectToLogin } from '@/lib/auth-redirect';
 import { TopBar } from '../student-ui';
+import TabNav from '../tab-nav';
 import styles from '../student.module.css';
 
 /**
- * Student shell of the Assessment screens: top bar and a centred page, without
- * the tab bar. Signing in is through Telegram (D133); a visitor without a
+ * Student shell of the Assessment screens. The list is a tab of the student
+ * site; one assessment has a back link instead, like a subject page. Signing in is through Telegram (D133); a visitor without a
  * session goes to /login and comes back to this page (D102). No onboarding
- * gate: access is decided by the codes, not by the profile.
+ * gate: access is decided by the codes, not by the profile. Someone without a
+ * profile sees no tabs, since the other two would only send them to onboarding.
  */
 export default async function AssessmentShell({
   back,
@@ -20,6 +22,7 @@ export default async function AssessmentShell({
 }) {
   const me = await getMe();
   if (!me) return redirectToLogin();
+  const tabs = !back && me.profileCompleted;
   return (
     <div className={styles.shell}>
       {back ? (
@@ -33,9 +36,10 @@ export default async function AssessmentShell({
           </Link>
         </header>
       ) : (
-        <TopBar me={me} />
+        <TopBar me={me}>{tabs && <TabNav variant="top" />}</TopBar>
       )}
       <main className={styles.content}>{children}</main>
+      {tabs && <TabNav variant="bottom" />}
     </div>
   );
 }

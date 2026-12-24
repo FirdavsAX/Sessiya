@@ -5,8 +5,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { formatDate } from '@/lib/admin';
 import { call, participantError, type MyResult } from '@/lib/assessment';
-import { percent } from '@/lib/organizer';
-import { Badge } from '../student-ui';
+import { percent, verdict } from '@/lib/organizer';
+import { Badge, meta } from '../student-ui';
 import { Loading } from '../spinner';
 import JoinFlow from './join-flow';
 import styles from '../student.module.css';
@@ -16,7 +16,9 @@ export function stateLabel(r: MyResult): { text: string; tone: 'accent' | 'succe
   const s = r.assessment.status;
   if (s === 'CANCELLED') return { text: 'Bekor qilingan', tone: 'muted' };
   if (r.attempt?.status === 'IN_PROGRESS') return { text: 'Davom etmoqda', tone: 'accent' };
-  if (r.attempt) return { text: r.result ? percent(r.result.scorePercent) : 'Topshirilgan', tone: 'success' };
+  // Green only for a result that is not a fail; without a pass mark there is none (D138)
+  if (r.result) return { text: percent(r.result.scorePercent), tone: r.result.passed === false ? 'muted' : 'success' };
+  if (r.attempt) return { text: 'Topshirilgan', tone: 'muted' };
   if (s === 'COMPLETED') return { text: 'Qatnashmagan', tone: 'muted' };
   if (s === 'PUBLISHED') return { text: 'Kutilmoqda', tone: 'muted' };
   return { text: 'Ochiq', tone: 'accent' };
@@ -101,7 +103,7 @@ export default function MyAssessments() {
                     <span className={styles.rowText}>
                       <span className={styles.rowTitle}>{r.assessment.title}</span>
                       <span className={styles.rowMeta}>
-                        {r.assessment.subject.name} · {formatDate(r.assessment.startsAt, true)}
+                        {meta(r.assessment.subject.name, formatDate(r.assessment.startsAt, true), r.result && verdict(r.result))}
                       </span>
                     </span>
                     <Badge tone={label.tone}>{label.text}</Badge>

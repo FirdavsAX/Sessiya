@@ -12,7 +12,7 @@ Icons exported from Figma: `public/icons/back.svg`, `lock.svg`, `check.svg`,
   initials 11px semibold #686868.
 - **Content**: padding 24px 20px 28px, gap 24px.
 - **Bottom tab bar**: top border, padding 8px 12px 20px, gap 8px. Tabs "Bosh sahifa",
-  "Arena" (D139: "Reyting" tabi olib tashlandi): equal width, padding 12px 11px, radius 8px, 14px medium #202020;
+  "Nazorat" (`/assessments`), "Arena" (D139: "Reyting" tabi o'rniga): equal width, padding 12px 11px, radius 8px, 14px medium #202020;
   active = bg #fff3e7, semibold #97480c.
 - **Page title**: 30px semibold, line 41px, tracking -1.02px.
 
@@ -27,7 +27,7 @@ Icons exported from Figma: `public/icons/back.svg`, `lock.svg`, `check.svg`,
   meta 13px #686868 ("BIO-101 · 642 savol · 8 mavzu"), gap 3px. Right: green badge
   "Sizda bor" (bg #eaf5ee, #2f7d4f, 12px medium, padding 3px 8px, radius 6px) or price
   "150 000 so'm" 14px semibold; then chev-right.
-- Fanlarim row meta: "BIO-101 · 642 savol · 48 ball", right side "Ochish →" button.
+- Fanlarim row meta: "BIO-101 · 642 savol" (Figma'dagi "48 ball" yo'q, D139), right side "Ochish →" button.
 - Footer note 13px #686868: Fanlarim "Yangi fan katalogdan olinadi: faollashtirish kodi
   bilan yoki admin orqali."; Katalog "Har fan alohida sotiladi. Kirish muddatsiz."
 
@@ -52,11 +52,11 @@ Icons exported from Figma: `public/icons/back.svg`, `lock.svg`, `check.svg`,
 
 - Content gap 20px. Title + "642 savol · 8 mavzu" 16px grey.
 - **Banner**: bg #eaf5ee, radius 10px, padding 12px 14px, check icon, 13px medium
-  #2f7d4f "Sizda bor · shu fandan 48 ball".
+  #2f7d4f "Sizda bor" (Figma'dagi ball yo'q, D139).
 - "Rejimni tanlang" 19px semibold.
 - **Mode cards** (gap 10px): border #eaeaea, radius 12px, padding 16px, gap 12px; title
   16px semibold, sub 13px grey (gap 4px), chev-right. Exam card highlighted: bg #fff3e7,
-  border #f28c28, accent badge "Ball beradi", chev-right-accent.
+  border #f28c28, chev-right-accent (Figma'dagi "Ball beradi" belgisi yo'q, D139).
   Imtihon simulyatsiyasi "25 savol · 25 daqiqa · o'tish 70%"; Practice "Yangi mashq yoki
   oldingi urinishni qayta ishlash"; ~~Barcha savollar~~ (Figma'da bor, D97 bo'yicha olib tashlangan);
   Endless "...davom ettirish".

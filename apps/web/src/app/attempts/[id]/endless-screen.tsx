@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { MODE_LABEL, type AttemptQuestion, type AttemptView } from '@/lib/attempts';
+import { useRunningTest } from '@/lib/telegram';
 import { Check, Clock, Close, Radio } from './icons';
 import styles from './question-screen.module.css';
 
@@ -61,6 +62,7 @@ export default function EndlessScreen({ attempt }: { attempt: AttemptView }) {
 
 function EndlessRun({ attempt }: { attempt: AttemptView }) {
   const router = useRouter();
+  useRunningTest(true);
   const [byId, setById] = useState(() => new Map(attempt.questions.map((q) => [q.questionId, q])));
   const [run, setRun] = useState<Run>(() => restore(attempt));
   /** All questions of the subject were served (an empty batch came back) */

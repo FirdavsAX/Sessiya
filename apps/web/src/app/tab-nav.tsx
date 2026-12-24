@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import styles from '../student.module.css';
+import styles from './student.module.css';
 
 const TABS = [
   { href: '/', label: 'Bosh sahifa' },
+  { href: '/assessments', label: 'Nazorat' },
   { href: '/arena', label: 'Arena' },
 ] as const;
 

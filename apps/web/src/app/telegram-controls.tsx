@@ -1,11 +1,8 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { inTelegram, loadTelegram } from '@/lib/telegram';
-
-/** Screens where leaving by accident costs time: an attempt, an Assessment test, a Duel. */
-const TEST_SCREEN = /^\/(attempts\/[^/]+|assessments\/[^/]+\/test|arena\/duel\/[^/]+)$/;
+import { inTelegram, loadTelegram, runningTest } from '@/lib/telegram';
 
 /**
  * Telegram's own controls inside the Mini App (D137): its back button on every
@@ -15,6 +12,7 @@ const TEST_SCREEN = /^\/(attempts\/[^/]+|assessments\/[^/]+\/test|arena\/duel\/[
 export default function TelegramControls() {
   const pathname = usePathname();
   const router = useRouter();
+  const testing = useSyncExternalStore(runningTest.subscribe, runningTest.get, () => false);
 
   useEffect(() => {
     if (pathname === '/tg' || !inTelegram()) return;
@@ -22,7 +20,6 @@ export default function TelegramControls() {
     let cleanup = () => {};
     void loadTelegram().then((app) => {
       if (!active || !app?.isVersionAtLeast('6.2')) return;
-      const testing = TEST_SCREEN.test(pathname);
       if (testing) app.enableClosingConfirmation();
       else app.disableClosingConfirmation();
       if (testing || pathname === '/' || pathname === '/onboarding') return app.BackButton.hide();
@@ -35,7 +32,7 @@ export default function TelegramControls() {
       active = false;
       cleanup();
     };
-  }, [pathname, router]);
+  }, [pathname, router, testing]);
 
   return null;
 }

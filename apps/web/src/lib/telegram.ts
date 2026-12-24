@@ -1,5 +1,7 @@
 // The site opened inside Telegram as a Mini App (D137). Browser only.
 
+import { useEffect } from 'react';
+
 /** The parts of Telegram.WebApp the site uses (https://core.telegram.org/bots/webapps). */
 export type TelegramWebApp = {
   initData: string;
@@ -13,6 +15,7 @@ export type TelegramWebApp = {
   disableVerticalSwipes(): void;
   enableClosingConfirmation(): void;
   disableClosingConfirmation(): void;
+  openTelegramLink(url: string): void;
   BackButton: { show(): void; hide(): void; onClick(fn: () => void): void; offClick(fn: () => void): void };
 };
 
@@ -41,6 +44,42 @@ export function inTelegram(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Opens Telegram's own "send to…" list with a link; the user picks the chat and sends it. */
+export async function shareInTelegram(url: string, text: string): Promise<void> {
+  const params = new URLSearchParams({ url, text });
+  (await loadTelegram())?.openTelegramLink(`https://t.me/share/url?${params}`);
+}
+
+let running = false;
+const watchers = new Set<() => void>();
+
+function setRunning(on: boolean): void {
+  running = on;
+  watchers.forEach((w) => w());
+}
+
+/** Whether a test is on screen; for `useSyncExternalStore`. */
+export const runningTest = {
+  subscribe: (watcher: () => void) => {
+    watchers.add(watcher);
+    return () => void watchers.delete(watcher);
+  },
+  get: () => running,
+};
+
+/**
+ * Called by the screens where leaving by accident costs time (an attempt, an
+ * Assessment test, a Duel), with false once it is over: until then Telegram
+ * hides its back button and asks before closing.
+ */
+export function useRunningTest(active: boolean): void {
+  useEffect(() => {
+    if (!active) return;
+    setRunning(true);
+    return () => setRunning(false);
+  }, [active]);
 }
 
 let loading: Promise<TelegramWebApp | null> | null = null;
