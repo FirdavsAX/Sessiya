@@ -71,7 +71,6 @@ describe.skipIf(!url)('ShadowService (database)', () => {
     expect(result.mode).toBe('SHADOW');
     expect(result.status).toBe('COMPLETED');
     expect(result.score).toBe(3.6);
-    expect(result.pointsAwarded).toBe(0);
     expect(result.source).toMatchObject({ id: p.id, score: 1.2, maxScore: 12, scorePercent: 10 });
     // the Practice it repeated is gone; the comparison still works from the Shadow itself
     expect(await db.prisma.testAttempt.count({ where: { id: p.id } })).toBe(0);

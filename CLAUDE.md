@@ -23,10 +23,11 @@ Exam preparation platform for university students. Product and technical specifi
 
 ## Rules
 
-- Backend is the source of truth for answers, scores, points, purchases and access.
-- Exam result (partial credit) and competitive points (passed exams only) are separate
-  calculations. Points are `test_attempts.points_awarded`, written once when the attempt
-  is finished. See `docs/05` and `docs/08`.
+- Backend is the source of truth for answers, scores, places, purchases and access.
+- A score is the result of one attempt and is never summed up. There is no general ranking:
+  places exist only inside an assessment whose `ranking_enabled` is on (D139). The old
+  `test_attempts.points_awarded` and `duels.winner_points` are history, never written.
+  See `docs/05` and `docs/08`.
 - Never edit a published question, its options, a finished attempt or its `points_awarded`.
   Fix a published question by copying it (old one becomes ARCHIVED).
 - Add tables only in the task that needs them, each with its own migration.

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { formatDate } from '@/lib/admin';
 import { call, clock, durationText, participantError, type MyResult, type Participation } from '@/lib/assessment';
 import { percent, score, verdict } from '@/lib/organizer';
+import { AssessmentRanking } from './ranking';
 import { AnswerList } from '../../_organizer/answer-list';
 import { Badge } from '../../student-ui';
 import { Loading } from '../../spinner';
@@ -56,8 +57,10 @@ export default function ParticipationView({ id }: { id: string }) {
     }
   }, [waitLeft, timeLeft, load]);
 
-  // The result may open later by itself (after the end): ask again then
-  const opensAt = data?.result.disclosure.result ? null : data?.result.disclosure.resultAvailableAt;
+  // The result, then the ranking, may open later by themselves (after the end): ask again then
+  const opensAt = data
+    ? ((data.result.disclosure.result ? null : data.result.disclosure.resultAvailableAt) ?? data.result.ranking?.availableAt)
+    : null;
   useEffect(() => {
     if (!opensAt) return;
     const wait = new Date(opensAt).getTime() - Date.now() + 2000;
@@ -167,6 +170,8 @@ export default function ParticipationView({ id }: { id: string }) {
       {!cancelled && !finished && p.state === 'TIME_UP' && !attempt && <p className={styles.note}>Vaqtingiz tugagan: test boshlanmadi.</p>}
 
       {(finished || (cancelled && attempt)) && <ResultBlock r={result} />}
+
+      {result.ranking && <AssessmentRanking id={id} ranking={result.ranking} />}
     </>
   );
 }

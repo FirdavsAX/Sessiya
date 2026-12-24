@@ -65,7 +65,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
       </header>
       <main className={styles.content}>
         {expired ? (
-          <div className={styles.notice}>Vaqt tugadi va natija yuborilmadi: imtihon hisoblanmaydi, ball berilmaydi.</div>
+          <div className={styles.notice}>Vaqt tugadi va natija yuborilmadi: imtihon hisoblanmaydi.</div>
         ) : (
           <>
             <section className={styles.score}>
@@ -78,23 +78,13 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
                 {exam ? `${num(result.scorePercent ?? 0)}%${result.passPercent === null ? '' : ` · o'tish chegarasi ${result.passPercent}%`}` : `${Math.round(result.scorePercent ?? 0)}%`}
               </p>
             </section>
-            {exam ? (
+            {result.source && (
               <div className={styles.notice}>
-                <b>+{num(result.pointsAwarded)} ball</b> reytingga.{' '}
-                {result.passed ? 'Imtihon natijasi to\'liq reytingga qo\'shildi.' : "O'tmagan imtihon ball bermaydi. Natija tarixda saqlanadi."}
-              </div>
-            ) : (
-              <div className={styles.notice}>
-                {result.source && (
-                  <>
-                    <b>
-                      Oldingi urinish: {num(result.source.score)} / {num(result.source.maxScore)} · {Math.round(result.source.scorePercent)}%
-                    </b>
-                    {' · '}
-                    {compare(result.score ?? 0, result.source.score)}.{' '}
-                  </>
-                )}
-                {shadow ? 'Qayta ishlash' : 'Mashq'} ball bermaydi va reytingga ta&apos;sir qilmaydi.
+                <b>
+                  Oldingi urinish: {num(result.source.score)} / {num(result.source.maxScore)} · {Math.round(result.source.scorePercent)}%
+                </b>
+                {' · '}
+                {compare(result.score ?? 0, result.source.score)}.
               </div>
             )}
           </>
@@ -161,7 +151,6 @@ function EndlessResult({
           </div>
           <p className={styles.scoreSub}>to&apos;g&apos;ri javob</p>
         </section>
-        <div className={styles.notice}>Uzluksiz mashq ball bermaydi va reytingga ta&apos;sir qilmaydi.</div>
         <section className={styles.breakdown}>
           <div><span>Javoblar</span><b>{stats.answered}</b></div>
           <div><span>To&apos;g&apos;ri</span><b>{stats.correct}</b></div>

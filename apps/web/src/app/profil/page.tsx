@@ -3,7 +3,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import { getDevices, getMe, getPoints, getProfile, getRanking } from '@/lib/api';
+import { getDevices, getMe, getProfile } from '@/lib/api';
 import { redirectToLogin } from '@/lib/auth-redirect';
 import LogoutButton from '../logout-button';
 import Devices from './devices';
@@ -12,13 +12,11 @@ import styles from '../student.module.css';
 
 export const metadata: Metadata = { title: 'Profil · Asosan' };
 
-const num = (n: number) => String(Math.round(n * 100) / 100);
-
 function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join('');
 }
 
-// Figma S·15. The rank line comes from the university ranking (D89, D91).
+// Figma S·15, without its points and rank: there is no general ranking (D139).
 // "Qurilmalarim" is not in Figma yet: it reuses the page's list rows (docs/04 §2, #64).
 export default function ProfilePage() {
   return (
@@ -32,7 +30,7 @@ async function Profile() {
   const me = await getMe();
   if (!me) return redirectToLogin();
   if (!me.profileCompleted) redirect('/onboarding');
-  const [profile, points, ranking, devices] = await Promise.all([getProfile(), getPoints(), getRanking(1, 1), getDevices()]);
+  const [profile, devices] = await Promise.all([getProfile(), getDevices()]);
 
   return (
     <div className={styles.shell}>
@@ -61,37 +59,6 @@ async function Profile() {
             </Link>
           </div>
         </section>
-
-        <section className={styles.pointsBlock}>
-          <p className={styles.pointsValue}>
-            {num(points.total)} <span>ball</span>
-          </p>
-          <p className={styles.rowMeta}>O&apos;tgan imtihonlar va yutilgan duellardan</p>
-          {ranking.me && (
-            <p className={styles.rowMeta}>
-              {profile?.university.kind === 'SCHOOL' ? 'Maktab' : 'Universitet'} reytingida <Link href="/reyting" className={styles.textLink}>{ranking.me.position}-o&apos;rin</Link>
-            </p>
-          )}
-        </section>
-
-        <div className={styles.sectionHead}>
-          <h2>Fanlar bo&apos;yicha</h2>
-        </div>
-        {points.subjects.length === 0 ? (
-          <p className={styles.rowMeta}>Hali o&apos;tgan imtihon yo&apos;q.</p>
-        ) : (
-          <ul className={styles.list}>
-            {points.subjects.map((s) => (
-              <li key={s.subjectId} className={styles.row}>
-                <div className={styles.rowText}>
-                  <span className={styles.rowTitle}>{s.name}</span>
-                  <span className={styles.rowMeta}>{s.passedExams} ta o&apos;tgan imtihon</span>
-                </div>
-                <span className={styles.rowTitle}>{num(s.points)} ball</span>
-              </li>
-            ))}
-          </ul>
-        )}
 
         <Devices devices={devices} />
 

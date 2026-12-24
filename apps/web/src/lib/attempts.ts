@@ -46,7 +46,6 @@ export type AttemptResult = {
   maxScore: number;
   scorePercent: number | null;
   passed: boolean | null;
-  pointsAwarded: number;
   /** Exam only: the pass mark the attempt started with */
   passPercent: number | null;
   /** Endless only: answered questions, fully correct ones and the best streak */

@@ -18,10 +18,10 @@ Tartib — bog'liqlik bo'yicha: har qadam oldingilariga tayanadi.
 | M7 | Umumiy savol ekrani va sessiya natijasi hisoblash (qisman ball, javob vaqti soniyada) — barcha rejimlar shunga tayanadi | 0.5 kun |
 | M8 | Practice → Yangi mashq (+ 10 ta bepul namuna), natija va tarix | 0.5 kun |
 | M9 | Exam Simulation: 25 savol, 25 daqiqa, savollarga qaytish, avtomatik yakunlash, natija (ball + foiz, 70% o'tish), tarix | 1 kun |
-| M10 | Competitive points: faqat o'tgan imtihonlardan, `points_awarded` (D54), takroriy hisoblashdan himoya, "+N ball", profilda umumiy va fanlar bo'yicha ballar | 0.5 kun |
+| M10 | ~~Competitive points~~ (D139 da olib tashlandi): faqat o'tgan imtihonlardan, `points_awarded` (D54), takroriy hisoblashdan himoya, "+N ball", profilda umumiy va fanlar bo'yicha ballar | 0.5 kun |
 | M11 | ~~All Questions~~ — olib tashlandi (D97) | 0.5 kun |
 | M12 | Endless (vaqt chegarasi yo'q — D59, streak, statistika) | 0.5 kun |
-| M13 | Universitet reytingi (bitta sahifa) | 0.25 kun |
+| M13 | ~~Universitet reytingi (bitta sahifa)~~ → D139 | 0.25 kun |
 | M14 | Practice → Shadow (har Practice urinishi uchun eng so'nggi natija saqlanadi) | 0.75 kun |
 | M15 | Haqiqiy savollar bazasini yuklash, to'liq sinov, xatolarni tuzatish | 1 kun |
 
@@ -32,7 +32,7 @@ Tartib — bog'liqlik bo'yicha: har qadam oldingilariga tayanadi.
 | Ish | Nega keyin | Oqibati |
 |-----|-----------|---------|
 | Click integratsiyasi | Merchant akkaunt yo'q (D31) | To'lov admin orqali yoki kodlar bilan |
-| Duel (2.4 ball), Socket.IO | Keyingi bosqich | Points faqat imtihondan |
+| Duel, Socket.IO | Keyingi bosqich | Ball yo'q (D139) |
 | Savolni panel ichida tahrirlash | MVP'da tuzatish qayta import yoki "nusxa olib tuzatish" orqali (D53) | Bitta xatoni tuzatish uchun faylni qayta yuklash kerak |
 | Admin hisobotlari, statistika | Jurnal yoziladi, ko'rsatish keyin | Admin ma'lumotni bazadan so'raydi |
 | Rasmli savollar | Hozir kerak emas (D28) | — |

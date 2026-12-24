@@ -40,7 +40,7 @@ export interface Disclosure {
   answersAvailableAt: Date | null;
 }
 
-const answerKeyFrom = (a: VisibilityAssessment): Date => new Date(a.endsAt.getTime() + ANSWER_KEY_DELAY_MS);
+const answerKeyFrom = (a: { endsAt: Date }): Date => new Date(a.endsAt.getTime() + ANSWER_KEY_DELAY_MS);
 
 export function participantDisclosure(
   a: VisibilityAssessment,
@@ -70,4 +70,26 @@ export function participantDisclosure(
     else if (now < from) answersAvailableAt = from;
   }
   return { result, answers, resultAvailableAt, answersAvailableAt };
+}
+
+/** The ranking as a participant finds it: open, or when it will open. */
+export interface RankingDisclosure {
+  open: boolean;
+  availableAt: Date | null;
+}
+
+/**
+ * When participants see the ranking of an assessment (D139): only if its
+ * organiser turned it on, never while results are HIDDEN or after a
+ * cancellation (null: there is no ranking). It opens after the end plus the
+ * same margin as the key, when every attempt is closed and graded, so places
+ * no longer move.
+ */
+export function rankingDisclosure(
+  a: Omit<VisibilityAssessment, 'answerVisibility'> & { rankingEnabled: boolean },
+  now = new Date(),
+): RankingDisclosure | null {
+  if (!a.rankingEnabled || a.resultVisibility === 'HIDDEN' || a.status === 'CANCELLED') return null;
+  const from = answerKeyFrom(a);
+  return now >= from ? { open: true, availableAt: null } : { open: false, availableAt: from };
 }

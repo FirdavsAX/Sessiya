@@ -219,7 +219,7 @@ describe.skipIf(!url)('DuelService (database)', () => {
 
       const m = await readyMatch();
       await expect(svc.cancelByCreator(m.b.id, m.duelId, at(m.t0, 2000))).rejects.toBeInstanceOf(ForbiddenException);
-      expect(await svc.cancelByCreator(m.a.id, m.duelId, at(m.t0, 2000))).toMatchObject({ status: 'CANCELLED', pointsAwarded: null });
+      expect(await svc.cancelByCreator(m.a.id, m.duelId, at(m.t0, 2000))).toMatchObject({ status: 'CANCELLED' });
 
       const g = await startedMatch();
       await expect(svc.cancelByCreator(g.a.id, g.duelId, g.start)).rejects.toBeInstanceOf(ConflictException);
@@ -556,10 +556,6 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const { view } = await play(m, (p) => ({ a: [p <= 17, 5000], b: [p <= 14, 1000] }));
       expect(view).toMatchObject({ status: 'COMPLETED', result: 'PLAYER_ONE_WON', outcome: 'WON' });
       expect(view.score).toEqual({ you: { correct: 17, correctMs: 17 * 5000 }, opponent: { correct: 14, correctMs: 14 * 1000 } });
-      // Only the winner gets points: 2.4 per own correct answer (D93).
-      expect(view.pointsAwarded).toBe(40.8);
-      expect((await svc.view(m.b.id, m.duelId)).pointsAwarded).toBe(0);
-      expect(view.players.map((p) => [p.role, p.points])).toEqual([['PLAYER_ONE', 40.8], ['PLAYER_TWO', 0]]);
       expect(view.revealed).toHaveLength(25);
       expect(view.current).toBeNull();
       expect(view.revealing).toBeNull();
@@ -576,7 +572,7 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const n = await startedMatch();
       // Unanswered questions add no time; wrong answers add none either.
       const d = await play(n, (p) => (p <= 10 ? { a: [true, 3000], b: [true, 3000] } : p % 2 ? { a: [false, 100], b: null } : { a: null, b: null }));
-      expect(d.view).toMatchObject({ result: 'DRAW', outcome: 'DRAW', pointsAwarded: 0, score: { you: { correct: 10, correctMs: 30_000 } } });
+      expect(d.view).toMatchObject({ result: 'DRAW', outcome: 'DRAW', score: { you: { correct: 10, correctMs: 30_000 } } });
       expect((await svc.history(n.b.id))[0]).toMatchObject({ id: n.duelId, outcome: 'DRAW', yourCorrect: 10, opponentCorrect: 10 });
     }, PLAY_TIMEOUT);
 
@@ -598,46 +594,8 @@ describe.skipIf(!url)('DuelService (database)', () => {
       expect(res).toMatchObject({ status: 'COMPLETED', result: 'TECHNICAL_DEFEAT', outcome: 'LOST', exitedBy: 'PLAYER_ONE' });
       expect(res.revealed).toHaveLength(1);
       const b = await svc.view(m.b.id, m.duelId);
-      // B answered nothing correctly, so the win gives 0 points (2.4 per own correct answer).
-      expect(b).toMatchObject({ outcome: 'WON', exitedBy: 'PLAYER_ONE', pointsAwarded: 0 });
-      expect(res.pointsAwarded).toBe(0);
+      expect(b).toMatchObject({ outcome: 'WON', exitedBy: 'PLAYER_ONE' });
       expect((await svc.history(m.b.id))[0]).toMatchObject({ outcome: 'WON', technicalDefeat: true });
-    });
-
-    it('a technical win gives points for the winner’s own correct answers', async () => {
-      const m = await startedMatch();
-      const c1 = await correctOf(m.view);
-      await svc.answer(m.a.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 1000));
-      await svc.answer(m.b.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 2000));
-      const v2 = await svc.view(m.b.id, m.duelId, at(m.start, 2000 + REVEAL_MS));
-      await svc.answer(m.b.id, m.duelId, { position: 2, optionIds: await correctOf(v2) }, at(m.start, 3000 + REVEAL_MS));
-      await svc.exit(m.a.id, m.duelId, at(m.start, 4000 + REVEAL_MS));
-      expect(await svc.view(m.b.id, m.duelId)).toMatchObject({ outcome: 'WON', pointsAwarded: 4.8 });
-      expect((await svc.history(m.b.id))[0]).toMatchObject({ pointsAwarded: 4.8 });
-    });
-
-    it('the same two players get points from at most 10 Duels a Tashkent day (D114)', async () => {
-      const m = await startedMatch();
-      // Ten Duels of this pair (B created five of them) already gave points today
-      await db.prisma.duel.createMany({
-        data: Array.from({ length: 10 }, (_, i) => ({
-          subjectId: m.subject.id,
-          creatorId: i % 2 ? m.a.id : m.b.id,
-          opponentId: i % 2 ? m.b.id : m.a.id,
-          inviteCode: `pair-limit-${m.duelId}-${i}`,
-          inviteExpiresAt: m.start,
-          status: 'COMPLETED' as const,
-          result: 'PLAYER_ONE_WON' as const,
-          winnerId: i % 2 ? m.a.id : m.b.id,
-          winnerPoints: 2.4,
-          finishedAt: m.start,
-        })),
-      });
-      const c1 = await correctOf(m.view);
-      await svc.answer(m.b.id, m.duelId, { position: 1, optionIds: c1 }, at(m.start, 1000));
-      await svc.exit(m.a.id, m.duelId, at(m.start, 2000));
-      // B wins with a correct answer, but the pair is at its daily limit
-      expect(await svc.view(m.b.id, m.duelId)).toMatchObject({ outcome: 'WON', pointsAwarded: 0 });
     });
 
     it('exit is only possible during the match', async () => {

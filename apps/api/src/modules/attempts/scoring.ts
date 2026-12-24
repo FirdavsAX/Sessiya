@@ -1,7 +1,6 @@
 // Result of one session, with partial credit (docs/05, docs/08): the one
 // calculation behind Exam, Practice, Shadow and Assessments (D138).
-// This is NOT competitive points: points are counted separately and only
-// from passed exams. The session score is counted from the exact shares and
+// The session score is counted from the exact shares and
 // rounded once, so a fully correct session always gets exactly the total, even
 // when one question's value has no exact 2 decimals (100 points, 30 questions).
 

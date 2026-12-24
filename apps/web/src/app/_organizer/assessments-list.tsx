@@ -18,7 +18,7 @@ import { Sheet } from '../admin/sheet';
 import { Field } from '../admin/universities/universities-admin';
 import { Chips, ListRow, PageHeader, Pill } from '../admin/ui';
 import { Loading } from '../spinner';
-import { GradingFields, gradingBody, newGradingForm } from './grading-fields';
+import { GradingFields, RankingField, gradingBody, newGradingForm } from './grading-fields';
 import styles from '../admin/admin.module.css';
 
 type Filter = 'ALL' | AssessmentStatus;
@@ -140,6 +140,7 @@ function CreateAssessment({ base }: { base: string }) {
   const [description, setDescription] = useState('');
   const [form, setForm] = useState(() => ({ questionCount: '20', durationMinutes: '40', ...defaultWindow() }));
   const [grading, setGrading] = useState(newGradingForm);
+  const [rankingEnabled, setRankingEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -175,6 +176,7 @@ function CreateAssessment({ base }: { base: string }) {
       startsAt,
       endsAt,
       ...rule.body,
+      rankingEnabled,
     });
     if (!r.ok) {
       setBusy(false);
@@ -239,6 +241,7 @@ function CreateAssessment({ base }: { base: string }) {
       </Field>
       <ScheduleFields form={form} onChange={setForm} max={collection?.liveQuestionCount} />
       <GradingFields form={grading} onChange={setGrading} count={Number(form.questionCount)} />
+      <RankingField on={rankingEnabled} onChange={setRankingEnabled} />
       <button type="submit" className={styles.button} disabled={busy || !collectionId || !title.trim()}>
         {busy ? 'Yaratilmoqda…' : 'Qoralama yaratish'}
       </button>

@@ -204,7 +204,7 @@ export class UsersAdminService {
   /**
    * Deletes an account by anonymising it (D36): name, username, photo and
    * Telegram id are cleared and sessions closed. Purchases, access and attempts
-   * stay for reports; rankings leave DELETED users out. The same Telegram can
+   * stay for reports; an assessment's ranking leaves DELETED users out. The same Telegram can
    * sign up again as a new user.
    */
   async remove(actor: Pick<User, 'id' | 'role'>, id: string, { note }: Block): Promise<AdminUser> {

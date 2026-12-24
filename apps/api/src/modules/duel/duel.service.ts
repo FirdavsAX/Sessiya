@@ -22,9 +22,7 @@ import {
   isExactlyCorrect,
   selectionError,
   tally,
-  winnerPoints,
 } from './duel-rules.js';
-import { DUEL_POINTS_PER_PAIR_PER_DAY, tashkentDayStart } from '../profile/points-limits.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -67,8 +65,6 @@ export interface DuelPlayerView {
   displayName: string;
   avatarUrl: string | null;
   ready: boolean;
-  /** Competitive points (passed exams + Duels won), as in the ranking. */
-  points: number;
 }
 
 export interface DuelAnswerView {
@@ -134,8 +130,6 @@ export interface DuelView {
   exitedBy: PlayerRole | null;
   cancelReason: DuelCancelReason | null;
   score: { you: { correct: number; correctMs: number }; opponent: { correct: number; correctMs: number } } | null;
-  /** Competitive points the viewer got from this Duel (winner only), once COMPLETED. */
-  pointsAwarded: number | null;
   startedAt: Date | null;
   finishedAt: Date | null;
   /** Lets the client correct its clock before counting down to `deadlineAt`. */
@@ -151,7 +145,6 @@ export interface DuelHistoryItem {
   opponent: { displayName: string; avatarUrl: string | null } | null;
   yourCorrect: number | null;
   opponentCorrect: number | null;
-  pointsAwarded: number;
   finishedAt: Date | null;
 }
 
@@ -360,7 +353,7 @@ export class DuelService {
     return this.view(userId, duelId, now);
   }
 
-  /** The creator calls the Duel off before it starts (D94): no result, no points. */
+  /** The creator calls the Duel off before it starts (D94): no result. */
   async cancelByCreator(userId: string, duelId: string, now = new Date()): Promise<DuelView> {
     await this.act(duelId, now, async (tx, duel) => {
       const role = this.roleOf(duel, userId);
@@ -416,7 +409,7 @@ export class DuelService {
     if (!head || (head.creatorId !== userId && head.opponentId !== userId)) throw new NotFoundException('Duel topilmadi');
     if (OPEN_STATUSES.includes(head.status)) await this.tick(duelId, now);
     const duel = await this.load(duelId);
-    return this.render(duel, userId, now, await this.pointsOf(this.playerIds(duel)));
+    return this.render(duel, userId, now);
   }
 
   /** Is the user one of the two players? For socket room membership. */
@@ -429,8 +422,7 @@ export class DuelService {
   async viewsForPlayers(duelId: string, now = new Date()): Promise<Map<string, DuelView>> {
     const duel = await this.load(duelId);
     const ids = this.playerIds(duel);
-    const points = await this.pointsOf(ids);
-    return new Map(ids.map((id) => [id, this.render(duel, id, now, points)]));
+    return new Map(ids.map((id) => [id, this.render(duel, id, now)]));
   }
 
   /** Finished and cancelled Duels of the user, newest first. */
@@ -456,7 +448,6 @@ export class DuelService {
         opponent: one ? d.opponent : d.creator,
         yourCorrect: one ? d.creatorCorrect : d.opponentCorrect,
         opponentCorrect: one ? d.opponentCorrect : d.creatorCorrect,
-        pointsAwarded: d.winnerId === userId ? Number(d.winnerPoints) : 0,
         finishedAt: d.finishedAt,
       };
     });
@@ -633,11 +624,6 @@ export class DuelService {
     const winnerRole =
       technicalWinner ?? (result === 'PLAYER_ONE_WON' ? 'PLAYER_ONE' : result === 'PLAYER_TWO_WON' ? 'PLAYER_TWO' : null);
     const winnerId = winnerRole === 'PLAYER_ONE' ? duel.creatorId : winnerRole === 'PLAYER_TWO' ? duel.opponentId : null;
-    // docs/08, D93: only the winner gets points, 2.4 per own correct answer
-    // (also after a technical defeat); a draw gives none.
-    // D114: the same two players get points from at most 10 Duels a Tashkent day
-    const earned = winnerRole ? winnerPoints(winnerRole === 'PLAYER_ONE' ? one.correct : two.correct) : 0;
-    const points = earned > 0 && duel.opponentId && (await this.pairAtDailyLimit(tx, duel.creatorId, duel.opponentId, now)) ? 0 : earned;
     const done = await tx.duel.updateMany({
       where: { id: duel.id, status: 'IN_PROGRESS' },
       data: {
@@ -649,35 +635,10 @@ export class DuelService {
         opponentCorrect: two.correct,
         creatorCorrectMs: one.correctMs,
         opponentCorrectMs: two.correctMs,
-        // Written once here and never changed; the ranking and the profile sum it
-        // with exam points. A cancelled Duel never gets here.
-        winnerPoints: points,
         finishedAt: now,
       },
     });
     if (done.count !== 1) throw new ConflictException('Duel allaqachon yakunlangan');
-  }
-
-  /**
-   * True when Duels between these two players (either side) already gave
-   * points DUEL_POINTS_PER_PAIR_PER_DAY times today. The pair lock makes two
-   * Duels of the same pair that finish together count one after the other.
-   */
-  private async pairAtDailyLimit(tx: Tx, a: string, b: string, now: Date): Promise<boolean> {
-    const [x, y] = [a, b].sort();
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`duel-points:${x}:${y}`}, 0))`;
-    const today = await tx.duel.count({
-      where: {
-        status: 'COMPLETED',
-        winnerPoints: { gt: 0 },
-        finishedAt: { gte: tashkentDayStart(now) },
-        OR: [
-          { creatorId: x, opponentId: y },
-          { creatorId: y, opponentId: x },
-        ],
-      },
-    });
-    return today >= DUEL_POINTS_PER_PAIR_PER_DAY;
   }
 
   private playerIds(d: { creatorId: string; opponentId: string | null }): string[] {
@@ -694,20 +655,7 @@ export class DuelService {
     return d.winnerId === userId ? 'WON' : 'LOST';
   }
 
-  /** Total competitive points per user: passed exams plus Duels won (same sum as the ranking, D91, D93). */
-  private async pointsOf(userIds: string[]): Promise<Map<string, number>> {
-    const rows = await this.prisma.$queryRaw<{ user_id: string; points: string }[]>`
-      SELECT user_id, SUM(points)::text AS points FROM (
-        SELECT user_id, points_awarded AS points FROM test_attempts
-        WHERE user_id = ANY(${userIds}::uuid[]) AND mode = 'EXAM_SIMULATION' AND status = 'COMPLETED' AND points_awarded > 0
-        UNION ALL
-        SELECT winner_id, winner_points FROM duels
-        WHERE winner_id = ANY(${userIds}::uuid[]) AND status = 'COMPLETED' AND winner_points > 0
-      ) e GROUP BY user_id`;
-    return new Map(rows.map((r) => [r.user_id, Number(r.points)]));
-  }
-
-  private render(d: LoadedDuel, userId: string, now: Date, points: Map<string, number>): DuelView {
+  private render(d: LoadedDuel, userId: string, now: Date): DuelView {
     const you: PlayerRole = d.creatorId === userId ? 'PLAYER_ONE' : 'PLAYER_TWO';
     const opponentId = you === 'PLAYER_ONE' ? d.opponentId : d.creatorId;
     const answerOf = (position: number, uid: string | null): DuelAnswerView | null => {
@@ -750,9 +698,9 @@ export class DuelService {
         opponent: answerOf(q.position, opponentId),
       }));
 
-    const players: DuelPlayerView[] = [{ role: 'PLAYER_ONE', ...d.creator, ready: !!d.creatorReadyAt, points: points.get(d.creatorId) ?? 0 }];
+    const players: DuelPlayerView[] = [{ role: 'PLAYER_ONE', ...d.creator, ready: !!d.creatorReadyAt }];
     if (d.opponent && d.opponentId) {
-      players.push({ role: 'PLAYER_TWO', ...d.opponent, ready: !!d.opponentReadyAt, points: points.get(d.opponentId) ?? 0 });
+      players.push({ role: 'PLAYER_TWO', ...d.opponent, ready: !!d.opponentReadyAt });
     }
 
     const mine = you === 'PLAYER_ONE';
@@ -782,7 +730,6 @@ export class DuelService {
       exitedBy: d.exitedById ? (d.exitedById === d.creatorId ? 'PLAYER_ONE' : 'PLAYER_TWO') : null,
       cancelReason: d.cancelReason,
       score,
-      pointsAwarded: d.status === 'COMPLETED' ? (d.winnerId === userId ? Number(d.winnerPoints) : 0) : null,
       startedAt: d.startedAt,
       finishedAt: d.finishedAt,
       serverTime: now,

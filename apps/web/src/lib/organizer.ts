@@ -52,6 +52,8 @@ export type Grading = {
 };
 
 export type Assessment = Grading & {
+  /** Participants are ranked among themselves after the end (D139) */
+  rankingEnabled: boolean;
   id: string;
   title: string;
   description: string | null;
@@ -127,6 +129,8 @@ export type ReportParticipant = {
   startedAt: string | null;
   finishedAt: string | null;
   result: ResultSummary | null;
+  /** Place in the assessment's ranking; null without a result or when it is off */
+  position: number | null;
 };
 
 export type QuestionPerformance = {
@@ -155,6 +159,7 @@ export type AssessmentReport = {
     durationMinutes: number;
     resultVisibility: ResultVisibility;
     answerVisibility: AnswerVisibility;
+    rankingEnabled: boolean;
   };
   counts: {
     participants: number;

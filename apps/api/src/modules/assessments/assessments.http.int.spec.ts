@@ -19,6 +19,7 @@ interface View {
   description: string | null;
   questionCount: number;
   totalPoints: number;
+  rankingEnabled: boolean;
   passPoints: number | null;
   gradeScale: { label: string; minPercent: number }[] | null;
   durationMinutes: number;
@@ -326,6 +327,16 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
     expect((await call("TEACHER", "PATCH", path, { totalPoints: 60, passPoints: 42 })).body).toMatchObject({ totalPoints: 60, passPoints: 42 });
   });
 
+  it("has a ranking only when the creator or an admin turns it on (D139)", async () => {
+    const off = await create("TEACHER");
+    expect(off.body.rankingEnabled).toBe(false);
+    const path = `/assessments/${off.body.id}`;
+    expect((await call("ADMIN", "PATCH", path, { rankingEnabled: true })).body.rankingEnabled).toBe(true);
+    await call("TEACHER", "POST", `${path}/publish`);
+    expect((await call("TEACHER", "PATCH", path, { rankingEnabled: false })).body.rankingEnabled).toBe(false);
+    expect((await create("TEACHER", { rankingEnabled: true })).body.rankingEnabled).toBe(true);
+  });
+
   it("runs by the clock and protects running attempts", async () => {
     const a = await create("TEACHER");
     const id = a.body.id;
@@ -345,6 +356,7 @@ describe.skipIf(!url)("Assessments over HTTP", () => {
       { endsAt: at(HOUR / 2) },
       { totalPoints: 50, passPoints: 35 },
       { passPoints: 60 },
+      { rankingEnabled: true },
     ]) {
       const refused = await call("TEACHER", "PATCH", `/assessments/${id}`, change);
       expect(refused.status).toBe(409);

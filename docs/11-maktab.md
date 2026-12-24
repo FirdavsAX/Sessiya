@@ -5,7 +5,7 @@
 
 ## 1. Nima bu
 
-Xayriya va marketing uchun bo'lim (fanlar bepul yoki pullik — admin hal qiladi, D124): maktab → sinf → fanlar ("English 8 Advanced", "English 8 for Certificate") → izohli testlar. Hamma test rejimlari, ball, reyting va duel universitet bo'limidagidek ishlaydi.
+Xayriya va marketing uchun bo'lim (fanlar bepul yoki pullik — admin hal qiladi, D124): maktab → sinf → fanlar ("English 8 Advanced", "English 8 for Certificate") → izohli testlar. Hamma test rejimlari, ball va duel universitet bo'limidagidek ishlaydi.
 
 ## 2. Tuzilma (D119)
 
@@ -27,7 +27,7 @@ Migratsiya (MQ-2, ruxsatdan keyin): `InstitutionKind` enum, `universities.kind N
 | Fanlar | O'z maktabi fanlari, o'z sinfi birinchi; bepul yoki pullik | Maktab, sinf, fan, import, savollar | — |
 | Kirish | Hisoblanadi (D120), qator yozilmaydi | Kod/grant/qaytarish rad etiladi | Kod va sotuv yo'q |
 | Savollarni tuzatish | — | Ha (D53, D109) | Faqat biriktirilgan maktab fanlarida (D108) |
-| Reyting, duel | O'z maktabi ichida (MQ-3) | — | — |
+| Duel | Bor (MQ-3) | — | — |
 
 ## 4. Ekranlar (Figma uchun ro'yxat)
 
@@ -40,7 +40,7 @@ Yangi Figma sahifasi: **"04 · Maktab"**, telefon 390px, "MVP · Admin va Talaba
 | M·02 | Onboarding: maktab va sinf | `/onboarding` combobox | Maktab: qidiruvli combobox (nom + shahar); sinf: chip-tugmalar (7–11) |
 | M·03 | Bosh sahifa | S·01/S·02 | Sarlavha "110-maktab · 8-sinf"; sinf chiplari; qidiruv; fan qatorida "Bepul", "Sizda bor" yoki narx; pastki tablar o'zgarmaydi |
 | M·04 | Fan sahifasi | S·04 | Bepul fanda kod va namuna kartalari yo'q, rejimlar darhol ochiq; pullik fan universitet fanidek |
-| M·05 | Profil / reyting so'zlari | `/profil`, `/reyting` | "Maktab", "Sinf" |
+| M·05 | Profil so'zlari | `/profil` | "Maktab", "Sinf" |
 
 ### Admin
 | Kadr | Ekran | Mavjud asos | Farqi |

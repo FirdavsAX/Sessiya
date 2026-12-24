@@ -7,7 +7,7 @@ const sections: LegalSection[] = [
   {
     title: 'Umumiy qoidalar',
     items: [
-      "Asosan — universitet talabalari uchun imtihonga tayyorlanish platformasi: savollar bazasi bo'yicha mashq, imtihon simulyatsiyasi, natijalar, reyting va duel.",
+      "Asosan — universitet talabalari uchun imtihonga tayyorlanish platformasi: savollar bazasi bo'yicha mashq, imtihon simulyatsiyasi, nazoratlar, natijalar va duel.",
       "Ro'yxatdan o'tishda «roziman» belgisini qo'yib, siz ushbu shartlar va Platforma qoidalarini qabul qilasiz. Rozi bo'lmasangiz, platformadan foydalanmang.",
       "Shartlar o'zgarishi mumkin. Muhim o'zgarishlar haqida platformada xabar beriladi; o'zgarishdan keyin foydalanishni davom ettirish yangi shartlarga rozilikni bildiradi.",
     ],
@@ -27,7 +27,7 @@ const sections: LegalSection[] = [
       "Telegram'dan: Telegram ID, foydalanuvchi nomi (username), ism va profil rasmi.",
       'Profildan: universitet, yo\'nalish, kurs va semestr.',
       "Platformadagi faoliyat: urinishlar, javoblar, natijalar, ballar, olingan fanlar va kirish sessiyalari.",
-      "Bu ma'lumotlar faqat platforma ishlashi uchun (kirish, natijalar, reyting, olingan fanlar) ishlatiladi va uchinchi shaxslarga sotilmaydi. Reytingda ismingiz, universitetingiz va ballaringiz boshqa talabalarga ko'rinadi.",
+      "Bu ma'lumotlar faqat platforma ishlashi uchun (kirish, natijalar, reyting, olingan fanlar) ishlatiladi va uchinchi shaxslarga sotilmaydi. Reytingi yoqilgan nazoratda ismingiz, rasmingiz, balingiz va foizingiz shu nazorat qatnashchilariga ko'rinadi.",
     ],
   },
   {
@@ -50,7 +50,7 @@ const sections: LegalSection[] = [
   {
     title: 'Javobgarlik va cheklovlar',
     items: [
-      "Shartlar yoki Platforma qoidalari buzilsa, akkaunt ogohlantirishsiz bloklanishi, ballar bekor qilinishi yoki fanlarga kirish yopilishi mumkin.",
+      "Shartlar yoki Platforma qoidalari buzilsa, akkaunt ogohlantirishsiz bloklanishi yoki fanlarga kirish yopilishi mumkin.",
       "Platforma texnik ishlar yoki nosozliklar sababli vaqtincha ishlamasligi mumkin.",
     ],
   },

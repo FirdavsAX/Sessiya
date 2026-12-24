@@ -27,7 +27,7 @@ import { PageHeader, Pill } from '../admin/ui';
 import { Loading } from '../spinner';
 import { assessmentTone, identityCodeKey, ScheduleFields, windowText, type ScheduleForm } from './assessments-list';
 import { Confirm } from './collection-editor';
-import { GradingFields, gradingBody, gradingFormOf } from './grading-fields';
+import { GradingFields, RankingField, gradingBody, gradingFormOf } from './grading-fields';
 import styles from '../admin/admin.module.css';
 import own from './organizer.module.css';
 
@@ -224,6 +224,10 @@ export default function AssessmentDetail({ base, id }: { base: string; id: strin
             </div>
           )}
           <div className={styles.fact}>
+            <span>Reyting</span>
+            <span>{a.rankingEnabled ? 'Yoqilgan' : "O'chiq"}</span>
+          </div>
+          <div className={styles.fact}>
             <span>Davomiyligi</span>
             <span>{a.durationMinutes} daqiqa</span>
           </div>
@@ -337,6 +341,7 @@ function EditForm({
     endsAt: toLocalInput(a.endsAt),
   });
   const [grading, setGrading] = useState(() => gradingFormOf(a));
+  const [rankingEnabled, setRankingEnabled] = useState(a.rankingEnabled);
   const [problem, setProblem] = useState<string | null>(null);
   const running = a.status === 'IN_PROGRESS';
 
@@ -350,6 +355,7 @@ function EditForm({
       const rule = gradingBody(grading, Number(form.questionCount));
       if (!rule.ok) return setProblem(rule.error);
       Object.assign(body, rule.body);
+      if (rankingEnabled !== a.rankingEnabled) body.rankingEnabled = rankingEnabled;
       if (Number(form.questionCount) !== a.questionCount) body.questionCount = Number(form.questionCount);
       if (Number(form.durationMinutes) !== a.durationMinutes) body.durationMinutes = Number(form.durationMinutes);
       const startsAt = fromLocalInput(form.startsAt);
@@ -379,6 +385,7 @@ function EditForm({
         locked={running ? { questionCount: true, durationMinutes: true, startsAt: true } : {}}
       />
       <GradingFields form={grading} onChange={setGrading} count={Number(form.questionCount)} disabled={running} />
+      <RankingField on={rankingEnabled} onChange={setRankingEnabled} disabled={running} />
       {running && <p className={styles.notice}>Nazorat ketmoqda: faqat nom, tavsif va keyinroq tugash vaqtini o&apos;zgartirish mumkin.</p>}
       <button type="submit" className={styles.button} disabled={busy || !title.trim()}>
         Saqlash
@@ -451,6 +458,9 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
 
   if (!report) return error ? <p className={styles.error}>{error}</p> : <Loading size={32} />;
   const { counts } = report;
+  const ranked = report.assessment.rankingEnabled;
+  // Best place first; those without a result stay last, in the order they joined
+  const rows = ranked ? [...report.participants].sort((x, y) => (x.position ?? Infinity) - (y.position ?? Infinity) || 0) : report.participants;
 
   return (
     <>
@@ -537,6 +547,7 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
             <table className={styles.table}>
               <thead>
                 <tr>
+                  {ranked && <th>O&apos;rin</th>}
                   <th>Qatnashchi</th>
                   <th>Holat</th>
                   <th>Natija</th>
@@ -544,8 +555,9 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
                 </tr>
               </thead>
               <tbody>
-                {report.participants.map((p) => (
+                {rows.map((p) => (
                   <tr key={p.user.id}>
+                    {ranked && <td>{p.position ?? '—'}</td>}
                     <td>
                       {p.status === 'NOT_STARTED' ? (
                         p.user.displayName

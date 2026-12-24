@@ -47,8 +47,8 @@ describe.skipIf(!url)('Assessment grading and results over HTTP', () => {
   }
 
   /** A running assessment of the three questions, started `startedAgo` minutes ago, `endsIn` minutes from now. */
-  async function assessment(opts: { startedAgo?: number; endsIn?: number; duration?: number; createdById?: string; grading?: Pick<Prisma.AssessmentUncheckedCreateInput, 'totalPoints' | 'passPoints' | 'gradeScale'> } = {}) {
-    const { startedAgo = 30, endsIn = 90, duration = 60, createdById = owner.id, grading = { totalPoints: 3 } } = opts;
+  async function assessment(opts: { startedAgo?: number; endsIn?: number; duration?: number; createdById?: string; grading?: Pick<Prisma.AssessmentUncheckedCreateInput, 'totalPoints' | 'passPoints' | 'gradeScale'>; rankingEnabled?: boolean } = {}) {
+    const { startedAgo = 30, endsIn = 90, duration = 60, createdById = owner.id, grading = { totalPoints: 3 }, rankingEnabled = false } = opts;
     const now = Date.now();
     const a = await f.prisma.assessment.create({
       data: {
@@ -61,6 +61,7 @@ describe.skipIf(!url)('Assessment grading and results over HTTP', () => {
         endsAt: new Date(now + endsIn * MIN),
         createdById,
         ...grading,
+        rankingEnabled,
         status: 'IN_PROGRESS',
         accessCode: newAccessCode(),
         accessToken: newAccessToken(),
@@ -427,5 +428,87 @@ describe.skipIf(!url)('Assessment grading and results over HTTP', () => {
       await f.prisma.question.update({ where: { id: qs[0]!.id }, data: { status: 'PUBLISHED' } });
       await f.prisma.question.update({ where: { id: fix.id }, data: { replacesId: null } });
     }
+  });
+
+  describe('ranking (D139)', () => {
+    /** Four participants: b and c share a score but c was quicker; d expired unanswered; e never started. */
+    async function ranked(opts: Parameters<typeof assessment>[0] = {}) {
+      const a = await assessment({ rankingEnabled: true, ...opts });
+      const [b, c, d, top, e] = await Promise.all(['B', 'C', 'D', 'T', 'E'].map((n) => person('STUDENT', n)));
+      await submit(await attempt(a, b!.id, [[1], [0], null], { joinedAgo: 25 }));
+      await submit(await attempt(a, c!.id, [null, [0], [0, 2]], { joinedAgo: 5 }));
+      await submit(await attempt(a, top!.id, [[1], [0], [0, 2]], { joinedAgo: 28 }));
+      await attempt(a, d!.id, [null, null, null]);
+      const joined = new Date(Date.now() - 10 * MIN);
+      await f.prisma.assessmentParticipant.create({
+        data: { assessmentId: a.id, userId: e!.id, joinedAt: joined, startedAt: joined, deadlineAt: new Date(Math.min(joined.getTime() + a.durationMinutes * MIN, a.endsAt.getTime())) },
+      });
+      return { a, b: b!, c: c!, d: d!, e: e!, top: top! };
+    }
+    /** The clock as if the assessment ended `ago` ms ago. */
+    const end = (id: string, ago: number) =>
+      f.prisma.$executeRaw`UPDATE assessments SET ends_at = ${new Date(Date.now() - ago)}, duration_minutes = 1 WHERE id = ${id}::uuid`;
+
+    it('orders this assessment’s graded participants by score, then by time spent, after the end', async () => {
+      const { a, b, c, d, e, top } = await ranked();
+      // Another assessment of the same subject does not count here
+      const other = await assessment({ rankingEnabled: true });
+      await submit(await attempt(other, d.id, [[1], [0], [0, 2]]));
+
+      const early = await call(b.cookie, 'GET', `/assessment-results/${a.id}`);
+      expect(early.body.ranking).toMatchObject({ open: false, availableAt: new Date(a.endsAt.getTime() + ANSWER_KEY_DELAY_MS).toISOString() });
+      expect((await call(b.cookie, 'GET', `/assessment-results/${a.id}/ranking`)).status).toBe(404);
+
+      const later = new Date(a.endsAt.getTime() + ANSWER_KEY_DELAY_MS);
+      const view = await results.ranking(d.id, a.id, { page: 1, limit: 50 }, later);
+      const names = await f.prisma.user.findMany({ where: { id: { in: [top.id, c.id, b.id, d.id] } }, select: { id: true, displayName: true } });
+      const name = (id: string) => names.find((n) => n.id === id)!.displayName;
+      expect(view.items.map((r) => [r.position, r.name, r.score])).toEqual([
+        [1, name(top.id), 3],
+        [2, name(c.id), 2],
+        [3, name(b.id), 2],
+        [4, name(d.id), 0],
+      ]);
+      expect(Object.keys(view.items[0]!).sort()).toEqual(['name', 'photo', 'position', 'score', 'scorePercent']);
+      expect(view.me).toMatchObject({ position: 4 });
+
+      // The own row comes even when it is on another page; someone without an attempt has none
+      const page = await results.ranking(b.id, a.id, { page: 1, limit: 1 }, later);
+      expect(page).toMatchObject({ total: 4, items: [{ position: 1 }], me: { position: 3 } });
+      expect((await results.ranking(e.id, a.id, { page: 1, limit: 50 }, later)).me).toBeNull();
+      // Not a participant: nothing to see
+      await expect(results.ranking(owner.id, a.id, { page: 1, limit: 50 }, later)).rejects.toMatchObject({ status: 404 });
+
+      const report = await call(owner.cookie, 'GET', `/assessments/${a.id}/report`);
+      expect(report.body.assessment.rankingEnabled).toBe(true);
+      const places = Object.fromEntries(report.body.participants.map((p: Body) => [p.user.id, p.position]));
+      expect(places).toMatchObject({ [top.id]: 1, [c.id]: 2, [b.id]: 3, [e.id]: null });
+    });
+
+    it('is absent when off, when results are hidden and after a cancellation; blocked users are left out', async () => {
+      const off = await ranked({ rankingEnabled: false });
+      expect((await call(off.b.cookie, 'GET', `/assessment-results/${off.a.id}`)).body.ranking).toBeNull();
+      const later = new Date(off.a.endsAt.getTime() + ANSWER_KEY_DELAY_MS);
+      await expect(results.ranking(off.b.id, off.a.id, { page: 1, limit: 50 }, later)).rejects.toMatchObject({ status: 404 });
+      const report = await call(owner.cookie, 'GET', `/assessments/${off.a.id}/report`);
+      expect(report.body.participants.every((p: Body) => p.position === null)).toBe(true);
+
+      const on = await ranked();
+      await f.prisma.user.update({ where: { id: on.top.id }, data: { status: 'BLOCKED' } });
+      const after = new Date(on.a.endsAt.getTime() + ANSWER_KEY_DELAY_MS);
+      expect((await results.ranking(on.b.id, on.a.id, { page: 1, limit: 50 }, after)).items.map((r) => r.position)).toEqual([1, 2, 3]);
+      await f.prisma.assessment.update({ where: { id: on.a.id }, data: { resultVisibility: 'HIDDEN' } });
+      expect((await results.myResult(on.b.id, on.a.id, after)).ranking).toBeNull();
+      await f.prisma.assessment.update({ where: { id: on.a.id }, data: { resultVisibility: 'ON_FINISH', status: 'CANCELLED', cancelledAt: new Date() } });
+      expect((await results.myResult(on.b.id, on.a.id, after)).ranking).toBeNull();
+    });
+
+    it('opens over HTTP a minute after the end', async () => {
+      const { a, b } = await ranked({ startedAgo: 60, endsIn: 1 });
+      await end(a.id, ANSWER_KEY_DELAY_MS + 5000);
+      const r = await call(b.cookie, 'GET', `/assessment-results/${a.id}/ranking?limit=2`);
+      expect(r.status).toBe(200);
+      expect(r.body).toMatchObject({ page: 1, limit: 2, items: [{ position: 1 }, { position: 2 }], me: { position: 3 } });
+    });
   });
 });

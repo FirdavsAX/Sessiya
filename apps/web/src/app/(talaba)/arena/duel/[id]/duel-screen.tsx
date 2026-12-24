@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { io, type Socket } from 'socket.io-client';
-import { CANCEL_LABEL, OUTCOME_LABEL, formatPoints, type DuelView } from '@/lib/duel';
+import { CANCEL_LABEL, OUTCOME_LABEL, type DuelView } from '@/lib/duel';
 import { Check, Close, Radio } from '../../../../attempts/[id]/icons';
 import q from '../../../../attempts/[id]/question-screen.module.css';
 import s from '../../../../student.module.css';
@@ -163,7 +163,7 @@ export default function DuelScreen({ initial, socketOrigin }: { initial: DuelVie
   );
 }
 
-/** Creator only, before the start (D94): no result, no points. */
+/** Creator only, before the start (D94): no result. */
 function CancelDuel({ onCancel }: { onCancel: () => Promise<string | null> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -236,7 +236,6 @@ function Ready({ duel, remaining, onReady }: { duel: DuelView; remaining: number
                 {p.displayName}
                 {p.role === duel.you ? ' (siz)' : ''}
               </span>
-              <span className={s.rowMeta}>{formatPoints(p.points)} ball</span>
             </span>
             <span className={`${s.badge} ${p.ready ? s.badge_success : s.badge_muted}`}>{p.ready ? 'Tayyor' : 'Kutilmoqda'}</span>
           </li>
@@ -378,14 +377,14 @@ function Scoreboard({
     <section className={styles.score}>
       <div className={styles.player}>
         <p className={styles.name}>{me.displayName}</p>
-        <p className={styles.small}>Siz · {formatPoints(me.points)} ball</p>
+        <p className={styles.small}>Siz</p>
         <p className={styles.tally}>
           {myCorrect} ta to&apos;g&apos;ri<span>{answered} tadan</span>
         </p>
       </div>
       <div className={`${styles.player} ${styles.playerRight}`}>
         <p className={styles.name}>{rival?.displayName ?? 'Raqib'}</p>
-        <p className={styles.small}>Raqib · {formatPoints(rival?.points ?? 0)} ball</p>
+        <p className={styles.small}>Raqib</p>
         <p className={styles.tally}>
           {rivalCorrect} ta to&apos;g&apos;ri<span>{answered} tadan</span>
         </p>
@@ -527,7 +526,6 @@ function Result({ duel, rival }: { duel: DuelView; rival: Player | null }) {
               ` · to'g'ri javoblar vaqti ${(sc.you.correctMs / 1000).toFixed(1)} s va ${(sc.opponent.correctMs / 1000).toFixed(1)} s`}
           </p>
         )}
-        {(duel.pointsAwarded ?? 0) > 0 && <p className={s.pointsValue}>+{formatPoints(duel.pointsAwarded!)} ball</p>}
         <Link href="/arena" className={s.secondaryButton}>
           Arenaga qaytish
         </Link>

@@ -6,7 +6,7 @@ import { judge, type GradingPolicy } from './grading-policy.js';
  * questions and the saved answers. Reuses the calculation of
  * `scoring.ts` (partial credit, docs/05) with the organiser's rule (D138):
  * the total points are shared equally by the questions, a question gives
- * (correct picks ÷ correct options) of its share; wrong picks subtract nothing. This is the Assessment result only, never competitive points.
+ * (correct picks ÷ correct options) of its share; wrong picks subtract nothing.
  */
 
 export interface GradableQuestion {

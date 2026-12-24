@@ -16,7 +16,8 @@ import { assertAllowed } from '../permissions/decision.js';
 import { withCode } from '../questions/coded-error.js';
 import { gradePending } from './finalize.js';
 import { policyOf, type GradingPolicy } from './grading-policy.js';
-import { participantDisclosure, type Disclosure } from './visibility.js';
+import { assessmentPlaces, rankingPage, type RankingQuery, type RankingView } from './ranking.js';
+import { participantDisclosure, rankingDisclosure, type Disclosure, type RankingDisclosure } from './visibility.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -79,6 +80,8 @@ export interface MyResult {
   assessment: ResultAssessment;
   attempt: AttemptInfo | null;
   disclosure: Disclosure;
+  /** Null: this assessment has no ranking for participants (D139) */
+  ranking: RankingDisclosure | null;
   result: ResultSummary | null;
   questions: ResultQuestion[] | null;
 }
@@ -91,6 +94,8 @@ export interface ParticipantRow {
   startedAt: Date | null;
   finishedAt: Date | null;
   result: ResultSummary | null;
+  /** Place among the graded participants; null without a result or when the ranking is off (D139) */
+  position: number | null;
 }
 
 export interface QuestionPerformance {
@@ -118,6 +123,7 @@ export interface AssessmentReport {
     durationMinutes: number;
     resultVisibility: AssessmentResultVisibility;
     answerVisibility: AssessmentAnswerVisibility;
+    rankingEnabled: boolean;
   };
   counts: {
     participants: number;
@@ -164,6 +170,7 @@ const assessmentSelect = {
   totalPoints: true,
   passPoints: true,
   gradeScale: true,
+  rankingEnabled: true,
   subject: { select: { id: true, name: true } },
 } satisfies Prisma.AssessmentSelect;
 type AssessmentRow = Prisma.AssessmentGetPayload<{ select: typeof assessmentSelect }>;
@@ -264,12 +271,25 @@ export class AssessmentResultsService {
     return { ...view, questions: await this.questions(this.prisma, row.attempt.id) };
   }
 
+  /** The assessment's own ranking for its participants, once it is open (D139). */
+  async ranking(userId: string, assessmentId: string, query: RankingQuery, now = new Date()): Promise<RankingView> {
+    const joined = await this.prisma.assessmentParticipant.findUnique({
+      where: { assessmentId_userId: { assessmentId, userId } },
+      select: { assessment: { select: assessmentSelect } },
+    });
+    if (!joined || !rankingDisclosure(joined.assessment, now)?.open) throw new NotFoundException('Ranking not found');
+    // Everyone's overdue attempts, not only the caller's
+    await this.settle({ assessmentId }, now);
+    return rankingPage(await assessmentPlaces(this.prisma, assessmentId), userId, query);
+  }
+
   private myView(a: AssessmentRow, attempt: AttemptRow | null, now: Date): MyResult {
     const disclosure = participantDisclosure(a, attempt?.status ?? null, Boolean(attempt?.result), now);
     return {
       assessment: assessmentInfo(a, now),
       attempt: attemptInfo(attempt),
       disclosure,
+      ranking: rankingDisclosure(a, now),
       result: disclosure.result && attempt?.result ? summary(attempt.result) : null,
       questions: null,
     };
@@ -291,7 +311,7 @@ export class AssessmentResultsService {
     const a = await this.organiserAccess(this.prisma, actor, assessmentId, now);
     await this.settle({ assessmentId }, now);
 
-    const [participants, stats, perQuestion, picks, pool] = await Promise.all([
+    const [participants, stats, perQuestion, picks, pool, places] = await Promise.all([
       this.prisma.assessmentParticipant.findMany({
         where: { assessmentId },
         orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
@@ -328,7 +348,9 @@ export class AssessmentResultsService {
         WHERE r.assessment_id = ${assessmentId}::uuid
         GROUP BY o.option_id`,
       this.prisma.assessmentQuestion.findMany({ where: { assessmentId }, select: { questionId: true, position: true } }),
+      a.rankingEnabled ? assessmentPlaces(this.prisma, assessmentId) : [],
     ]);
+    const placeOf = new Map(places.map((p) => [p.userId, p.position]));
 
     const byStatus = { IN_PROGRESS: 0, SUBMITTED: 0, EXPIRED: 0 };
     for (const p of participants) if (p.attempt) byStatus[p.attempt.status]++;
@@ -369,6 +391,7 @@ export class AssessmentResultsService {
         durationMinutes: a.durationMinutes,
         resultVisibility: a.resultVisibility,
         answerVisibility: a.answerVisibility,
+        rankingEnabled: a.rankingEnabled,
       },
       counts: {
         participants: participants.length,
@@ -391,6 +414,7 @@ export class AssessmentResultsService {
         startedAt: p.attempt?.startedAt ?? null,
         finishedAt: p.attempt?.finishedAt ?? null,
         result: p.attempt?.result ? summary(p.attempt.result) : null,
+        position: placeOf.get(p.user.id) ?? null,
       })),
       questions,
     };

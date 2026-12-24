@@ -77,7 +77,7 @@ describe.skipIf(!url)('EndlessService (database)', () => {
     await expect(service.start(user.id, subject.id)).rejects.toMatchObject({ status: 429 });
   });
 
-  it('finishes with answered, correct and best streak, and no points', async () => {
+  it('finishes with answered, correct and best streak', async () => {
     const { user, subject, qs } = await setup(true);
     const { id } = await service.start(user.id, subject.id);
     const view = await attempts.endlessNext(user.id, id);
@@ -88,7 +88,7 @@ describe.skipIf(!url)('EndlessService (database)', () => {
     };
     // right, right, wrong, right; the 5th is never reached
     const r = await attempts.finish(user.id, id, { answers: [pick(0, true), pick(1, true), pick(2, false), pick(3, true)] });
-    expect(r).toMatchObject({ status: 'COMPLETED', pointsAwarded: 0, passed: null, endless: { answered: 4, correct: 3, bestStreak: 2 } });
+    expect(r).toMatchObject({ status: 'COMPLETED', passed: null, endless: { answered: 4, correct: 3, bestStreak: 2 } });
 
     const o = await service.overview(user.id, subject.id);
     expect(o.active).toBeNull();

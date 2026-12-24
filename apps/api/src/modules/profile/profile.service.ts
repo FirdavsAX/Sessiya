@@ -4,7 +4,7 @@ import type { InstitutionKind } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 
 /** Edition of the terms of use and platform rules (web: /shartlar, /qoidalar); bump it when they change (D111). */
-export const TERMS_VERSION = '2026-12-07';
+export const TERMS_VERSION = '2026-12-24';
 
 export const updateProfileSchema = z.object({
   universityId: z.uuid(),
@@ -19,7 +19,7 @@ export type UpdateProfile = z.infer<typeof updateProfileSchema>;
 
 /**
  * Words a student's name may not contain (D115): nobody may look like the
- * site's staff in the ranking or a Duel. Whole words, any case.
+ * site's staff in an assessment's ranking or a Duel. Whole words, any case.
  */
 const RESERVED_NAME = /(^|[^\p{L}])(admin|administrator|moderator|sessiya|asosan|support)([^\p{L}]|$)/iu;
 

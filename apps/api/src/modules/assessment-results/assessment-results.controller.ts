@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query } from '@nestjs/common';
 import { CurrentAuth } from '../auth/auth.guard.js';
 import { Roles } from '../auth/roles.decorator.js';
 import type { AuthContext } from '../auth/sessions.service.js';
@@ -10,6 +10,7 @@ import {
   type ParticipantResult,
   type ResultSettings,
 } from './assessment-results.service.js';
+import { rankingQuerySchema, type RankingQuery, type RankingView } from './ranking.js';
 
 /**
  * A participant's own assessment results (D135). Any signed-in user; only
@@ -28,6 +29,15 @@ export class MyAssessmentResultsController {
   @Get(':assessmentId')
   get(@CurrentAuth() { user }: AuthContext, @Param('assessmentId', ParseUUIDPipe) assessmentId: string): Promise<MyResult> {
     return this.results.myResult(user.id, assessmentId);
+  }
+
+  @Get(':assessmentId/ranking')
+  ranking(
+    @CurrentAuth() { user }: AuthContext,
+    @Param('assessmentId', ParseUUIDPipe) assessmentId: string,
+    @Query({ schema: rankingQuerySchema }) query: RankingQuery,
+  ): Promise<RankingView> {
+    return this.results.ranking(user.id, assessmentId, query);
   }
 }
 
