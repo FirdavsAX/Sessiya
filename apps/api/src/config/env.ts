@@ -16,7 +16,8 @@ const envSchema = z.object({
   // Set by Render. When present, the API registers its Telegram webhook at startup.
   RENDER_EXTERNAL_URL: z.url().optional(),
   // The site's address (e.g. https://asosan.uz). After a login is confirmed,
-  // the bot shows a "Saytga qaytish" button that opens it. Optional.
+  // the bot shows a "Saytga qaytish" button that opens it, and the bot opens
+  // it as a Mini App (D137, https only). Optional.
   WEB_URL: z.url().optional(),
   // Other addresses the same site is served on, comma-separated (e.g. the old
   // *.vercel.app address while moving to asosan.uz). Only the Duel Socket.IO

@@ -48,7 +48,7 @@
 - ✅ Interfeys va savollar tili: **o'zbek, lotin yozuvi (yangi alifbo)**. Boshqa tillar hozircha yo'q.
 - 💡 Matnlar UI kodida to'g'ridan-to'g'ri yozilmasdan bitta lug'at faylida saqlanadi, keyin til qo'shish oson bo'lsin.
 - 💡 Matnda `oʻ`, `gʻ` va tutuq belgisi (`ʼ`) turli klaviaturalarda har xil kiritiladi (`o'`, `o‘`, `oʻ`). Qidiruv va dublikat tekshiruvi uchun ular bitta shaklga keltiriladi.
-- ✅ Faqat web sayt. Telegram Mini App hozircha kerak emas. Telegram bot keyinroq ko'rib chiqiladi.
+- ✅ Web sayt; u Telegram ichida Mini App sifatida ham ochiladi (D137).
 - ✅ Login sahifalari dizayni Figma'da bo'ladi.
 
 ## 6. Atamalar lug'ati

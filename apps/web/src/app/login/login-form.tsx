@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { safeReturnPath } from '@/lib/return-path';
+import { inTelegram } from '@/lib/telegram';
 import { Spinner } from '../spinner';
 import styles from './login.module.css';
 
@@ -146,6 +147,8 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
   // browser: finish a login confirmed in Telegram, otherwise prepare a link
   // up front so the button is a plain link and no popup blocker gets in the way.
   useEffect(() => {
+    // A session that ended inside the Mini App is renewed by Telegram itself, without the bot (D137).
+    if (inTelegram()) return router.replace(next === '/' ? '/tg' : `/tg?next=${encodeURIComponent(next)}`);
     let active = true;
     const handoff = new URLSearchParams(window.location.hash.slice(1)).get('h') ?? queryHandoff;
     // The token is single-use: keep it out of history and later reloads.

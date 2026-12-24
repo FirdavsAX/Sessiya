@@ -14,6 +14,8 @@ import { LOGIN_REQUEST_TTL_MS, TelegramLoginService } from './telegram-login.ser
 export const LOGIN_COOKIE = '__Host-tglogin';
 const LOGIN_COOKIE_OPTIONS: CookieOptions = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' };
 
+const miniAppBodySchema = z.object({ initData: z.string().min(1).max(8192) });
+
 @Controller()
 export class TelegramLoginController {
   private readonly logger = new Logger(TelegramLoginController.name);
@@ -82,6 +84,26 @@ export class TelegramLoginController {
     res.cookie(SESSION_COOKIE, result.token, { ...SESSION_COOKIE_OPTIONS, expires: result.expiresAt });
     res.status(200);
     return { status: 'ok', next: result.returnTo };
+  }
+
+  /**
+   * The site opened inside Telegram (D137): exchanges the signed `initData`
+   * for a session. 200 when signed in (already or now), 401 when the data is
+   * not genuine or too old, 403 when the user is blocked.
+   */
+  @Public()
+  @Post('auth/telegram/miniapp')
+  @HttpCode(200)
+  // Called at every opening, by many students on one address (see `check`).
+  @RateLimit(perMinute('ip', 300))
+  async miniApp(
+    @Req() req: Request,
+    @Body({ schema: miniAppBodySchema }) body: z.infer<typeof miniAppBodySchema>,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<{ status: string }> {
+    const result = await this.login.miniApp(body.initData, readCookie(req.headers.cookie, SESSION_COOKIE), requestMeta(req));
+    if ('token' in result) res.cookie(SESSION_COOKIE, result.token, { ...SESSION_COOKIE_OPTIONS, expires: result.expiresAt });
+    return { status: 'ok' };
   }
 
   /** Telegram calls this with the secret it was given in setWebhook. Always 200 for valid calls. */
