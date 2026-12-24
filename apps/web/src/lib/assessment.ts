@@ -1,7 +1,7 @@
 // The participant's side of Assessments (D133–D135): joining, the attempt and the
 // result. Types follow the API; the backend decides time, answers and grading.
 
-import type { AttemptStatus, ResultQuestion, ResultSummary, AssessmentStatus } from './organizer';
+import type { AttemptStatus, Grading, ResultQuestion, ResultSummary, AssessmentStatus } from './organizer';
 
 /** What a participant may see of an assessment: never its codes. */
 export type AssessmentPreview = {
@@ -68,7 +68,7 @@ export type SavedAnswer = {
 export type Disclosure = { result: boolean; answers: boolean; resultAvailableAt: string | null; answersAvailableAt: string | null };
 
 export type MyResult = {
-  assessment: {
+  assessment: Grading & {
     id: string;
     title: string;
     subject: { id: string; name: string };

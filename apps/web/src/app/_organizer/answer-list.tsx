@@ -1,11 +1,11 @@
-import { percent, score, type ResultQuestion, type ResultSummary } from '@/lib/organizer';
+import { percent, score, verdict, type ResultQuestion, type ResultSummary } from '@/lib/organizer';
 import own from './organizer.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
 
 /** Score line: "7 / 10 ball · 70%, to'g'ri 7, noto'g'ri 2, javobsiz 1". */
 export function summaryText(r: ResultSummary): string {
-  return `${score(r.score)} / ${r.maxScore} ball · ${percent(r.scorePercent)} · to'g'ri ${r.correctCount}, noto'g'ri ${r.incorrectCount}, javobsiz ${r.unansweredCount}`;
+  return `${score(r.score)} / ${score(r.maxScore)} ball · ${[percent(r.scorePercent), verdict(r)].filter(Boolean).join(' · ')} · to'g'ri ${r.correctCount}, noto'g'ri ${r.incorrectCount}, javobsiz ${r.unansweredCount}`;
 }
 
 /**

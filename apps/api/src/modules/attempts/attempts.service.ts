@@ -17,8 +17,6 @@ export const SHADOW_USABLE = {
   OR: [{ status: 'PUBLISHED' }, { status: 'ARCHIVED', deletedAt: null, replacedBy: { isNot: null } }],
 } satisfies Prisma.QuestionWhereInput;
 
-/** Value of one question outside the exam (docs/05 §3): 10 questions → 12 points. */
-export const QUESTION_VALUE = 1.2;
 /** Late-submit allowance for the network (D76). */
 export const GRACE_SECONDS = 15;
 /** Endless serves this many new questions at a time (D116) */

@@ -1,11 +1,12 @@
 import { scoreSession } from '../attempts/scoring.js';
+import { judge, type GradingPolicy } from './grading-policy.js';
 
 /**
  * Assessment grading (D135). Pure: the caller loads the attempt's frozen
- * questions and the saved answers. Reuses the exam result rules of
- * `scoring.ts` (partial credit, docs/05): every question is worth one point,
- * a question gives (correct picks ÷ correct options); wrong picks subtract
- * nothing. This is the Assessment result only, never competitive points.
+ * questions and the saved answers. Reuses the calculation of
+ * `scoring.ts` (partial credit, docs/05) with the organiser's rule (D138):
+ * the total points are shared equally by the questions, a question gives
+ * (correct picks ÷ correct options) of its share; wrong picks subtract nothing. This is the Assessment result only, never competitive points.
  */
 
 export interface GradableQuestion {
@@ -21,7 +22,7 @@ export interface GradableQuestion {
 
 export interface GradedQuestion {
   questionId: string;
-  /** 0..1, 2 decimals */
+  /** Points, 2 decimals */
   score: number;
   isCorrect: boolean;
   answered: boolean;
@@ -36,6 +37,10 @@ export interface AssessmentGrade {
   score: number;
   maxScore: number;
   scorePercent: number;
+  /** Null without a pass mark */
+  passed: boolean | null;
+  /** Null without a grade scale */
+  grade: string | null;
   questions: GradedQuestion[];
 }
 
@@ -53,11 +58,11 @@ function foundCorrect(q: GradableQuestion): { found: number; answered: boolean }
   return { found: picked.filter((id) => correct.has(id)).length, answered: true };
 }
 
-export function gradeAssessment(questions: readonly GradableQuestion[]): AssessmentGrade {
+export function gradeAssessment(questions: readonly GradableQuestion[], policy: GradingPolicy): AssessmentGrade {
   const picks = questions.map(foundCorrect);
   const session = scoreSession(
     questions.map((q, i) => ({ correctCount: q.correctOptionIds.length, foundCorrect: picks[i]!.found })),
-    { totalPoints: questions.length, questionCount: questions.length },
+    { totalPoints: policy.totalPoints, questionCount: questions.length },
   );
   const graded = questions.map((q, i) => ({
     questionId: q.questionId,
@@ -75,6 +80,7 @@ export function gradeAssessment(questions: readonly GradableQuestion[]): Assessm
     score: session.score,
     maxScore: session.maxScore,
     scorePercent: session.scorePercent,
+    ...judge(session.score, policy),
     questions: graded,
   };
 }

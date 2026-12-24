@@ -411,7 +411,7 @@ function Details({
             maxLength={30}
             onChange={(e) => setForm({ ...form, code: e.target.value })}
           />
-          <span className={styles.hint}>Faqat admin ko&apos;radi</span>
+          <span className={styles.hint}>Talabaga ham ko&apos;rinadi</span>
         </Field>
         <PriceField
           price={form.price}
@@ -483,8 +483,9 @@ function Settings({
   );
   const maxMultiple = Math.floor(values.examQuestionCount / 2);
   const num = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
-  const total = num(values.examQuestionCount * 1.2);
-  const pass = num(values.examQuestionCount * 1.2 * 0.7);
+  // The platform's rule comes from the API (D138): the form only scales it to the typed question count
+  const perQuestion = s.examTotalPoints / s.examQuestionCount;
+  const total = values.examQuestionCount * perQuestion;
   const problem = outOfRange
     ? `${outOfRange.label}: ${outOfRange.min} dan ${outOfRange.max} gacha`
     : values.examMaxMultipleChoice > maxMultiple
@@ -523,8 +524,9 @@ function Settings({
         ))}
       </div>
       <p className={styles.muted}>
-        Jami ball: {total} (har savol 1,2 ball) · O&apos;tish: 70%, ya&apos;ni{" "}
-        {pass} ball. Bu qiymatlar savollar soniga qarab avtomatik hisoblanadi.
+        Jami ball: {num(total)} (har savol {num(perQuestion)} ball) · O&apos;tish:{" "}
+        {s.examPassPercent}%, ya&apos;ni {num((total * s.examPassPercent) / 100)} ball. Bu
+        qiymatlar hamma fanda bir xil. Nazoratlarda ularni yaratgan odam belgilaydi.
       </p>
       <div className={styles.form}>
         <button

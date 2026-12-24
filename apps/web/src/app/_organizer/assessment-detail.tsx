@@ -14,6 +14,7 @@ import {
   RESULT_VISIBILITY_LABEL,
   score,
   toLocalInput,
+  verdict,
   type AnswerVisibility,
   type Assessment,
   type AssessmentReport,
@@ -26,6 +27,7 @@ import { PageHeader, Pill } from '../admin/ui';
 import { Loading } from '../spinner';
 import { assessmentTone, identityCodeKey, ScheduleFields, windowText, type ScheduleForm } from './assessments-list';
 import { Confirm } from './collection-editor';
+import { GradingFields, gradingBody, gradingFormOf } from './grading-fields';
 import styles from '../admin/admin.module.css';
 import own from './organizer.module.css';
 
@@ -187,6 +189,12 @@ export default function AssessmentDetail({ base, id }: { base: string; id: strin
           )}
         </div>
         <div className={styles.facts}>
+          {base === '/admin' && (
+            <div className={styles.fact}>
+              <span>Yaratgan</span>
+              <span>{a.createdBy.displayName}</span>
+            </div>
+          )}
           <div className={styles.fact}>
             <span>To&apos;plam</span>
             <span>{a.collection.title}</span>
@@ -197,6 +205,24 @@ export default function AssessmentDetail({ base, id }: { base: string; id: strin
               {a.questionCount} ta{a.poolSize !== null && ` (puldan: ${a.poolSize})`}
             </span>
           </div>
+          <div className={styles.fact}>
+            <span>Jami ball</span>
+            <span>
+              {score(a.totalPoints)} (har savol {score(a.totalPoints / a.questionCount)})
+            </span>
+          </div>
+          <div className={styles.fact}>
+            <span>O&apos;tish bali</span>
+            <span>
+              {a.passPoints === null ? 'Belgilanmagan' : `${score(a.passPoints)} (${percent((a.passPoints / a.totalPoints) * 100)})`}
+            </span>
+          </div>
+          {a.gradeScale && (
+            <div className={styles.fact}>
+              <span>Baholar</span>
+              <span>{a.gradeScale.map((l) => `${l.label}: ${l.minPercent}% dan`).join(' · ')}</span>
+            </div>
+          )}
           <div className={styles.fact}>
             <span>Davomiyligi</span>
             <span>{a.durationMinutes} daqiqa</span>
@@ -310,14 +336,20 @@ function EditForm({
     startsAt: toLocalInput(a.startsAt),
     endsAt: toLocalInput(a.endsAt),
   });
+  const [grading, setGrading] = useState(() => gradingFormOf(a));
+  const [problem, setProblem] = useState<string | null>(null);
   const running = a.status === 'IN_PROGRESS';
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    setProblem(null);
     const body: Record<string, unknown> = { title: title.trim(), description: description.trim() || null };
     const endsAt = fromLocalInput(form.endsAt);
     if (endsAt && form.endsAt !== toLocalInput(a.endsAt)) body.endsAt = endsAt;
     if (!running) {
+      const rule = gradingBody(grading, Number(form.questionCount));
+      if (!rule.ok) return setProblem(rule.error);
+      Object.assign(body, rule.body);
       if (Number(form.questionCount) !== a.questionCount) body.questionCount = Number(form.questionCount);
       if (Number(form.durationMinutes) !== a.durationMinutes) body.durationMinutes = Number(form.durationMinutes);
       const startsAt = fromLocalInput(form.startsAt);
@@ -346,11 +378,12 @@ function EditForm({
         max={a.poolSize ?? undefined}
         locked={running ? { questionCount: true, durationMinutes: true, startsAt: true } : {}}
       />
+      <GradingFields form={grading} onChange={setGrading} count={Number(form.questionCount)} disabled={running} />
       {running && <p className={styles.notice}>Nazorat ketmoqda: faqat nom, tavsif va keyinroq tugash vaqtini o&apos;zgartirish mumkin.</p>}
       <button type="submit" className={styles.button} disabled={busy || !title.trim()}>
         Saqlash
       </button>
-      {error && <p className={styles.error}>{error}</p>}
+      {(problem ?? error) && <p className={styles.error}>{problem ?? error}</p>}
     </form>
   );
 }
@@ -479,6 +512,11 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
         </div>
         {report.averagePercent !== null && (
           <div className={styles.stats}>
+            {counts.passed !== null && (
+              <span>
+                O&apos;tgan <strong>{counts.passed}</strong>
+              </span>
+            )}
             <span>
               O&apos;rtacha <strong>{percent(report.averagePercent)}</strong>
               {report.averageScore !== null && ` (${score(report.averageScore)} ball)`}
@@ -516,7 +554,7 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
                       )}
                     </td>
                     <td>{ATTEMPT_STATUS_LABEL[p.status]}</td>
-                    <td>{p.result ? `${score(p.result.score)} / ${p.result.maxScore} · ${percent(p.result.scorePercent)}` : '—'}</td>
+                    <td>{p.result ? [`${score(p.result.score)} / ${score(p.result.maxScore)}`, percent(p.result.scorePercent), verdict(p.result)].filter(Boolean).join(' · ') : '—'}</td>
                     <td>{p.finishedAt ? formatDate(p.finishedAt, true) : '—'}</td>
                   </tr>
                 ))}

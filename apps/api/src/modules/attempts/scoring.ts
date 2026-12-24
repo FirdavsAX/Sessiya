@@ -1,7 +1,9 @@
-// Exam result of one session, with partial credit (docs/05, docs/08).
+// Result of one session, with partial credit (docs/05, docs/08): the one
+// calculation behind Exam, Practice, Shadow and Assessments (D138).
 // This is NOT competitive points: points are counted separately and only
-// from passed exams. Money-like values are kept in hundredths (integers) so
-// sums never drift; the public numbers have 2 decimals.
+// from passed exams. The session score is counted from the exact shares and
+// rounded once, so a fully correct session always gets exactly the total, even
+// when one question's value has no exact 2 decimals (100 points, 30 questions).
 
 export interface ScoredQuestion {
   /** Number of correct options of the question (>= 1). */
@@ -53,15 +55,23 @@ export function scoreQuestion(q: ScoredQuestion, value: number): QuestionResult 
   return { score, isFullyCorrect: found === q.correctCount };
 }
 
+/** Share of the question the student got: 0..1. */
+const share = (q: ScoredQuestion): number =>
+  q.correctCount <= 0 || q.foundCorrect <= 0 ? 0 : Math.min(q.foundCorrect, q.correctCount) / q.correctCount;
+
 export function scoreSession(questions: ScoredQuestion[], config: ScoreConfig): SessionResult {
   const value = questionValue(config.totalPoints, config.questionCount);
   const results = questions.map((q) => scoreQuestion(q, value));
-  const sum = results.reduce((acc, r) => acc + toHundredths(r.score), 0);
-  const maxScore = fromHundredths(toHundredths(value) * config.questionCount);
-  const score = fromHundredths(sum);
-  const scorePercent = maxScore > 0 ? fromHundredths(Math.round((sum / toHundredths(maxScore)) * 10000)) : 0;
-  const result: SessionResult = { score, maxScore, scorePercent, questions: results };
-  if (config.passPercent !== undefined) result.passed = scorePercent >= config.passPercent;
+  const got = config.questionCount > 0 ? questions.reduce((acc, q) => acc + share(q), 0) / config.questionCount : 0;
+  // The tiny addend undoes binary drift, so an exact half still rounds up
+  const rounded = (n: number): number => fromHundredths(Math.round(n * 100 + 1e-7));
+  const result: SessionResult = {
+    score: rounded(got * config.totalPoints),
+    maxScore: config.totalPoints,
+    scorePercent: rounded(got * 100),
+    questions: results,
+  };
+  if (config.passPercent !== undefined) result.passed = result.scorePercent >= config.passPercent;
   return result;
 }
 

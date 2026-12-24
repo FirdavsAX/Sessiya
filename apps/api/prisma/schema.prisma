@@ -1145,6 +1145,12 @@ model Assessment {
   resultVisibility AssessmentResultVisibility @default(ON_FINISH) @map("result_visibility")
   /// When participants see the answer key; never before the end (D135)
   answerVisibility AssessmentAnswerVisibility @default(HIDDEN) @map("answer_visibility")
+  /// Points of a fully correct attempt, shared equally by its questions (D138)
+  totalPoints      Decimal                    @default(100) @map("total_points") @db.Decimal(6, 2)
+  /// Points needed to pass; null: no pass mark (D138)
+  passPoints       Decimal?                   @map("pass_points") @db.Decimal(6, 2)
+  /// [{ label, minPercent }], highest first, the last from 0; null: no grades (D138)
+  gradeScale       Json?                      @map("grade_scale")
   publishedAt      DateTime?                  @map("published_at")
   cancelledAt      DateTime?                  @map("cancelled_at")
   createdAt        DateTime                   @default(now()) @map("created_at")
@@ -1285,7 +1291,7 @@ enum AssessmentAnswerVisibility {
 /// The graded result of a finished (submitted or expired) assessment attempt
 /// (D135). Written once by the backend when the attempt finishes, from the
 /// attempt's frozen questions and saved answers; never changed (trigger).
-/// One point a question with partial credit (scoring.ts); not competitive points.
+/// Scored by the assessment's grading rule (D138) with partial credit; not competitive points.
 model AssessmentResult {
   attemptId       String   @id @map("attempt_id") @db.Uuid
   assessmentId    String   @map("assessment_id") @db.Uuid
@@ -1298,6 +1304,10 @@ model AssessmentResult {
   score           Decimal  @db.Decimal(6, 2)
   maxScore        Decimal  @map("max_score") @db.Decimal(6, 2)
   scorePercent    Decimal  @map("score_percent") @db.Decimal(5, 2)
+  /// Null when the assessment has no pass mark (D138)
+  passed          Boolean?
+  /// The label from the grade scale; null when there is none (D138)
+  grade           String?
   gradedAt        DateTime @default(now()) @map("graded_at")
 
   attempt    AssessmentAttempt          @relation(fields: [attemptId], references: [id], onDelete: Restrict)
@@ -1317,7 +1327,7 @@ model AssessmentResultQuestion {
   assessmentId String  @map("assessment_id") @db.Uuid
   /// The question version the participant got (D53)
   questionId   String  @map("question_id") @db.Uuid
-  score        Decimal @db.Decimal(4, 2)
+  score        Decimal @db.Decimal(6, 2)
   isCorrect    Boolean @map("is_correct")
   answered     Boolean
 

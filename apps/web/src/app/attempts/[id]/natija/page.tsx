@@ -75,7 +75,7 @@ async function Result({ params }: { params: Promise<{ id: string }> }) {
                 <span>/ {num(result.maxScore)}</span>
               </div>
               <p className={styles.scoreSub}>
-                {exam ? `${num(result.scorePercent ?? 0)}% · o'tish chegarasi ${result.passPercent ?? 70}%` : `${Math.round(result.scorePercent ?? 0)}%`}
+                {exam ? `${num(result.scorePercent ?? 0)}%${result.passPercent === null ? '' : ` · o'tish chegarasi ${result.passPercent}%`}` : `${Math.round(result.scorePercent ?? 0)}%`}
               </p>
             </section>
             {exam ? (

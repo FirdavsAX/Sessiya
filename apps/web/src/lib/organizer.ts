@@ -39,7 +39,19 @@ export type AddableQuestion = { id: string; number: number; type: QuestionType; 
 
 export type AssessmentStatus = 'DRAFT' | 'PUBLISHED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
-export type Assessment = {
+/** One grade: it starts at this share of the total points. */
+export type GradeLevel = { label: string; minPercent: number };
+
+/** The organiser's grading rule (D138); locked once the assessment starts. */
+export type Grading = {
+  totalPoints: number;
+  /** Null: no pass mark */
+  passPoints: number | null;
+  /** Highest first; null: no grades */
+  gradeScale: GradeLevel[] | null;
+};
+
+export type Assessment = Grading & {
   id: string;
   title: string;
   description: string | null;
@@ -86,6 +98,10 @@ export type ResultSummary = {
   score: number;
   maxScore: number;
   scorePercent: number;
+  /** Null: no pass mark (D138) */
+  passed: boolean | null;
+  /** Null: no grades (D138) */
+  grade: string | null;
   gradedAt: string;
 };
 
@@ -148,6 +164,7 @@ export type AssessmentReport = {
     expired: number;
     notStarted: number;
     graded: number;
+    passed: number | null;
   };
   averageScore: number | null;
   averagePercent: number | null;
@@ -188,6 +205,7 @@ const CODE_MESSAGES: Record<string, string> = {
   COLLECTION_NOT_USABLE: "Faqat nashr qilingan, nazorat uchun mo'ljallangan to'plamdan foydalanish mumkin",
   QUESTION_COUNT_TOO_HIGH: "Savollar soni to'plamdagi savollardan ko'p",
   SCHEDULE_INVALID: "Tugash vaqti boshlanishdan kamida davomiylik qadar keyin bo'lishi kerak",
+  GRADING_INVALID: "O'tish bali jami balldan oshmasligi va baholardan biri boshlanadigan joyda bo'lishi kerak",
   SCHEDULE_PASSED: "Tugash vaqti o'tib bo'lgan",
   ASSESSMENT_STATUS: 'Nazorat holati bu amalga mos emas. Sahifani yangilang',
   ASSESSMENT_LOCKED: "Nazorat boshlangan: bu maydonlarni o'zgartirib bo'lmaydi",
@@ -279,6 +297,10 @@ export function fromLocalInput(value: string): string | null {
 
 /** Percent with at most one decimal: 66.67 → "66,7%". */
 export const percent = (n: number) => `${(Math.round(n * 10) / 10).toString().replace('.', ',')}%`;
+
+/** "O'tdi · baho 5", or '' when the assessment has neither (D138). */
+export const verdict = (r: ResultSummary) =>
+  [r.passed !== null && (r.passed ? "O'tdi" : "O'tmadi"), r.grade !== null && `baho ${r.grade}`].filter(Boolean).join(' · ');
 
 /** Score with at most two decimals, Uzbek decimal comma. */
 export const score = (n: number) => (Math.round(n * 100) / 100).toString().replace('.', ',');

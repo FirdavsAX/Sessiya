@@ -32,8 +32,18 @@ Bu **sessiya natijasi** (imtihon bahosi, Practice/Shadow natijasi). Competitive 
 
   Formula: `savol natijasi = 1.2 × (topilgan to'g'ri ÷ jami to'g'ri)`.
 - Noto'g'ri tanlangan variant ball bermaydi (va ayirmaydi). Javobsiz savol — 0.
-- Natija 2 xona aniqlikda saqlanadi; umumiy natija savol natijalari yig'indisi.
+- Natija 2 xona aniqlikda saqlanadi; umumiy natija aniq ulushlardan hisoblanib, oxirida bir marta yaxlitlanadi (D138).
 - Practice va Shadow natijasi ham shu qoida bilan, savollar soniga qarab: 10 savol → 12 dan, va foizda (masalan "9.6 / 12 · 80%").
+
+### Nazorat (Assessment) baholash qoidasi ✅ (D138)
+
+Hisob shu bo'limdagidek, lekin qiymatlarni nazoratni yaratgan odam belgilaydi (admin istalganini o'zgartira oladi), nazorat boshlanguncha:
+
+| Qiymat | Standart | Izoh |
+|---|---|---|
+| Jami ball | 100 | Savollarga teng bo'linadi: 20 savol → 5 balldan |
+| O'tish bali | 70 | Ball yoki foizda; bo'sh bo'lsa o'tdi/o'tmadi ko'rsatilmaydi |
+| Baho shkalasi | yo'q | Masalan 5: 90%, 4: 80%, 3: 70%, 2: 0% dan; o'tish bali baholardan biri boshlanadigan joyda |
 
 ## 4. Exam Simulation ✅ (D21, D26)
 
@@ -43,7 +53,7 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 |---------|----------|------|
 | Savollar soni | 25 | |
 | Umumiy ball | 30 | Har doim aynan shu summa chiqadi (savol bali = 30 ÷ 25 = 1.2) |
-| O'tish chegarasi | 70% | 70% va yuqori (30 dan 21+) — **o'tdi**; past — **o'tmadi**. Admin fan uchun o'zgartira oladi (D50) |
+| O'tish chegarasi | 70% | 70% va yuqori (30 dan 21+) — **o'tdi**; past — **o'tmadi**. Platforma qoidasi, hamma fanda bir xil (D138) |
 | Ko'p javobli savollar ulushi | Bitta javoblilardan ko'p emas | 25 tadan ko'pi bilan 12 tasi ko'p javobli |
 | Vaqt chegarasi | 25 daqiqa | Admin fan uchun o'zgartira oladi |
 
@@ -104,4 +114,4 @@ Texnik qoidalar:
 
 Competitive points faqat **Exam Simulation** (va keyin Duel) dan keladi. Practice, Shadow va Endless points bermaydi va reytingga ta'sir qilmaydi — ular faqat o'z natijasi/statistikasini ko'rsatadi. Batafsil: 08-points-and-rankings.md.
 
-Sessiya natijasini hisoblash (3-bo'lim) barcha rejimlarda bir xil; o'tish bali faqat Exam Simulation'da.
+Sessiya natijasini hisoblash (3-bo'lim) barcha rejimlarda bir xil; o'tish bali Exam Simulation'da (platforma qoidasi) va nazoratda (yaratganning qoidasi, D138).

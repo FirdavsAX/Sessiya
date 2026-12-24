@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { adminApi, type SavolchiTeacherRow } from "@/lib/admin";
 import { ListRow, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
@@ -33,11 +32,6 @@ export default function SavolchiAdmin() {
       <PageHeader
         title="Savolchi"
         subtitle="O'qituvchilar, ular savol yozadigan fanlar va Savolchi ilovasini o'rnatish. Bu test ishlash huquqidan alohida: fan sotib olish Savolchi'da fan ochmaydi."
-        action={
-          <Link href="/admin/submissions" className={styles.ghostLink}>
-            Tekshiruv navbati
-          </Link>
-        }
       />
       {error && <p className={styles.error}>{error}</p>}
       {!rows ? (
