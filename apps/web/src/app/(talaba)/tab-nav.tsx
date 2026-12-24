@@ -7,7 +7,6 @@ import styles from '../student.module.css';
 const TABS = [
   { href: '/', label: 'Bosh sahifa' },
   { href: '/arena', label: 'Arena' },
-  { href: '/reyting', label: 'Reyting' },
 ] as const;
 
 /** Bottom tab bar on a phone; the same tabs sit in the top bar on a wide screen. */

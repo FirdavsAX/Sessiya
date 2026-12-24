@@ -18,7 +18,7 @@
 - **G'olib:** ko'proq to'g'ri javob. Teng bo'lsa — faqat to'g'ri javob berilgan savollardagi jami javob vaqti kamroq bo'lgan. U ham teng bo'lsa — durang. Vaqt server vaqti bilan o'lchanadi.
 - **Bekor qilish (D94):** boshlanishidan oldin faqat yaratgan talaba duelni bekor qila oladi (`CREATOR_CANCELLED`), natija va ball yo'q.
 - **Chiqish:** duel davomida "Chiqish" tasdiqlash oynasi bilan. Tasdiqlansa — texnik mag'lubiyat, raqib g'olib. Tarmoq uzilishi chiqish hisoblanmaydi.
-- **Ball (D93):** faqat g'olib har o'z to'g'ri javobi uchun 2.4 oladi (texnik g'alabada ham); yutqazgan, durang va bekor qilingan duel 0. `duels.winner_points` yakunlanganda bir marta yoziladi; reyting va profil uni imtihon ballari bilan qo'shadi.
+- **Ball yo'q (D139):** natija faqat g'olib, mag'lub yoki durang.
 - Ko'p javobli savol faqat barcha to'g'ri variantlar aniq tanlanganda to'g'ri hisoblanadi.
 
 ## 2. Holatlar
@@ -45,7 +45,7 @@ natija  (revealed_at bor)   → revealed_at + 5 s: keyingi savol (yangi 30 s) yo
 
 | Jadval | Mazmuni |
 |--------|---------|
-| `duels` | yaratgan va raqib (shuning uchun ko'pi bilan 2 o'yinchi), fan, taklif kodi (128 bit tasodifiy) va muddati, holat, tayyorlik vaqtlari, `current_position`, natija, to'g'ri javoblar soni va vaqti, `winner_points`, tugash vaqti |
+| `duels` | yaratgan va raqib (shuning uchun ko'pi bilan 2 o'yinchi), fan, taklif kodi (128 bit tasodifiy) va muddati, holat, tayyorlik vaqtlari, `current_position`, natija, to'g'ri javoblar soni va vaqti, `winner_points` (D139 dan oldingi tarix, endi yozilmaydi), tugash vaqti |
 | `duel_questions` | (duel, tartib raqami) → savol, variantlar tartibi, savol boshlangan va tugaydigan vaqt, ko'rsatilgan vaqt. Start'da yoziladi, keyin o'zgarmaydi |
 | `duel_answers` | (duel, tartib raqami, o'yinchi) bo'yicha noyob: tanlangan variantlar, to'g'riligi, javob vaqti (ms), yuborilgan vaqt. Qator yo'q = javob berilmagan |
 
@@ -89,7 +89,6 @@ Holat (`DuelView`)da: `current` (savol, variantlar, `correctCount`, `startedAt`,
 |---|-------|-----------|
 | DQ-C | Tayyorlik bosqichida raqib chiqib ketsa? | Hozir 2 daqiqa kutib bekor bo'ladi; qo'shimcha qoida kerak emas |
 | DQ-D | Bir vaqtda nechta ochiq duel? | Har talabaga bitta ochiq duel (yaratgan yoki qatnashgan) |
-| DQ-E | Reytingdagi Wins/Losses ustunlari (D61) | Reyting ekrani dizayni bilan birga |
 | DQ-F | Figma'da yo'q ekranlar | Arena (fan tanlash, tarix), kutish va havola, taklif sahifasi, tayyorlik, javob ko'rsatish bloki, natija, chiqish oynasi — hozir minimal, dizayn kerak. Figma'dagi «Savol 6 / 10» o'rniga 25 savol |
 
 ## 7. Sozlash (deploy)

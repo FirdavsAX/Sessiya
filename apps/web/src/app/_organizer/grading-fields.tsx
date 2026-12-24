@@ -90,6 +90,18 @@ export function gradingBody(f: GradingForm, count: number): { ok: true; body: Gr
   return { ok: true, body: { totalPoints: total, passPoints, gradeScale } };
 }
 
+/** Whether participants are ranked among themselves (D139); like the grading rule, set until the start. */
+export function RankingField({ on, onChange, disabled = false }: { on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+  return (
+    <div>
+      <label className={own.check}>
+        <input type="checkbox" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} /> Qatnashchilar reytingi
+      </label>
+      <span className={styles.hint}>Nazorat tugagach qatnashchilar faqat shu nazorat bo&apos;yicha o&apos;rinlarni ko&apos;radi.</span>
+    </div>
+  );
+}
+
 /** Points, pass mark and grades of an assessment; the creator's and any admin's to set until it starts (D138). */
 export function GradingFields({
   form,

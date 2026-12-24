@@ -51,24 +51,6 @@ export function getProfile(): Promise<ProfileView | null> {
   return apiGet<ProfileView>('/me/profile');
 }
 
-export type PointsView = {
-  total: number;
-  subjects: { subjectId: string; name: string; code: string | null; points: number; passedExams: number }[];
-};
-
-/** Competitive points: total and per subject (D89). */
-export async function getPoints(): Promise<PointsView> {
-  return (await apiGet<PointsView>('/me/points')) ?? { total: 0, subjects: [] };
-}
-
-export type RankingRow = { position: number; name: string; photo: string | null; points: number };
-export type RankingView = { items: RankingRow[]; total: number; page: number; limit: number; me: RankingRow | null };
-
-/** University ranking page and the student's own row (D91). */
-export async function getRanking(page = 1, limit = 50): Promise<RankingView> {
-  return (await apiGet<RankingView>(`/ranking?page=${page}&limit=${limit}`)) ?? { items: [], total: 0, page, limit, me: null };
-}
-
 /** One signed-in device of the account, for "Qurilmalarim" (docs/04 §2). */
 export type DeviceView = { id: string; device: string; createdAt: string; lastUsedAt: string; current: boolean };
 

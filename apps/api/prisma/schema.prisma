@@ -852,7 +852,7 @@ enum AttemptStatus {
 
 /// One test session in any mode (docs/03 §3.5). `configSnapshot` copies the
 /// settings at start, so later subject changes never touch old results.
-/// `pointsAwarded` is written once, when the attempt is finished (docs/08).
+/// `pointsAwarded` is history only: nothing writes it since D139 (docs/08).
 model TestAttempt {
   id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId          String        @map("user_id") @db.Uuid
@@ -988,7 +988,7 @@ model Duel {
   /// Sum of server-measured response times of correctly answered questions.
   creatorCorrectMs  Int?              @map("creator_correct_ms")
   opponentCorrectMs Int?              @map("opponent_correct_ms")
-  /// Competitive points of the winner (2.4 per correct answer, docs/08, D93);
+  /// History only: Duels give no points since D139. Was the winner's points (D93);
   /// 0 on a draw. Written once when the Duel completes, never changed.
   winnerPoints      Decimal           @default(0) @map("winner_points") @db.Decimal(6, 2)
   createdAt         DateTime          @default(now()) @map("created_at")
@@ -1151,6 +1151,8 @@ model Assessment {
   passPoints       Decimal?                   @map("pass_points") @db.Decimal(6, 2)
   /// [{ label, minPercent }], highest first, the last from 0; null: no grades (D138)
   gradeScale       Json?                      @map("grade_scale")
+  /// Participants see their place among this assessment's participants after the end (D139)
+  rankingEnabled   Boolean                    @default(false) @map("ranking_enabled")
   publishedAt      DateTime?                  @map("published_at")
   cancelledAt      DateTime?                  @map("cancelled_at")
   createdAt        DateTime                   @default(now()) @map("created_at")

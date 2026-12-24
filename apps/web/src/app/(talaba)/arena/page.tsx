@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { getDuelHistory, getDuelSubjects } from '@/lib/api';
-import { OUTCOME_LABEL, formatPoints } from '@/lib/duel';
+import { OUTCOME_LABEL } from '@/lib/duel';
 import { Badge, meta } from '../../student-ui';
 import CreateDuel from './create-duel';
 import styles from '../../student.module.css';
@@ -48,7 +48,6 @@ async function Arena() {
                       {meta(
                         d.subject.name,
                         d.yourCorrect !== null && `${d.yourCorrect} : ${d.opponentCorrect ?? 0}`,
-                        d.pointsAwarded > 0 && `+${formatPoints(d.pointsAwarded)} ball`,
                         d.technicalDefeat && 'texnik',
                       )}
                     </span>

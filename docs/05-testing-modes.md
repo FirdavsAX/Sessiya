@@ -19,7 +19,7 @@
 
 ## 3. Sessiya natijasini hisoblash ✅ (D26)
 
-Bu **sessiya natijasi** (imtihon bahosi, Practice/Shadow natijasi). Competitive points bilan aralashtirilmaydi — ular alohida (08-hujjat).
+Bu **sessiya natijasi** (imtihon bahosi, Practice/Shadow natijasi). U hech qayerda to'planmaydi (D139, 08-hujjat).
 
 - Savolning maksimal qiymati: **1.2** (imtihonda 30 ÷ 25).
 - Ko'p javobli savolda 1.2 to'g'ri javoblar orasida **teng bo'linadi**; har topilgan to'g'ri javob o'z ulushini beradi:
@@ -63,9 +63,8 @@ Har fan uchun admin sozlaydi. Standart qiymatlar:
 - ✅ Har urinishda savollar turlarining soni har xil bo'lishi mumkin (tasodifiy tanlanadi), lekin ko'p javoblilar bitta javoblilardan oshmaydi.
 - ✅ Imtihon uchun fanda kamida 25 ta nashr qilingan savol kerak, aks holda "Imtihon hozircha mavjud emas" (D81). 💡 Fanda ko'p javobli savollar kam bo'lsa, ular borlaricha olinadi va qolgani bitta javoblilar bilan to'ldiriladi. Savollar umumiy soni 25 tadan kam bo'lsa, imtihon boshlanmaydi va admin ogohlantiriladi.
 - Natija ball va foizda ko'rsatiladi: "25.6 / 30 · 85.3% · O'tdi". O'tmagan natija ham saqlanadi va tarixda ko'rinadi.
-- Competitive points faqat o'tgan imtihondan (08-hujjat).
 - 💡 To'g'ri javoblar imtihon yakunlangandan keyingina ko'rsatiladi.
-- ✅ Vaqt backend'da nazorat qilinadi (D80): talaba sahifada bo'lsa, vaqt tugaganda javoblar avtomatik yuboriladi va hisoblanadi. Talaba qaytmasa, urinish natija sifatida hisoblanmaydi (EXPIRED, ball va points yo'q). Vaqt tugashi avtomatik 0 ball emas.
+- ✅ Vaqt backend'da nazorat qilinadi (D80): talaba sahifada bo'lsa, vaqt tugaganda javoblar avtomatik yuboriladi va hisoblanadi. Talaba qaytmasa, urinish natija sifatida hisoblanmaydi (EXPIRED, ball yo'q). Vaqt tugashi avtomatik 0 ball emas.
 
 - ✅ Talaba imtihon davomida istalgan savolga qaytib, javobini o'zgartira oladi. Hisobga oxirgi javob olinadi.
 - 💡 Javoblar brauzerda saqlanadi (sahifa yangilansa tiklanadi) va yakunlashda bitta so'rov bilan yuboriladi (D76). Ball faqat imtihon yakunlanganda hisoblanadi.
@@ -110,8 +109,8 @@ Texnik qoidalar:
 - 💡 Namuna savollar **qat'iy belgilangan to'plam**: admin 10 ta savolni "namuna" deb belgilaydi; belgilamasa, tizim bir marta 10 tasini tanlab qotiradi. Shunday qilib, Practice'ni qayta-qayta boshlab butun bazani ko'rib chiqib bo'lmaydi.
 - Namuna savollar boshqa rejimlarda ishlatilmaydi.
 
-### Points va reytingga ta'siri ✅ (D83, D48)
+### Reytingga ta'siri ✅ (D139)
 
-Competitive points faqat **Exam Simulation** (va keyin Duel) dan keladi. Practice, Shadow va Endless points bermaydi va reytingga ta'sir qilmaydi — ular faqat o'z natijasi/statistikasini ko'rsatadi. Batafsil: 08-points-and-rankings.md.
+Hech bir rejim to'planadigan ball bermaydi: Exam Simulation, Practice, Shadow va Endless faqat o'z natijasini ko'rsatadi. Reyting faqat uni yoqqan nazorat ichida. Batafsil: 08-points-and-rankings.md.
 
 Sessiya natijasini hisoblash (3-bo'lim) barcha rejimlarda bir xil; o'tish bali Exam Simulation'da (platforma qoidasi) va nazoratda (yaratganning qoidasi, D138).

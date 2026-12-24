@@ -57,7 +57,7 @@ Har modul o'z ma'lumotlariga egalik qiladi. Boshqa modul ma'lumotiga to'g'ridan-
 | Testing | Practice, Endless rejimlari (All Questions olib tashlandi, D97) | 5 |
 | Exam | Exam Simulation, natijalar, tarix | 6 |
 | Testing → Shadow | Practice ichida: oldingi Practice urinishini qayta ishlash | 5–6 |
-| Points / Rankings | `points_awarded` yig'indilari (D54), universitet reytingi, profildagi fanlar bo'yicha ballar | 6–7 |
+| Nazorat reytingi | O'rinlar `assessment_results` dan so'rov paytida (D139); umumiy reyting yo'q | 6–7 |
 | Duel | Raqobat rejimi (Socket.IO) | 8 |
 | Admin | Yuqoridagilarning admin endpoint'lari (har modul o'z admin controller'iga ega) | 2–4 |
 

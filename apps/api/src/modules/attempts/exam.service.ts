@@ -12,7 +12,6 @@ export interface ExamHistoryItem {
   maxScore: number;
   scorePercent: number | null;
   passed: boolean | null;
-  pointsAwarded: number;
 }
 
 export interface ExamOverview {
@@ -113,7 +112,6 @@ export class ExamService {
         maxScore: Number(r.maxScore),
         scorePercent: r.scorePercent === null ? null : Number(r.scorePercent),
         passed: r.passed,
-        pointsAwarded: Number(r.pointsAwarded),
       })),
     };
   }

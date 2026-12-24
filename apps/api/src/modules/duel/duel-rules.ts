@@ -6,8 +6,6 @@ export const READY_TTL_MS = 2 * 60 * 1000;
 export const QUESTION_TIME_MS = 30 * 1000;
 /** After both answers (or the deadline) the question's result is shown this long before the next one starts. */
 export const REVEAL_MS = 5 * 1000;
-/** Competitive points per correct answer, for the winner only (docs/08, D93). */
-export const DUEL_POINTS_PER_CORRECT = 2.4;
 
 export type DuelOutcome = 'PLAYER_ONE_WON' | 'PLAYER_TWO_WON' | 'DRAW';
 
@@ -58,9 +56,4 @@ export function isExactlyCorrect(selected: string[], correct: string[]): boolean
   if (selected.length !== correct.length) return false;
   const want = new Set(correct);
   return selected.every((id) => want.has(id));
-}
-
-/** Winner's points: 2.4 for each correct answer, in hundredths to avoid float drift. A draw gives none. */
-export function winnerPoints(correct: number): number {
-  return (Math.round(DUEL_POINTS_PER_CORRECT * 100) * correct) / 100;
 }

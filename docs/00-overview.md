@@ -36,7 +36,7 @@
 4. Fanni alohida sotib olish va kirish nazorati
 5. Practice rejimi (All Questions olib tashlandi, D97)
 6. Exam Simulation, urinishlar tarixi va natijalar
-7. Competitive points va universitet reytingi
+7. Tanlangan nazoratlar ichidagi reyting (D139)
 8. Duel
 
 ✅ MVP'ga kirmaydi: Duel, Google login, mobil ilova. Shadow — Practice bo'limining bir qismi (05-hujjat), alohida raqobat rejimi emas.
@@ -66,5 +66,5 @@
 | Attempt | Bitta test/imtihon urinishi |
 | Subject access | Talabaning fanga kirish huquqi |
 | Sessiya natijasi | Bitta sessiyaning bahosi, qisman ball bilan (05) |
-| Competitive points | Faqat imtihondagi to'liq to'g'ri javoblar uchun to'planadigan ballar; reyting shunga asoslanadi (08) |
+| Reyting | Bitta nazorat qatnashchilari orasidagi o'rin, faqat reytingi yoqilgan nazoratda; umumiy reyting yo'q (08) |
 | Shadow | Practice ichida: oldingi Practice urinishini o'sha tartibda qayta ishlash (05) |

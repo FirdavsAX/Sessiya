@@ -2,7 +2,7 @@ import Link from 'next/link';
 import styles from './legal.module.css';
 
 /** The edition shown on /shartlar and /qoidalar; the API's TERMS_VERSION records which one was accepted (D111). */
-export const TERMS_UPDATED = '2026-yil 7-dekabr';
+export const TERMS_UPDATED = '2026-yil 24-dekabr';
 
 export type LegalSection = { title: string; items: React.ReactNode[] };
 

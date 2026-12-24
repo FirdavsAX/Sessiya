@@ -59,7 +59,7 @@ Profil ataylab minimal. Tavsiya etilgan maydonlar (Q30):
 
 | Maydon | Majburiy? | Nega kerak |
 |--------|-----------|------------|
-| Universitet | Ha | Talabaga o'z universiteti fanlarini ko'rsatish; keyinchalik universitet ichidagi reyting |
+| Universitet | Ha | Talabaga o'z universiteti fanlarini ko'rsatish |
 | Yo'nalish | Ha | Talabani aniqlash va keyingi statistika uchun. Fan tavsiyasi yo'q (D55). Fakultet yo'q (D63) |
 | Kurs va semestr | Ha | Yo'nalishdagi admin qo'shgan "N-kurs M-semestr" variantlaridan biri (D63). Fanlar semestrga bog'liq |
 

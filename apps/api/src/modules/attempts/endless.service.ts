@@ -1,5 +1,5 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { tashkentDayStart } from '../profile/points-limits.js';
+import { tashkentDayStart } from './tashkent-day.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { AttemptsService } from './attempts.service.js';
@@ -31,7 +31,7 @@ export interface EndlessOverview {
  * the browser keeps the queue (a wrong answer goes back to its end, a correct
  * one is done) and sends every answer once at the end. No time limit; the
  * student stops it, or it ends when every question is answered correctly.
- * Only the final statistics are stored. No points (D83).
+ * Only the final statistics are stored.
  */
 @Injectable()
 export class EndlessService {

@@ -56,6 +56,8 @@ export const createAssessmentSchema = z
     startsAt: instant,
     endsAt: instant,
     ...gradingFields,
+    /** Participants are ranked among themselves after the end (D139) */
+    rankingEnabled: z.boolean().optional(),
   })
   .refine(fitsWindow, windowMessage);
 export const updateAssessmentSchema = z
@@ -68,6 +70,8 @@ export const updateAssessmentSchema = z
     startsAt: instant.optional(),
     endsAt: instant.optional(),
     ...gradingFields,
+    /** Participants are ranked among themselves after the end (D139) */
+    rankingEnabled: z.boolean().optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), { message: "Nothing to change" })
   .refine(fitsWindow, windowMessage);
@@ -113,6 +117,7 @@ const assessmentSelect = {
   totalPoints: true,
   passPoints: true,
   gradeScale: true,
+  rankingEnabled: true,
   publishedAt: true,
   cancelledAt: true,
   createdAt: true,
@@ -152,7 +157,7 @@ export type AssessmentWithIdentityCode = AssessmentView & { identityCode: string
  * What may change: a draft, anything. Published, before the start: everything
  * but the collection (the pool is frozen). In progress: only the title, the
  * description and a later end, so nobody's running attempt changes and
- * everyone is graded by the same rule (D138).
+ * everyone is graded and ranked by the same rule (D138, D139).
  * Completed or cancelled: nothing.
  */
 @Injectable()
@@ -243,6 +248,7 @@ export class AssessmentsService {
           endsAt: input.endsAt,
           createdById: actor.id,
           ...policyData(grading),
+          rankingEnabled: input.rankingEnabled ?? false,
           ...(await freshAccess(tx)),
           identityCodeHash: hashIdentityCode(pepper, identityCode),
           identityCodeHint: identityCodeHint(identityCode),
@@ -272,6 +278,7 @@ export class AssessmentsService {
       const policy = policyOf(row);
       const grading = nextPolicy(policy, input);
       const gradingChanged = JSON.stringify(grading) !== JSON.stringify(policy);
+      const rankingChanged = input.rankingEnabled !== undefined && input.rankingEnabled !== row.rankingEnabled;
 
       // Published: the pool is frozen. In progress: attempts may be running.
       const locked: string[] = [];
@@ -279,6 +286,7 @@ export class AssessmentsService {
       if (status === "IN_PROGRESS") {
         for (const f of ["questionCount", "durationMinutes", "startsAt"] as const) if (changed[f]) locked.push(f);
         if (gradingChanged) locked.push("the grading rule");
+        if (rankingChanged) locked.push("rankingEnabled");
         if (changed.endsAt && next.endsAt < row.endsAt) locked.push("endsAt (only a later end)");
       }
       if (locked.length > 0) {
@@ -309,6 +317,7 @@ export class AssessmentsService {
           ...(changed.startsAt && { startsAt: next.startsAt }),
           ...(changed.endsAt && { endsAt: next.endsAt }),
           ...(gradingChanged && policyData(grading)),
+          ...(rankingChanged && { rankingEnabled: input.rankingEnabled }),
         },
       });
       // A start moved into the past begins it now
@@ -426,6 +435,7 @@ export class AssessmentsService {
         totalPoints: true,
         passPoints: true,
         gradeScale: true,
+        rankingEnabled: true,
       },
     });
     if (!row) throw new NotFoundException("Assessment not found");
@@ -495,6 +505,7 @@ type LockedRow = {
   totalPoints: Prisma.Decimal;
   passPoints: Prisma.Decimal | null;
   gradeScale: Prisma.JsonValue;
+  rankingEnabled: boolean;
 };
 
 /** The rule after a request; refuses parts that do not fit together. */

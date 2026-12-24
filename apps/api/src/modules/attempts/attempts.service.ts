@@ -6,7 +6,6 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
 import { checkSelection } from './answer-check.js';
-import { EXAM_POINTS_PER_DAY, finishedTooFast, tashkentDayStart } from '../profile/points-limits.js';
 
 /**
  * Questions a Shadow may repeat: live ones, and ones a fix replaced since
@@ -104,7 +103,6 @@ export interface AttemptResult {
   maxScore: number;
   scorePercent: number | null;
   passed: boolean | null;
-  pointsAwarded: number;
   /** Exam only: the pass mark the attempt started with */
   passPercent: number | null;
   /** Endless only: answered questions, fully correct ones and the best streak */
@@ -391,7 +389,7 @@ export class AttemptsService {
    * Endless finish (D99): the answers in the order given, repeats included.
    * Each one is checked against the key; a question already answered correctly
    * may not come again. Only the statistics are written: all answers, correct
-   * ones and the longest run of correct answers. No points (D83).
+   * ones and the longest run of correct answers.
    */
   private async finishEndless(a: AttemptRow, input: Finish): Promise<void> {
     // Only questions served in this run can be answered (D116)
@@ -422,7 +420,6 @@ export class AttemptsService {
           endlessAnswered: results.length,
           endlessCorrect: results.filter(Boolean).length,
           bestStreak: bestStreak(results),
-          pointsAwarded: 0,
         },
       }),
       // Only the statistics stay: the served questions go (D99, D116)
@@ -491,8 +488,6 @@ export class AttemptsService {
     );
 
     await this.prisma.$transaction(async (tx) => {
-      // Competitive points (D83): only a passed exam adds its whole score, fractions kept, within the limits of D114
-      const pointsAwarded = scored?.passed && (await this.examGivesPoints(tx, a, now)) ? scored.score : 0;
       const done = await tx.testAttempt.updateMany({
         where: { id: a.id, status: 'IN_PROGRESS' },
         data: {
@@ -501,7 +496,6 @@ export class AttemptsService {
           score: scored?.score ?? null,
           scorePercent: scored?.scorePercent ?? null,
           passed: scored ? (scored.passed ?? null) : null,
-          pointsAwarded,
         },
       });
       if (done.count === 0) return; // another request finished it first
@@ -525,29 +519,6 @@ export class AttemptsService {
         WHERE aq.id = r.id AND aq.attempt_id = ${a.id}::uuid`;
     }, { timeout: 15_000 });
     return this.result(await this.load(userId, attemptId));
-  }
-
-  /**
-   * D114: a passed exam gives points only when it took at least 5 seconds a
-   * question and fewer than 8 exams of the subject gave points today (Tashkent).
-   * The lock makes parallel finishes of the same student and subject count
-   * one after the other. The result itself is stored either way.
-   */
-  private async examGivesPoints(tx: Prisma.TransactionClient, a: AttemptRow, now: Date): Promise<boolean> {
-    if (finishedTooFast(a.startedAt, now, a.totalQuestions)) return false;
-    const lock = `exam-points:${a.userId}:${a.subjectId}`;
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
-    const today = await tx.testAttempt.count({
-      where: {
-        userId: a.userId,
-        subjectId: a.subjectId,
-        mode: 'EXAM_SIMULATION',
-        status: 'COMPLETED',
-        pointsAwarded: { gt: 0 },
-        finishedAt: { gte: tashkentDayStart(now) },
-      },
-    });
-    return today < EXAM_POINTS_PER_DAY;
   }
 
   /**
@@ -589,7 +560,6 @@ export class AttemptsService {
       maxScore: Number(a.maxScore),
       scorePercent: a.scorePercent === null ? null : Number(a.scorePercent),
       passed: a.passed,
-      pointsAwarded: Number(a.pointsAwarded),
       passPercent: (a.configSnapshot as unknown as AttemptConfig).passPercent ?? null,
       endless:
         a.mode === 'ENDLESS' ? { answered: a.endlessAnswered ?? 0, correct: a.endlessCorrect ?? 0, bestStreak: a.bestStreak ?? 0 } : null,

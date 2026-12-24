@@ -12,7 +12,7 @@ Icons exported from Figma: `public/icons/back.svg`, `lock.svg`, `check.svg`,
   initials 11px semibold #686868.
 - **Content**: padding 24px 20px 28px, gap 24px.
 - **Bottom tab bar**: top border, padding 8px 12px 20px, gap 8px. Tabs "Bosh sahifa",
-  "Arena", "Reyting": equal width, padding 12px 11px, radius 8px, 14px medium #202020;
+  "Arena" (D139: "Reyting" tabi olib tashlandi): equal width, padding 12px 11px, radius 8px, 14px medium #202020;
   active = bg #fff3e7, semibold #97480c.
 - **Page title**: 30px semibold, line 41px, tracking -1.02px.
 

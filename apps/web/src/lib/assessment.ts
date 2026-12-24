@@ -78,9 +78,15 @@ export type MyResult = {
   };
   attempt: { status: AttemptStatus; startedAt: string; deadlineAt: string; finishedAt: string | null } | null;
   disclosure: Disclosure;
+  /** Null: no ranking here (D139) */
+  ranking: { open: boolean; availableAt: string | null } | null;
   result: ResultSummary | null;
   questions: ResultQuestion[] | null;
 };
+
+export type RankingRow = { position: number; name: string; photo: string | null; score: number; scorePercent: number };
+/** The places inside one assessment, and the caller's own row. */
+export type RankingView = { items: RankingRow[]; total: number; page: number; limit: number; me: RankingRow | null };
 
 /** Error of a participant call: the HTTP status and the API's code, when there was an answer. */
 export type CallError = { status: number | null; code: string | null; retryAfterSeconds?: number };

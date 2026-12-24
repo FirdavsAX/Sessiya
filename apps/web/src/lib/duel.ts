@@ -18,7 +18,7 @@ export type DuelView = {
   status: DuelStatus;
   subject: { id: string; name: string };
   you: PlayerRole;
-  players: { role: PlayerRole; displayName: string; avatarUrl: string | null; ready: boolean; points: number }[];
+  players: { role: PlayerRole; displayName: string; avatarUrl: string | null; ready: boolean }[];
   questionCount: number;
   inviteCode: string | null;
   inviteExpiresAt: string;
@@ -34,7 +34,6 @@ export type DuelView = {
   exitedBy: PlayerRole | null;
   cancelReason: 'INVITE_EXPIRED' | 'READY_TIMEOUT' | 'NOT_ENOUGH_QUESTIONS' | 'CREATOR_CANCELLED' | null;
   score: { you: { correct: number; correctMs: number }; opponent: { correct: number; correctMs: number } } | null;
-  pointsAwarded: number | null;
   startedAt: string | null;
   finishedAt: string | null;
   serverTime: string;
@@ -57,7 +56,6 @@ export type DuelHistoryItem = {
   opponent: { displayName: string; avatarUrl: string | null } | null;
   yourCorrect: number | null;
   opponentCorrect: number | null;
-  pointsAwarded: number;
   finishedAt: string | null;
 };
 
@@ -69,6 +67,3 @@ export const CANCEL_LABEL = {
   NOT_ENOUGH_QUESTIONS: "Fanda duel uchun yetarli savol yo'q.",
   CREATOR_CANCELLED: 'Duelni yaratgan talaba uni bekor qildi.',
 } as const;
-
-/** "1 234.5" style points, like the profile. */
-export const formatPoints = (n: number) => String(Math.round(n * 100) / 100);

@@ -15,17 +15,24 @@ const sections: LegalSection[] = [
   {
     title: 'Mashq qilish',
     items: [
-      "Mavzularni yoki savollar oralig'ini va savollar sonini tanlab mashq qilasiz. Mashq ball bermaydi va reytingga ta'sir qilmaydi.",
+      "Mavzularni yoki savollar oralig'ini va savollar sonini tanlab mashq qilasiz.",
       "«Qayta ishlash» oxirgi yakunlangan mashqdagi savollarni qayta ishlash imkonini beradi.",
     ],
   },
   {
     title: 'Imtihon simulyatsiyasi',
     items: [
-      "Imtihon vaqt bilan cheklangan. Vaqt tugaganda sahifada bo'lsangiz, javoblaringiz avtomatik yuboriladi; qaytib kelinmagan imtihon ball bermaydi.",
+      "Imtihon vaqt bilan cheklangan. Vaqt tugaganda sahifada bo'lsangiz, javoblaringiz avtomatik yuboriladi; qaytib kelinmagan imtihon hisoblanmaydi.",
       "Har savol ko'pi bilan 1.2 ball. Bir nechta to'g'ri javobli savolda ball to'g'ri javoblar soniga bo'linadi.",
-      "Natija maksimal ballning kamida 70% bo'lsa, imtihon o'tilgan hisoblanadi va to'plangan ball universitet reytingiga qo'shiladi. 70% dan past bo'lsa, natija ko'rsatiladi, lekin reytingga ball qo'shilmaydi.",
-      "Yakunlangan imtihon natijasi va berilgan ball o'zgartirilmaydi.",
+      "Natija maksimal ballning kamida 70% bo'lsa, imtihon o'tilgan hisoblanadi. 70% dan past bo'lsa ham natija ko'rsatiladi va saqlanadi.",
+      "Yakunlangan imtihon natijasi o'zgartirilmaydi.",
+    ],
+  },
+  {
+    title: 'Nazorat',
+    items: [
+      "Nazoratni o'qituvchi yoki administrator tuzadi: jami ball, o'tish bali va baholarni ular belgilaydi. Qoida nazorat boshlangandan keyin o'zgarmaydi.",
+      "Reyting faqat uni yoqqan nazoratda bo'ladi va shu nazorat qatnashchilarining o'zini o'z ichiga oladi. Balli yuqori bo'lgan oldinda, teng bo'lsa kamroq vaqt sarflagan. Reyting nazorat tugagach ochiladi.",
     ],
   },
   {
@@ -39,7 +46,7 @@ const sections: LegalSection[] = [
     title: 'Halollik qoidalari',
     items: [
       "Imtihon va duelni o'zingiz ishlang: boshqa odam sizning akkauntingizda ishlashi, javoblarni avtomatik topadigan dasturlar yoki platformadagi xatolardan foydalanish taqiqlanadi.",
-      "Reytingni sun'iy oshirishga urinish (bir nechta akkaunt, kelishilgan duellar va h.k.) ballarni bekor qilish va akkauntni bloklashga olib keladi.",
+      "Nazorat reytingini sun'iy oshirishga urinish (masalan, bir nechta akkaunt) akkauntni bloklashga olib keladi.",
       "Savollar va javoblarni ekran rasmi yoki boshqa usulda tarqatmang.",
       "Boshqa foydalanuvchilarni haqoratlovchi yoki nomaqbul ism qo'ymang.",
     ],
