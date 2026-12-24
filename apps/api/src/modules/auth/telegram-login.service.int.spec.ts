@@ -2,17 +2,20 @@
 import { loadEnv } from '../../config/env.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { SessionsService } from './sessions.service.js';
+import { INIT_DATA_TTL_MS } from './telegram-init-data.js';
+import { signInitData } from '../../test/telegram-init-data.js';
 import type { TelegramBot, TelegramUpdate } from './telegram-bot.js';
 import { BOT_TEXT, LOGIN_REQUEST_TTL_MS, TelegramLoginService } from './telegram-login.service.js';
 
 const url = process.env.TEST_DATABASE_URL;
 
 class FakeBot {
-  sent: { chatId: number; text: string; button?: string }[] = [];
+  sent: { chatId: number; text: string; button?: string; app?: string }[] = [];
   answers: string[] = [];
   edits: { text: string; url?: string }[] = [];
-  async sendMessage(chatId: number, text: string, markup?: { inline_keyboard: { callback_data: string }[][] }) {
-    this.sent.push({ chatId, text, button: markup?.inline_keyboard[0]?.[0]?.callback_data });
+  async sendMessage(chatId: number, text: string, markup?: { inline_keyboard: { callback_data?: string; web_app?: { url: string } }[][] }) {
+    const button = markup?.inline_keyboard[0]?.[0];
+    this.sent.push({ chatId, text, button: button?.callback_data, app: button?.web_app?.url });
   }
   async answerCallbackQuery(_id: string, text?: string) {
     this.answers.push(text ?? '');
@@ -141,10 +144,10 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     expect(await login.check(secret, {}, at(3000))).toMatchObject({ status: 'ok' });
   });
 
-  it('answers a bare /start with help and ignores other text', async () => {
+  it('answers a bare /start with the Mini App button and ignores other text (D137)', async () => {
     await login.handleUpdate({ ...startCommand(''), message: { ...startCommand('').message!, text: '/start' } }, base);
     await login.handleUpdate({ ...startCommand(''), message: { ...startCommand('').message!, text: 'salom' } }, base);
-    expect(bot.sent.map((m) => m.text)).toEqual([BOT_TEXT.help]);
+    expect(bot.sent).toEqual([{ chatId: telegramId, text: BOT_TEXT.welcome, button: undefined, app: 'https://sessiya.example/tg' }]);
   });
 
   it('keeps a renamed display name on later logins', async () => {
@@ -200,5 +203,55 @@ describe.skipIf(!url)('TelegramLoginService (database)', () => {
     expect(open).toHaveLength(4);
     expect(new Set(open.map((x) => x.loginId)).size).toBe(3);
     expect(open.every((x) => x.createdAt.getTime() >= at(10_000).getTime())).toBe(true);
+  });
+
+  describe('Mini App (D137)', () => {
+    const PHONE = { userAgent: 'Mozilla/5.0 (Linux; Android 14; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0 Mobile Safari/537.36' };
+    const initData = (user: object = from, when = base) => signInitData('1:test', user, when);
+    const open = () => prisma.session.findMany({ where: { user: { telegramId: BigInt(telegramId) }, revokedAt: null } });
+    const tokenOf = (r: Awaited<ReturnType<TelegramLoginService['miniApp']>>) => ('token' in r ? r.token : undefined);
+
+    beforeEach(() => prisma.session.deleteMany({ where: { user: { telegramId: BigInt(telegramId) } } }));
+
+    it('creates a new Telegram user and signs them in', async () => {
+      const newcomer = telegramId + 2_000_000;
+      const result = await login.miniApp(initData({ id: newcomer, first_name: 'Vali' }), undefined, PHONE, at(1000));
+      const auth = await new SessionsService(prisma).validate(tokenOf(result)!, at(2000));
+      expect(auth?.user).toMatchObject({ telegramId: BigInt(newcomer), displayName: 'Vali', role: 'STUDENT' });
+      await prisma.user.delete({ where: { id: auth!.user.id } });
+    });
+
+    it('keeps the session of the same person, even with old data, and replaces one of another account', async () => {
+      const token = tokenOf(await login.miniApp(initData(), undefined, PHONE, at(1000)));
+      expect(await login.miniApp(initData(), token, PHONE, at(INIT_DATA_TTL_MS * 3))).toEqual({ alreadySignedIn: true });
+      expect(await open()).toHaveLength(1);
+
+      const other = telegramId + 3_000_000;
+      const switched = tokenOf(await login.miniApp(initData({ id: other, first_name: 'Boshqa' }), token, PHONE, at(2000)));
+      expect(switched).toBeDefined();
+      expect((await new SessionsService(prisma).validate(switched!, at(3000)))?.user.telegramId).toBe(BigInt(other));
+      await prisma.user.deleteMany({ where: { telegramId: BigInt(other) } });
+    });
+
+    it('counts repeated openings on one phone as one device and closes nothing else (D35)', async () => {
+      const user = await prisma.user.findUniqueOrThrow({ where: { telegramId: BigInt(telegramId) } });
+      const sessions = new SessionsService(prisma);
+      await sessions.create(user.id, {}, at(0));
+      await sessions.create(user.id, {}, at(1));
+      for (let i = 0; i < 5; i++) await login.miniApp(initData(), undefined, PHONE, at(1000 + i));
+      expect(await open()).toHaveLength(7);
+      expect(bot.sent).toEqual([]);
+      expect((await sessions.list({ sessionId: '', user }, at(2000))).map((d) => d.device)).toContain('Telegram · Android');
+    });
+
+    it('refuses forged and old data, and a blocked user', async () => {
+      await expect(login.miniApp(signInitData('2:other', from, base), undefined, PHONE, at(1000))).rejects.toThrow('Invalid Telegram data');
+      await expect(login.miniApp(initData(), undefined, PHONE, at(INIT_DATA_TTL_MS + 1000))).rejects.toThrow('Telegram data expired');
+      const where = { telegramId: BigInt(telegramId) };
+      await prisma.user.update({ where, data: { status: 'BLOCKED' } });
+      await expect(login.miniApp(initData(), undefined, PHONE, at(1000))).rejects.toThrow('User is blocked');
+      await prisma.user.update({ where, data: { status: 'ACTIVE' } });
+      expect(await open()).toHaveLength(0);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { ForbiddenException, Inject, Injectable, Logger, Optional, ServiceUnavailableException, type OnApplicationBootstrap } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, Logger, Optional, ServiceUnavailableException, UnauthorizedException, type OnApplicationBootstrap } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { ENV, telegramConfig, type Env, type TelegramConfig } from '../../config/env.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -6,6 +6,7 @@ import { deviceLabel, tashkentTime } from './device-label.js';
 import { safeReturnPath } from './return-path.js';
 import { hashSessionToken, newSessionToken } from './session-token.js';
 import { SessionsService, type SessionMeta } from './sessions.service.js';
+import { MINI_APP_AGENT, miniAppLoginId, readInitData } from './telegram-init-data.js';
 import { TelegramBot, telegramWebLink, type InlineKeyboard, type TelegramUpdate, type TelegramUser } from './telegram-bot.js';
 
 export const LOGIN_REQUEST_TTL_MS = 5 * 60 * 1000;
@@ -14,6 +15,13 @@ const START_COMMAND = /^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{1,64}))?$/;
 
 export const BOT_TEXT = {
   help: "Asosan'ga kirish uchun saytda «Telegram orqali kirish» tugmasini bosing.",
+  /** Answer to a bare /start when the Mini App is available (D137). */
+  welcome:
+    "Asosan — imtihonlarga tayyorlanish platformasi.\n\n" +
+    "Ilovani shu yerning o'zida ochish uchun pastdagi tugmani bosing: alohida kirish shart emas.",
+  openButton: '📚 Asosanni ochish',
+  menuButton: 'Asosan',
+  startCommand: 'Asosanni ochish',
   /**
    * Names the browser that asked and when (D113): someone who sent the student
    * their own login link would get the student's account on confirm.
@@ -40,7 +48,9 @@ export const BOT_TEXT = {
 export type CheckResult = { status: 'pending' } | { status: 'gone' } | { status: 'ok'; token: string; expiresAt: Date; returnTo: string };
 export type HandoffResult = { status: 'gone' } | { status: 'ok'; token: string; expiresAt: Date; returnTo: string };
 
-/** Telegram bot login (D62). See TelegramLoginRequest in schema.prisma. */
+export type MiniAppResult = { token: string; expiresAt: Date } | { alreadySignedIn: true };
+
+/** Telegram bot login (D62) and Mini App login (D137). See TelegramLoginRequest in schema.prisma. */
 @Injectable()
 export class TelegramLoginService implements OnApplicationBootstrap {
   private readonly logger = new Logger(TelegramLoginService.name);
@@ -58,7 +68,7 @@ export class TelegramLoginService implements OnApplicationBootstrap {
     this.bot = bot ?? (this.config ? new TelegramBot(this.config.botToken) : null);
   }
 
-  /** On Render, points the bot's webhook at this API on every start. */
+  /** On Render, points the bot's webhook and its Mini App button at this deployment on every start. */
   onApplicationBootstrap(): void {
     const base = this.env.RENDER_EXTERNAL_URL;
     if (!this.config || !this.bot || !base) return;
@@ -66,6 +76,44 @@ export class TelegramLoginService implements OnApplicationBootstrap {
       .setWebhook(`${base}/api/telegram/webhook`, this.config.webhookSecret)
       .then(() => this.logger.log('Telegram webhook registered'))
       .catch((err: unknown) => this.logger.error(`Telegram webhook registration failed: ${String(err)}`));
+
+    const app = this.miniAppUrl();
+    if (!app) return;
+    Promise.all([
+      this.bot.setMenuButton(BOT_TEXT.menuButton, app),
+      this.bot.setCommands([{ command: 'start', description: BOT_TEXT.startCommand }]),
+    ])
+      .then(() => this.logger.log('Telegram Mini App button set'))
+      .catch((err: unknown) => this.logger.error(`Telegram Mini App button failed: ${String(err)}`));
+  }
+
+  /** The site's Mini App entry page, or null: Telegram opens only https addresses. */
+  private miniAppUrl(): string | null {
+    const site = this.env.WEB_URL;
+    return site?.startsWith('https://') ? new URL('/tg', site).toString() : null;
+  }
+
+  /**
+   * Signs in a student who opened the site inside Telegram (D137). Telegram
+   * itself vouches for them in `initData`, so there is no link or confirmation.
+   * A web view already signed in as the same person keeps its session; one
+   * left signed in as another Telegram account gets a new one.
+   */
+  async miniApp(initData: string, currentToken: string | undefined, meta: SessionMeta, now = new Date()): Promise<MiniAppResult> {
+    if (!this.config) throw new ServiceUnavailableException('Telegram login is not configured');
+    const data = readInitData(initData, this.config.botToken, now);
+    if (!data) throw new UnauthorizedException('Invalid Telegram data');
+
+    const current = currentToken ? await this.sessions.validate(currentToken, now) : null;
+    if (current?.user.telegramId === BigInt(data.user.id)) return { alreadySignedIn: true };
+    // After a reload the web view still has the data of its first opening.
+    if (!data.fresh) throw new UnauthorizedException('Telegram data expired');
+
+    const user = await this.saveUser(data.user);
+    if (user.status !== 'ACTIVE') throw new ForbiddenException('User is blocked');
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: now } });
+    const userAgent = MINI_APP_AGENT + (meta.userAgent ?? '');
+    return this.openSession(user, { ...meta, userAgent, loginId: miniAppLoginId(user.id, deviceLabel(userAgent)) }, now);
   }
 
   /**
@@ -153,7 +201,13 @@ export class TelegramLoginService implements OnApplicationBootstrap {
       const match = START_COMMAND.exec(message.text.trim());
       if (!match) return;
       const code = match[1];
-      if (!code) return this.bot.sendMessage(message.chat.id, BOT_TEXT.help);
+      if (!code) {
+        const app = this.miniAppUrl();
+        if (!app) return this.bot.sendMessage(message.chat.id, BOT_TEXT.help);
+        return this.bot.sendMessage(message.chat.id, BOT_TEXT.welcome, {
+          inline_keyboard: [[{ text: BOT_TEXT.openButton, web_app: { url: app } }]],
+        });
+      }
       const request = await this.openRequest(code, now);
       if (!request) return this.bot.sendMessage(message.chat.id, BOT_TEXT.expired);
       const text = BOT_TEXT.confirm(request.requestedFrom ?? deviceLabel(undefined), tashkentTime(request.createdAt));
@@ -172,19 +226,24 @@ export class TelegramLoginService implements OnApplicationBootstrap {
     }
   }
 
-  private async confirm(code: string, from: TelegramUser, now: Date): Promise<{ reply: string; handoff?: string }> {
-    const request = await this.openRequest(code, now);
-    if (!request) return { reply: BOT_TEXT.expired };
-
+  /** The user of this Telegram account, created on the first login. */
+  private saveUser(from: TelegramUser) {
     const displayName = [from.first_name, from.last_name].filter(Boolean).join(' ');
     const telegramUsername = from.username ?? null;
     // The display name comes from Telegram only on the first login; the
     // student may change it later (docs/04 §5).
-    const user = await this.prisma.user.upsert({
+    return this.prisma.user.upsert({
       where: { telegramId: BigInt(from.id) },
       create: { telegramId: BigInt(from.id), displayName, telegramUsername },
       update: { telegramUsername },
     });
+  }
+
+  private async confirm(code: string, from: TelegramUser, now: Date): Promise<{ reply: string; handoff?: string }> {
+    const request = await this.openRequest(code, now);
+    if (!request) return { reply: BOT_TEXT.expired };
+
+    const user = await this.saveUser(from);
     if (user.status !== 'ACTIVE') return { reply: BOT_TEXT.blocked };
 
     const handoff = newSessionToken();

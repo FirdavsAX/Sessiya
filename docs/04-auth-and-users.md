@@ -4,7 +4,7 @@
 
 ## 1. Login ✅ (D8, D19, D62)
 
-- Faqat **Telegram bot** orqali, oddiy web saytda. Mini App yo'q.
+- Faqat Telegram orqali: saytda **Telegram bot** bilan (pastdagi oqim), Telegram ichida **Mini App** bilan (avtomatik, D137).
 - Telegram Login Widget ishlatilmaydi: 2026-yilda uning tasdiqlash xabari ko'p hollarda yetib kelmadi (D62).
 - Login sahifasi dizayni Figma'da.
 - Bot: `@sessiya_app_bot`. Bot tokeni va webhook siri faqat server muhitida (Render env) saqlanadi.
@@ -21,6 +21,14 @@
 6. Profil to'ldirilmagan bo'lsa, talaba profil (onboarding) sahifasiga yo'naltiriladi. Profilni birinchi marta saqlash uchun «Foydalanish shartlari» va «Platforma qoidalari»ga rozilik belgisi majburiy; rozilik vaqti va versiyasi `users` jadvalida saqlanadi (D111).
 
 Maxfiy kalit faqat kirishni boshlagan brauzerda bo'lgani uchun, `t.me` havolasini ko'rgan boshqa odam u orqali sessiya ola olmaydi. Botdagi tugma tokeni faqat tasdiqlagan talabaning shaxsiy chatida ko'rinadi; xabar 5 daqiqa ichida boshqaga yuborilsa, u bir marta kira oladi — shuning uchun token qisqa muddatli va bir martalik. Bot xabari talabaga tugmani faqat o'zi saytda kirishni boshlagan bo'lsa bosishni eslatadi.
+
+### Mini App oqimi (D137)
+
+1. Talaba botdagi «Asosanni ochish» yoki menyu tugmasini bosadi, Telegram `WEB_URL/tg` ni ochadi.
+2. Sahifa `initData` ni `POST /api/auth/telegram/miniapp` ga yuboradi. API imzoni (`hash`, HMAC-SHA256, bot tokeni) va vaqtni (`auth_date`, 10 daqiqa) tekshiradi, foydalanuvchini topadi yoki yaratadi va sessiya cookie'sini o'rnatadi. Shu odamning amaldagi sessiyasi bo'lsa, yangisi ochilmaydi.
+3. Talaba `?next=` sahifasiga yoki bosh sahifaga, profili bo'lmasa onboarding'ga o'tadi. Sessiya tugasa, `/login` uni botsiz shu oqimga qaytaradi.
+
+`/tg` oddiy brauzerda ochilsa `/login` ga yo'naltiradi; Telegram Web'da (freym) saytni alohida oynada ochish tugmasini ko'rsatadi.
 
 ## 2. Sessiyalar ✅ (D52, P4)
 

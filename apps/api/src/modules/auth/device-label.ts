@@ -4,6 +4,7 @@
  * User-Agent. Order matters: Edge, Opera, Yandex and Samsung also say "Chrome".
  */
 const BROWSERS: [RegExp, string][] = [
+  [/^TelegramMiniApp /, 'Telegram'],
   [/Edg(e|A|iOS)?\//, 'Edge'],
   [/OPR\/|Opera/, 'Opera'],
   [/YaBrowser\//, 'Yandex'],

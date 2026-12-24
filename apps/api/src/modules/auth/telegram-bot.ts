@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** The parts of a Telegram Bot API update that the login uses. */
-const telegramUserSchema = z.object({
+export const telegramUserSchema = z.object({
   id: z.number().int().positive(),
   is_bot: z.boolean().optional(),
   first_name: z.string(),
@@ -43,7 +43,7 @@ export function telegramWebLink(botUsername: string, startCode: string): string 
   return `https://web.telegram.org/k/#?tgaddr=${encodeURIComponent(address)}`;
 }
 
-type InlineButton = { text: string; callback_data: string } | { text: string; url: string };
+type InlineButton = { text: string } & ({ callback_data: string } | { url: string } | { web_app: { url: string } });
 export type InlineKeyboard = { inline_keyboard: InlineButton[][] };
 
 /** Minimal Bot API client: plain HTTPS calls, no library. */
@@ -72,6 +72,15 @@ export class TelegramBot {
       allowed_updates: ['message', 'callback_query'],
       drop_pending_updates: true,
     });
+  }
+
+  /** The button beside the message field, in every private chat: opens the Mini App (D137). */
+  setMenuButton(text: string, url: string): Promise<void> {
+    return this.call('setChatMenuButton', { menu_button: { type: 'web_app', text, web_app: { url } } });
+  }
+
+  setCommands(commands: { command: string; description: string }[]): Promise<void> {
+    return this.call('setMyCommands', { commands });
   }
 
   private async call(method: string, body: object): Promise<void> {
