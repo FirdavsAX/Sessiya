@@ -409,7 +409,8 @@ export type AdminQuestion = {
   createdAt: string;
   /** Who made this version (D108); null on older rows */
   createdBy: { id: string; displayName: string; role: Role } | null;
-  options: { id: string; position: number; text: string; isCorrect: boolean }[];
+  /** `prompt`: the left side of a pair, in matching questions (D142) */
+  options: { id: string; position: number; text: string; prompt: string | null; isCorrect: boolean }[];
 };
 /** A subject a teacher writes questions for in Savolchi (D126). */
 export type TeacherSubjectRow = {
@@ -455,6 +456,7 @@ export type ImportPreview = {
     type: QuestionType;
     text: string;
     options: number;
+    image: ImageView | null;
     duplicate: boolean;
   }[];
 };
@@ -516,7 +518,7 @@ export type SubmissionDetail = SubmissionRow & {
       type: QuestionType;
       text: string;
       explanation: string | null;
-      options: { text: string; correct: boolean }[];
+      options: { text: string; prompt?: string; correct: boolean }[];
       duplicate: boolean;
       firstAt: number | null;
     }[];

@@ -11,6 +11,7 @@ import {
   type SubjectDetail,
 } from "@/lib/admin";
 import { TYPE_LABEL } from "@/lib/hotspot";
+import { isPlacement } from "@/lib/placement";
 import { MarkedPicture, QuestionPicture } from "../../../../question-picture";
 import { HotspotForm } from "./hotspot-form";
 import { Field } from "../../../universities/universities-admin";
@@ -273,7 +274,9 @@ function QuestionItem({
           <ul className={styles.options}>
             {x.options.map((o) => (
               <li key={o.id} data-correct={o.isCorrect || undefined}>
-                {o.isCorrect ? "✓" : "–"} {o.text}
+                {x.type === "ORDERING" ? `${o.position}.` : o.isCorrect ? "✓" : "–"}{" "}
+                {o.prompt && `${o.prompt} ↔ `}
+                {o.text}
               </li>
             ))}
           </ul>
@@ -394,14 +397,27 @@ function FixForm({
   const [text, setText] = useState(x.text);
   const [explanation, setExplanation] = useState(x.explanation ?? "");
   const [options, setOptions] = useState(
-    x.options.map((o) => ({ text: o.text, correct: o.isCorrect })),
+    x.options.map((o) => ({
+      text: o.text,
+      correct: o.isCorrect,
+      ...(o.prompt !== null && { prompt: o.prompt }),
+    })),
   );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Matching and ordering (D142): every row is right, its place is what counts
+  const placement = isPlacement(x.type);
+  const matching = x.type === "MATCHING";
+
+  /** Moves a row one place up: the order is the answer. */
+  const moveUp = (i: number) =>
+    setOptions((list) =>
+      list.map((o, j) => (j === i - 1 ? list[i]! : j === i ? list[i - 1]! : o)),
+    );
 
   const setOption = (
     i: number,
-    patch: Partial<{ text: string; correct: boolean }>,
+    patch: Partial<{ text: string; correct: boolean; prompt: string }>,
   ) =>
     setOptions((list) =>
       list.map((o, j) => (j === i ? { ...o, ...patch } : o)),
@@ -420,7 +436,9 @@ function FixForm({
     if (!r.ok)
       return setError(
         r.status === 400
-          ? "Savolni tekshiring: kamida 2 variant va 1 to'g'ri javob kerak"
+          ? placement
+            ? "Savolni tekshiring: 2–10 qator, bo'sh yoki takror qator bo'lmasin"
+            : "Savolni tekshiring: kamida 2 variant va 1 to'g'ri javob kerak"
           : r.status === 403
             ? "Bu fan sizga endi biriktirilmagan"
             : r.status === 409
@@ -443,14 +461,28 @@ function FixForm({
       </Field>
       {options.map((o, i) => (
         <div key={i} className={styles.actions}>
-          <label className={styles.check}>
+          {placement ? (
+            <span className={styles.number}>{i + 1}</span>
+          ) : (
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={o.correct}
+                onChange={(e) => setOption(i, { correct: e.target.checked })}
+              />
+              To&apos;g&apos;ri
+            </label>
+          )}
+          {matching && (
             <input
-              type="checkbox"
-              checked={o.correct}
-              onChange={(e) => setOption(i, { correct: e.target.checked })}
+              className={`${styles.input} ${styles.grow}`}
+              aria-label={`${i + 1}-juftlikning chap tomoni`}
+              value={o.prompt ?? ""}
+              maxLength={1000}
+              required
+              onChange={(e) => setOption(i, { prompt: e.target.value })}
             />
-            To&apos;g&apos;ri
-          </label>
+          )}
           <input
             className={`${styles.input} ${styles.grow}`}
             value={o.text}
@@ -458,6 +490,17 @@ function FixForm({
             required
             onChange={(e) => setOption(i, { text: e.target.value })}
           />
+          {x.type === "ORDERING" && (
+            <button
+              type="button"
+              className={styles.ghost}
+              aria-label={`${i + 1}-qatorni yuqoriga`}
+              disabled={i === 0}
+              onClick={() => moveUp(i)}
+            >
+              ↑
+            </button>
+          )}
           <button
             type="button"
             className={styles.ghost}
@@ -472,11 +515,15 @@ function FixForm({
         <button
           type="button"
           className={styles.ghost}
+          disabled={placement && options.length >= 10}
           onClick={() =>
-            setOptions((l) => [...l, { text: "", correct: false }])
+            setOptions((l) => [
+              ...l,
+              { text: "", correct: placement, ...(matching && { prompt: "" }) },
+            ])
           }
         >
-          + Variant
+          {placement ? "+ Qator" : "+ Variant"}
         </button>
       </div>
       <Field label="Izoh (ixtiyoriy)">

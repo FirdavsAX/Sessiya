@@ -21,6 +21,7 @@ import {
   type AssessmentWithIdentityCode,
   type ResultVisibility,
 } from '@/lib/organizer';
+import { isPlacement } from '@/lib/placement';
 import { MarkedPicture, QuestionPicture } from '../question-picture';
 import { Sheet } from '../admin/sheet';
 import { Field } from '../admin/universities/universities-admin';
@@ -614,7 +615,8 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
                       {q.options.map((o) => (
                         <li key={o.id} data-correct={o.isCorrect || undefined}>
                           {o.isCorrect ? '✓ ' : ''}
-                          {o.text} — {o.picked} ta tanlagan
+                          {o.prompt && `${o.prompt} ↔ `}
+                          {o.text} — {o.picked} ta {isPlacement(q.type) ? "to'g'ri joylagan" : 'tanlagan'}
                         </li>
                       ))}
                     </ul>

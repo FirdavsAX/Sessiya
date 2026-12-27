@@ -1,0 +1,25 @@
+// Matching and ordering questions (D142): an answer names an option for each
+// place in turn. The left sides of a matching question are its places.
+import type { QuestionType } from './hotspot';
+
+/** Stands in an answer for a place left empty; the API's own value. */
+export const EMPTY_PLACE = '00000000-0000-0000-0000-000000000000';
+
+export const isPlacement = (type: QuestionType): boolean => type === 'MATCHING' || type === 'ORDERING';
+
+/** The option in each of `count` places; an unanswered question has only empty ones. */
+export const placesOf = (selected: readonly string[], count: number): string[] =>
+  Array.from({ length: count }, (_, i) => selected[i] ?? EMPTY_PLACE);
+
+/** An answer without any option in place is no answer. */
+export const toAnswer = (places: string[]): string[] => (places.every((id) => id === EMPTY_PLACE) ? [] : places);
+
+export const filledCount = (selected: readonly string[]): number => selected.filter((id) => id !== EMPTY_PLACE).length;
+
+/** How many of the chosen options are right: in their place, or for a choice question simply correct. */
+export const countRight = (type: QuestionType, selected: readonly string[], correct: readonly string[]): number =>
+  isPlacement(type) ? correct.filter((id, i) => selected[i] === id).length : selected.filter((id) => correct.includes(id)).length;
+
+/** What to do, under the question's text. */
+export const placementHint = (type: QuestionType): string =>
+  type === 'MATCHING' ? 'Har qatorga mos variantni pastdan tanlang' : "Variantlarni to'g'ri tartibda birma-bir bosing";

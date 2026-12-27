@@ -420,6 +420,11 @@ function QuestionPicker({
                     <QuestionPicture image={x.image} />
                   </div>
                 )}
+                {open === x.id && x.prompts && (
+                  <p className={`${styles.muted} ${styles.options}`} style={{ flexBasis: '100%' }}>
+                    Moslanadi: {x.prompts.join(' · ')}
+                  </p>
+                )}
                 {open === x.id && x.options.length > 0 && (
                   <ul className={styles.options} style={{ flexBasis: '100%' }}>
                     {x.options.map((o) => (

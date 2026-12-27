@@ -1,4 +1,6 @@
 import { percent, score, verdict, type ResultQuestion, type ResultSummary } from '@/lib/organizer';
+import { isPlacement } from '@/lib/placement';
+import { PlacementAnswer } from '../placement-answer';
 import { HotspotPicture, QuestionPicture } from '../question-picture';
 import own from './organizer.module.css';
 
@@ -37,7 +39,9 @@ export function AnswerList({ questions }: { questions: ResultQuestion[] }) {
             ) : (
               <QuestionPicture image={q.image} />
             ))}
-          <ul className={own.answerOptions}>
+          {isPlacement(q.type) ? (
+            <PlacementAnswer prompts={q.prompts} options={q.options} value={q.selectedOptionIds} correctIds={q.correctOptionIds} />
+          ) : <ul className={own.answerOptions}>
             {q.options.map((o, i) => {
               const picked = q.selectedOptionIds.includes(o.id);
               return (
@@ -48,7 +52,7 @@ export function AnswerList({ questions }: { questions: ResultQuestion[] }) {
                 </li>
               );
             })}
-          </ul>
+          </ul>}
           {q.explanation && <p className={own.explanation}>{q.explanation}</p>}
         </article>
       ))}

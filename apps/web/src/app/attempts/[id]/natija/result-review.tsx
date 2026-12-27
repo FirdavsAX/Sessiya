@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import type { AttemptQuestion, AttemptResult } from '@/lib/attempts';
+import { countRight, isPlacement } from '@/lib/placement';
+import { PlacementAnswer } from '../../../placement-answer';
 import { HotspotPicture, QuestionPicture } from '../../../question-picture';
 import styles from '../../../fanlar/[id]/practice/practice.module.css';
 
@@ -18,7 +20,7 @@ export default function ResultReview({ questions, result }: { questions: Attempt
       {result.map((r, i) => {
         const q = byId.get(r.questionId);
         if (!q) return null;
-        const hit = r.selectedOptionIds.filter((id) => r.correctOptionIds.includes(id)).length;
+        const hit = countRight(q.type, r.selectedOptionIds, r.correctOptionIds);
         const tone = r.isFullyCorrect ? styles.ok : (r.score ?? 0) > 0 ? styles.part : styles.bad;
         const label = r.isFullyCorrect
           ? "To'g'ri"
@@ -47,7 +49,10 @@ export default function ResultReview({ questions, result }: { questions: Attempt
                   ) : (
                     <QuestionPicture image={q.image} />
                   ))}
-                {q.options.map((o, k) => {
+                {isPlacement(q.type) && (
+                  <PlacementAnswer prompts={q.prompts} options={q.options} value={r.selectedOptionIds} correctIds={r.correctOptionIds} />
+                )}
+                {!isPlacement(q.type) && q.options.map((o, k) => {
                   const right = r.correctOptionIds.includes(o.id);
                   const picked = r.selectedOptionIds.includes(o.id);
                   return (
