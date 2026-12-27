@@ -344,7 +344,7 @@ function Playing({
         ) : (
           <p className={s.note}>{placement ? placementHint(cur.type, picked, need) : 'Bitta javobni tanlang.'}</p>
         )}
-        {placement && <PlacementAnswer prompts={cur.prompts} options={cur.options} value={picked} onChange={locked ? undefined : setPicked} />}
+        {placement && <PlacementAnswer key={cur.position} prompts={cur.prompts} options={cur.options} value={picked} onChange={locked ? undefined : setPicked} />}
         {!placement && <div className={`${q.options} ${styles.optionsGrid}`} role={multi ? 'group' : 'radiogroup'}>
           {cur.options.map((o, i) => {
             const on = picked.includes(o.id);
