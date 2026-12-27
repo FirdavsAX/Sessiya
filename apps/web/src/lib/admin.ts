@@ -519,6 +519,8 @@ export type SubmissionDetail = SubmissionRow & {
       text: string;
       explanation: string | null;
       options: { text: string; prompt?: string; correct: boolean }[];
+      image: ImageView | null;
+      areas: Area[] | null;
       duplicate: boolean;
       firstAt: number | null;
     }[];

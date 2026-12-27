@@ -2,11 +2,14 @@
 // Boots the whole API and calls it like the Sessiya Savolchi desktop app does
 // (D126): plain HTTP from Node, only the session cookie, no Origin header.
 import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import {
   StandardSchemaValidationPipe,
   type INestApplication,
 } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
+import sharp from "sharp";
 import { DbFixture } from "../../test/db-fixtures.js";
 import { SessionsService } from "../auth/sessions.service.js";
 import { DesktopAccessService } from "../desktop/desktop-access.service.js";
@@ -57,6 +60,9 @@ describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
   let subjectId: string;
   let otherSubjectId: string;
   let archivedSubjectId: string;
+  /** Stands in for R2: takes every upload */
+  let storage: Server;
+  const madeImages: string[] = [];
 
   async function call(
     who: string | null,
@@ -101,6 +107,12 @@ describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
   beforeAll(async () => {
     process.env.DATABASE_URL = url;
     process.env.NODE_ENV = "test";
+    storage = createServer((req, res) => req.resume().on("end", () => res.end()));
+    await new Promise<void>((done) => storage.listen(0, "127.0.0.1", done));
+    vi.stubEnv("R2_ENDPOINT", `http://127.0.0.1:${(storage.address() as AddressInfo).port}`);
+    vi.stubEnv("R2_BUCKET", "test-images");
+    vi.stubEnv("R2_ACCESS_KEY_ID", "test");
+    vi.stubEnv("R2_SECRET_ACCESS_KEY", "test");
     f = new DbFixture(url!);
     const { AppModule } = await import("../../app.module.js");
     app = await NestFactory.create(AppModule, { logger: false });
@@ -136,6 +148,13 @@ describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
 
   afterAll(async () => {
     await app?.close();
+    vi.unstubAllEnvs();
+    await new Promise((done) => storage.close(done));
+    // A hotspot question cannot lose its picture, so its rows go first
+    const withImage = { imageId: { in: madeImages } };
+    await f?.prisma.questionOption.deleteMany({ where: { question: withImage } });
+    await f?.prisma.question.deleteMany({ where: withImage });
+    await f?.prisma.questionImage.deleteMany({ where: { id: { in: madeImages } } });
     await f?.cleanup();
   });
 
@@ -375,6 +394,65 @@ describe.skipIf(!url)("Teacher role and review queue over HTTP (D126)", () => {
       reviewNotes: [{ at: 1, decision: "SKIPPED_BY_ADMIN", comment: "Qayta yozing" }],
     });
     expect((await call("ADMIN", "POST", `/admin/submissions/${sent.body.id}/reject`, { adminComment: "x" })).status).toBe(409);
+  });
+
+  it("takes a file with pictures: uploaded first, shown to the admin, published (D143)", async () => {
+    const source = await sharp({ create: { width: 40, height: 20, channels: 3, background: "#c81e1e" } })
+      .withMetadata({ exif: { IFD0: { ImageDescription: randomUUID() } } })
+      .jpeg()
+      .toBuffer();
+    const picture = () => {
+      const fd = new FormData();
+      fd.append("file", new Blob([new Uint8Array(source)]), "img_001.jpg");
+      return fd;
+    };
+    expect((await call("STUDENT", "POST", "/teacher/images", picture())).status).toBe(403);
+    const image = await call("TEACHER", "POST", "/teacher/images", picture());
+    expect(image.status).toBe(201);
+    madeImages.push(image.body.id);
+    expect((await call("TEACHER", "POST", "/teacher/images", picture())).body.id).toBe(image.body.id);
+
+    const area = { shape: "rect", left: 10, top: 10, width: 20, height: 20 };
+    const content = json([
+      { ...q("Rasmli"), id: "a1", image: "images/img_001.jpg" },
+      { type: "HOTSPOT", text: "Belgilang", image: "images/img_001.jpg", hotspot: { areas: [area] } },
+      { ...q("Rasmi yo'q"), image: "images/img_002.jpg" },
+    ]);
+    const images = JSON.stringify({ "images/img_001.jpg": image.body.id });
+    const path = `/teacher/subjects/${subjectId}/submissions`;
+    const preview = await call("TEACHER", "POST", `${path}/preview`, form(content, { images }));
+    expect(preview.body).toMatchObject({
+      valid: 2,
+      errors: [{ at: 3, message: "Rasm yuklanmagan: images/img_002.jpg" }],
+      questions: [{ at: 1, image: { width: 40, height: 20 } }, { at: 2 }],
+    });
+    expect((await call("TEACHER", "POST", `${path}/preview`, form(content, { images: "[1]" }))).status).toBe(400);
+    const unknown = JSON.stringify({ "images/img_001.jpg": randomUUID() });
+    expect((await call("TEACHER", "POST", `${path}/preview`, form(content, { images: unknown }))).status).toBe(400);
+
+    const clientRequestId = randomUUID();
+    const more = JSON.stringify({ ...JSON.parse(images), "images/img_002.jpg": image.body.id });
+    const sent = await call("TEACHER", "POST", path, form(content, { images, clientRequestId }));
+    expect(sent.status).toBe(201);
+    expect((await call("TEACHER", "POST", path, form(content, { images, clientRequestId }))).status).toBe(200);
+    expect((await call("TEACHER", "POST", path, form(content, { images: more, clientRequestId }))).status).toBe(409);
+
+    const review = await call("ADMIN", "GET", `/admin/submissions/${sent.body.id}`);
+    expect(review.body.review.questions).toMatchObject([
+      { at: 1, image: { width: 40 }, areas: null },
+      { at: 2, image: { width: 40 }, areas: [area] },
+    ]);
+    const done = await call("ADMIN", "POST", `/admin/submissions/${sent.body.id}/publish`, {});
+    expect(done.status).toBe(200);
+    const rows = await f.prisma.question.findMany({
+      where: { id: { in: done.body.reviewNotes.flatMap((n) => n.questionId ?? []) } },
+      orderBy: { position: "asc" },
+      select: { imageId: true, type: true, sourceId: true },
+    });
+    expect(rows).toEqual([
+      { imageId: image.body.id, type: "SINGLE_CHOICE", sourceId: "a1" },
+      { imageId: image.body.id, type: "HOTSPOT", sourceId: null },
+    ]);
   });
 
   it(`caps pending submissions at ${MAX_PENDING} per teacher`, async () => {

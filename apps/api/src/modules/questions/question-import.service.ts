@@ -76,6 +76,9 @@ export interface ImportReview extends Omit<ImportPreview, "questions"> {
     text: string;
     explanation: string | null;
     options: ParsedOption[];
+    image: ImageView | null;
+    /** HOTSPOT only (D141) */
+    areas: ParsedQuestion["areas"];
     duplicate: boolean;
     /** Earlier copy in the same file; null when not a duplicate or already in the subject */
     firstAt: number | null;
@@ -258,6 +261,7 @@ export class QuestionImportService {
   async review(subjectId: string, file: UploadedImport): Promise<ImportReview> {
     const { format, result, duplicates } = await this.read(subjectId, file);
     const dup = new Map(duplicates.map((d) => [d.at, d.firstAt]));
+    const image = await this.imageViews(result);
     return {
       format,
       valid: result.questions.length,
@@ -270,6 +274,8 @@ export class QuestionImportService {
         text: q.text,
         explanation: q.explanation,
         options: q.options,
+        image: image(q.imageId),
+        areas: q.areas,
         duplicate: dup.has(q.at),
         firstAt: dup.get(q.at) ?? null,
       })),
@@ -294,12 +300,14 @@ export class QuestionImportService {
     await this.prisma.subject
       .findUniqueOrThrow({ where: { id: subjectId, deletedAt: null }, select: { id: true } })
       .catch(notFound);
-    const { format, result } = this.parse(
-      file,
-      await this.uploadedImages(file.images ?? {}),
-    );
+    const { format, result } = await this.parseWithImages(file);
     const duplicates = await findBankDuplicates(this.prisma, subjectId, result);
     return { format, result, duplicates };
+  }
+
+  /** `parse`, with the images the file came with looked up in the database (D140). */
+  async parseWithImages(file: UploadedImport) {
+    return this.parse(file, await this.uploadedImages(file.images ?? {}));
   }
 
   /** The named images from the database; an id that was never uploaded is refused. */

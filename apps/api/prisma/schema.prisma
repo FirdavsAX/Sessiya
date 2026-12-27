@@ -693,6 +693,8 @@ model QuestionSubmission {
   content         Bytes
   /// sha256 hex of content
   contentSha256   String           @map("content_sha256")
+  /// The images sent with it: name in the file → question_images.id (D143)
+  images          Json             @default("{}")
   /// Valid questions in the file when it was sent
   questionCount   Int              @map("question_count")
   /// Teacher's short label, e.g. the draft name (≤ 200)

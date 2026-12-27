@@ -175,6 +175,11 @@ function own<T extends { teacher: SubmissionTeacher }>({ teacher: _t, ...rest }:
   return rest;
 }
 
+/** Image ids by name, as `readImages` checked them when the file was sent (D143). */
+const storedImages = (value: Prisma.JsonValue) => value as Record<string, string>;
+const sameImages = (a: Record<string, string>, b: Readonly<Record<string, string>>) =>
+  Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([name, id]) => b[name] === id);
+
 const notPending = () =>
   withCode(
     ConflictException,
@@ -231,7 +236,7 @@ export class SubmissionsService {
         "Faqat JSON fayl (sessiya.questions.v1) yuboriladi",
         "JSON_ONLY",
       );
-    const { result } = this.importer.parse(file);
+    const { result } = await this.importer.parseWithImages(file);
     const whole = result.errors.find((e) => e.at === 0);
     if (whole) throw new BadRequestException(whole.message);
     if (result.questions.length === 0)
@@ -242,7 +247,7 @@ export class SubmissionsService {
       );
     const sha = createHash("sha256").update(file.buffer).digest("hex");
 
-    const repeat = await this.repeat(teacherId, input.clientRequestId, subjectId, sha);
+    const repeat = await this.repeat(teacherId, input.clientRequestId, subjectId, sha, file.images);
     if (repeat) return { created: false, submission: repeat };
 
     try {
@@ -266,6 +271,7 @@ export class SubmissionsService {
             fileName: file.originalname.slice(0, 255),
             content: new Uint8Array(file.buffer),
             contentSha256: sha,
+            images: file.images ?? {},
             questionCount: result.questions.length,
             title: input.title || null,
             note: input.note || null,
@@ -277,7 +283,7 @@ export class SubmissionsService {
       return { created: true, submission: await this.mine(teacherId, id) };
     } catch (err) {
       // A parallel retry with the same clientRequestId won the insert.
-      const again = await this.repeat(teacherId, input.clientRequestId, subjectId, sha);
+      const again = await this.repeat(teacherId, input.clientRequestId, subjectId, sha, file.images);
       if (again) return { created: false, submission: again };
       throw err;
     }
@@ -288,13 +294,14 @@ export class SubmissionsService {
     clientRequestId: string,
     subjectId: string,
     sha: string,
+    images: UploadedImport["images"] = {},
   ): Promise<SubmissionDetail | null> {
     const found = await this.prisma.questionSubmission.findUnique({
       where: { teacherId_clientRequestId: { teacherId, clientRequestId } },
-      select: { id: true, subjectId: true, contentSha256: true },
+      select: { id: true, subjectId: true, contentSha256: true, images: true },
     });
     if (!found) return null;
-    if (found.subjectId !== subjectId || found.contentSha256 !== sha)
+    if (found.subjectId !== subjectId || found.contentSha256 !== sha || !sameImages(storedImages(found.images), images))
       throw withCode(
         ConflictException,
         "This clientRequestId was already used for another file",
@@ -381,12 +388,12 @@ export class SubmissionsService {
   async get(id: string): Promise<AdminSubmissionDetail> {
     const row = await this.prisma.questionSubmission.findUnique({
       where: { id },
-      select: { ...detailSelect, subjectId: true, fileName: true, content: true },
+      select: { ...detailSelect, subjectId: true, fileName: true, content: true, images: true },
     });
     if (!row) throw new NotFoundException();
-    const { subjectId, fileName, content, ...detail } = row;
+    const { subjectId, fileName, content, images, ...detail } = row;
     const review = await this.importer
-      .review(subjectId, { originalname: fileName, buffer: Buffer.from(content) })
+      .review(subjectId, { originalname: fileName, buffer: Buffer.from(content), images: storedImages(images) })
       .catch((err: unknown) => {
         if (err instanceof NotFoundException) return null;
         throw err;
@@ -421,6 +428,7 @@ export class SubmissionsService {
             subjectId: true,
             fileName: true,
             content: true,
+            images: true,
             subject: { select: { archivedAt: true, deletedAt: true } },
           },
         });
@@ -431,9 +439,10 @@ export class SubmissionsService {
             "The subject is archived or deleted",
             "SUBJECT_NOT_LIVE",
           );
-        const { result } = this.importer.parse({
+        const { result } = await this.importer.parseWithImages({
           originalname: sub.fileName,
           buffer: Buffer.from(sub.content),
+          images: storedImages(sub.images),
         });
         const done = await this.importer.publishParsed(tx, sub.subjectId, result, {
           createdById: sub.teacherId,
