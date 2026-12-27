@@ -57,6 +57,64 @@ describe("web export", () => {
   });
 });
 
+describe("web export with types", () => {
+  const zone = (over: object = {}, percent: object = {}) => ({
+    isCorrect: true,
+    imageId: "img_001",
+    imagePath: "images/img_001.jpg",
+    percent: { left: 60, top: 40, width: 20, height: 10, ...percent },
+    ...over,
+  });
+  const marking = (...hotspots: object[]) => question({ type: "marking", answers: [], hotspots });
+
+  it("reads every type by its name, whatever the keys are", () => {
+    const rows = [answer("A)", "Dura ↔ 1", true), answer("B)", "Pia ↔ 2", true)];
+    const { questions, errors, warnings } = read(
+      question({ type: "single_choice", hotspots: [] }),
+      question({ type: "multiple_choice", answers: [answer("A)", "x", true), answer("B)", "y", true), answer("C)", "z", false)] }),
+      question({ type: "matching", answers: rows }),
+      question({ type: "correct_sequence", answers: rows, extra: "To'g'ri ketma-ketlik:" }),
+      marking(zone()),
+    );
+    expect(errors).toEqual([]);
+    expect(warnings).toEqual([]);
+    expect(questions.map((q) => q.type)).toEqual(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "MATCHING", "ORDERING", "HOTSPOT"]);
+    expect(questions[3]!.options.map((o) => o.text)).toEqual(["Dura ↔ 1", "Pia ↔ 2"]);
+  });
+
+  it("takes the right zones of a marking question, cut at the picture's edge", () => {
+    const { questions, errors } = read(marking(zone(), zone({ isCorrect: false }), zone({}, { left: 90, top: -5, width: 25, height: 15 })));
+    expect(errors).toEqual([]);
+    expect(questions[0]).toMatchObject({
+      imageId: picture.id,
+      options: [],
+      areas: [
+        { shape: "rect", left: 60, top: 40, width: 20, height: 10 },
+        { shape: "rect", left: 90, top: 0, width: 10, height: 10 },
+      ],
+    });
+  });
+
+  it("leaves out a question without a sure answer", () => {
+    const { questions, errors } = read(
+      question({ type: null }),
+      question({ type: "essay" }),
+      marking(),
+      marking(zone({ isCorrect: false })),
+      marking(zone({}, { left: 120 })),
+      marking(zone({ imagePath: "images/other.jpg" })),
+      question({ type: "single_choice", answers: [answer("A)", "x", true), answer("B)", "y", true)] }),
+    );
+    expect(questions).toEqual([]);
+    expect(errors.map((e) => e.at)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(errors[0]!.message).toContain("qo'lda tekshiring");
+  });
+
+  it("warns about extra text it does not keep", () => {
+    expect(read(question({ extra: "See figure 4" })).warnings).toEqual([{ at: 1, message: "Qo'shimcha matn saqlanmaydi: See figure 4" }]);
+  });
+});
+
 describe("images in the JSON format", () => {
   const doc = (q: object) =>
     parseJsonFormat(
