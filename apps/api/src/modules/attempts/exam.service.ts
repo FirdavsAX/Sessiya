@@ -1,7 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
-import { AttemptsService, GRACE_SECONDS, shuffle } from './attempts.service.js';
+import type { QuestionType } from '../../generated/prisma/client.js';
+import { shuffle } from './answer-check.js';
+import { AttemptsService, GRACE_SECONDS } from './attempts.service.js';
 
 export interface ExamHistoryItem {
   id: string;
@@ -23,7 +25,7 @@ export interface ExamOverview {
 }
 
 /** Picks `count` questions with at most `maxMultiple` multiple-choice ones, or null if the pool cannot fill it. */
-export function pickExamQuestions<T extends { type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' }>(pool: T[], count: number, maxMultiple: number): T[] | null {
+export function pickExamQuestions<T extends { type: QuestionType }>(pool: T[], count: number, maxMultiple: number): T[] | null {
   const picked: T[] = [];
   let multiple = 0;
   for (const q of shuffle(pool)) {

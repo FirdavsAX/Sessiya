@@ -322,6 +322,10 @@ model Topic {
 enum QuestionType {
   SINGLE_CHOICE
   MULTIPLE_CHOICE
+  /// Pairs: each option belongs to its own `prompt` (D142)
+  MATCHING
+  /// Options to put in order (D142)
+  ORDERING
 }
 
 /// DRAFT → PUBLISHED → ARCHIVED. Imports publish at once (D69). A published
@@ -340,7 +344,11 @@ model Question {
   position    Int
   type        QuestionType
   status      QuestionStatus @default(DRAFT)
+  /// Empty only when there is an image (D140)
   text        String
+  imageId     String?        @map("image_id") @db.Uuid
+  /// The question's id in the file it was imported from, e.g. q_008 (D140)
+  sourceId    String?        @map("source_id")
   /// Shown after the answer (`>` line in the text format)
   explanation String?
   /// SHA-256 of the normalized text and options, for duplicates (docs/07 §4)
@@ -362,6 +370,7 @@ model Question {
   replaces                   Question?                   @relation("QuestionFix", fields: [replacesId], references: [id], onDelete: Restrict)
   replacedBy                 Question?                   @relation("QuestionFix")
   createdBy                  User?                       @relation("QuestionAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  image                      QuestionImage?              @relation(fields: [imageId], references: [id], onDelete: Restrict)
   options                    QuestionOption[]
   attemptQuestions           AttemptQuestion[]
   duelQuestions              DuelQuestion[]
@@ -372,14 +381,36 @@ model Question {
 
   @@index([subjectId, status])
   @@index([subjectId, contentHash])
+  @@index([imageId])
   @@map("questions")
+}
+
+/// An image in the private R2 bucket at questions/<id>.webp (D140). Several
+/// questions may share one; it never changes.
+model QuestionImage {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// sha256 hex of the uploaded source file: the same file is stored once
+  sha256    String   @unique
+  /// Of the stored WebP
+  width     Int
+  height    Int
+  bytes     Int
+  createdAt DateTime @default(now()) @map("created_at")
+
+  questions Question[]
+
+  @@map("question_images")
 }
 
 model QuestionOption {
   id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   questionId String  @map("question_id") @db.Uuid
+  /// Matching and ordering: also the option's right place (D142)
   position   Int
   text       String
+  /// Matching only: the left side of the pair
+  prompt     String?
+  /// Always true in matching and ordering questions
   isCorrect  Boolean @map("is_correct")
 
   question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)

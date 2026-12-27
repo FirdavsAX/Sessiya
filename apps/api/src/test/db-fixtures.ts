@@ -2,6 +2,7 @@
 import { randomInt } from 'node:crypto';
 import type { InstitutionKind, UserRole } from '../generated/prisma/client.js';
 import { loadEnv } from '../config/env.js';
+import { ImagesService } from '../modules/images/images.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 let seq = 0;
@@ -163,4 +164,19 @@ export class DbFixture {
     }
     await p.$disconnect();
   }
+}
+
+/** Image service with made-up R2 settings: signs links, stores nothing unless `fetch` is stubbed. */
+export function testImages(prisma: PrismaService): ImagesService {
+  return new ImagesService(
+    prisma,
+    loadEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: 'unused',
+      R2_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
+      R2_BUCKET: 'test-images',
+      R2_ACCESS_KEY_ID: 'key',
+      R2_SECRET_ACCESS_KEY: 'secret',
+    }),
+  );
 }

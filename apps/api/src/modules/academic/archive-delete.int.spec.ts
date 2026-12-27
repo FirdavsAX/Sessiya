@@ -1,6 +1,6 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
 import { ConflictException, ForbiddenException, HttpException, NotFoundException } from '@nestjs/common';
-import { DbFixture } from '../../test/db-fixtures.js';
+import { DbFixture, testImages } from '../../test/db-fixtures.js';
 import { AccessService } from '../access/access.service.js';
 import { CodesService } from '../access/codes.service.js';
 import { SHADOW_USABLE } from '../attempts/attempts.service.js';
@@ -23,7 +23,7 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
   beforeAll(() => {
     db = new DbFixture(url!);
     subjects = new SubjectsAdminService(db.prisma);
-    questions = new QuestionsAdminService(db.prisma);
+    questions = new QuestionsAdminService(db.prisma, testImages(db.prisma));
     access = new AccessService(db.prisma);
     catalog = new CatalogService(db.prisma, access);
     codes = new CodesService(db.prisma);

@@ -1,15 +1,34 @@
 import { createHash } from "node:crypto";
+import type { QuestionType } from "../../../generated/prisma/client.js";
+import { MAX_ANSWER_OPTIONS, isPlacement } from "../../attempts/answer-check.js";
+
+/** `prompt`: the left side of a pair, in matching questions only (D142) */
+export interface ParsedOption {
+  text: string;
+  correct: boolean;
+  prompt?: string;
+}
 
 /** One question read from an import file, before it is saved. */
 export interface ParsedQuestion {
   /** Where it starts: line number (text) or 1-based position (JSON) */
   at: number;
   topic: string | null;
-  type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+  type: QuestionType;
   text: string;
   explanation: string | null;
-  options: { text: string; correct: boolean }[];
+  /** Matching and ordering: in the right order (D142) */
+  options: ParsedOption[];
+  imageId: string | null;
+  /** The question's id in the file (D140) */
+  sourceId: string | null;
   contentHash: string;
+}
+
+/** An uploaded image a question may point at (D140). */
+export interface ImportImage {
+  id: string;
+  sha256: string;
 }
 
 /** A problem that keeps one question (or the whole file) out of the import. */
@@ -45,14 +64,24 @@ export function normalize(text: string): string {
     .trim();
 }
 
-/** Same text and the same options in any order give the same hash; correctness is not part of it. */
+/**
+ * Same text, image and options in any order give the same hash; correctness is
+ * not part of it. Without an image the hash is what it was before D140. A
+ * matching or ordering question never equals a choice one (`placement`, D142).
+ */
 export function contentHash(
   text: string,
-  options: readonly { text: string }[],
+  options: readonly { text: string; prompt?: string }[],
+  imageSha256?: string,
+  placement?: QuestionType,
 ): string {
   const parts = [
     normalize(text),
-    ...options.map((o) => normalize(o.text)).sort(),
+    ...options
+      .map((o) => normalize(o.prompt === undefined ? o.text : `${o.prompt} ↔ ${o.text}`))
+      .sort(),
+    ...(imageSha256 ? [`image:${imageSha256}`] : []),
+    ...(placement ? [`type:${placement}`] : []),
   ];
   return createHash("sha256").update(parts.join("\n")).digest("hex");
 }
@@ -64,22 +93,38 @@ export function contentHash(
 export function finishQuestion(draft: {
   at: number;
   topic: string | null;
+  /** Needed for matching and ordering (D142); a choice question is told by its correct options */
+  type?: QuestionType | null;
   text: string;
   explanation: string | null;
-  options: { text: string; correct: boolean }[];
+  options: ParsedOption[];
+  image?: ImportImage | null;
+  sourceId?: string | null;
 }): { question: ParsedQuestion } | { error: string } {
   const text = draft.text.trim();
+  const placement = draft.type && isPlacement(draft.type) ? draft.type : null;
+  const matching = placement === "MATCHING";
   const options = draft.options.map((o) => ({
     text: o.text.trim(),
-    correct: o.correct,
+    // Every option of a matching or ordering question has its place
+    correct: placement ? true : o.correct,
+    ...(matching && { prompt: o.prompt?.trim() ?? "" }),
   }));
-  if (!text) return { error: "Savol matni bo'sh" };
+  if (!text && !draft.image) return { error: "Savol matni bo'sh" };
   if (text.length > MAX_QUESTION_TEXT)
     return { error: `Savol matni ${MAX_QUESTION_TEXT} belgidan uzun` };
   if (options.some((o) => !o.text)) return { error: "Bo'sh variant bor" };
   if (options.some((o) => o.text.length > MAX_OPTION_TEXT))
     return { error: `Variant ${MAX_OPTION_TEXT} belgidan uzun` };
   if (options.length < 2) return { error: "Variantlar 2 tadan kam" };
+  if (placement && options.length > MAX_ANSWER_OPTIONS)
+    return { error: `Moslashtirish va ketma-ketlikda ko'pi bilan ${MAX_ANSWER_OPTIONS} ta qator bo'ladi` };
+  if (matching && options.some((o) => !o.prompt))
+    return { error: "Juftlikning chap tomoni bo'sh" };
+  if (matching && options.some((o) => o.prompt!.length > MAX_OPTION_TEXT))
+    return { error: `Juftlikning chap tomoni ${MAX_OPTION_TEXT} belgidan uzun` };
+  if (matching && new Set(options.map((o) => normalize(o.prompt!))).size !== options.length)
+    return { error: "Juftlikning chap tomoni takrorlangan" };
   const correct = options.filter((o) => o.correct).length;
   if (correct === 0) return { error: "To'g'ri javob yo'q" };
   const seen = new Set<string>();
@@ -95,11 +140,13 @@ export function finishQuestion(draft: {
     question: {
       at: draft.at,
       topic: draft.topic?.trim() || null,
-      type: correct > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE",
+      type: placement ?? (correct > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE"),
       text,
       explanation,
       options,
-      contentHash: contentHash(text, options),
+      imageId: draft.image?.id ?? null,
+      sourceId: draft.sourceId ?? null,
+      contentHash: contentHash(text, options, draft.image?.sha256, placement ?? undefined),
     },
   };
 }

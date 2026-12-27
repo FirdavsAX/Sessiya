@@ -1,6 +1,6 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { DbFixture } from '../../test/db-fixtures.js';
+import { DbFixture, testImages } from '../../test/db-fixtures.js';
 import { AccessService } from '../access/access.service.js';
 import { AttemptsService } from './attempts.service.js';
 import { PracticeService } from './practice.service.js';
@@ -16,7 +16,7 @@ describe.skipIf(!url)('ShadowService (database)', () => {
 
   beforeAll(() => {
     db = new DbFixture(url!);
-    attempts = new AttemptsService(db.prisma);
+    attempts = new AttemptsService(db.prisma, testImages(db.prisma));
     const access = new AccessService(db.prisma);
     practice = new PracticeService(db.prisma, access, attempts);
     shadow = new ShadowService(db.prisma, access, attempts);

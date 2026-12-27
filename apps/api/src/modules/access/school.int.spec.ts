@@ -2,7 +2,7 @@
 // School section (D119–D124): free subjects open to their own institution, paid ones
 // (any institution) need a purchase; school subjects are not found outside the school.
 import { ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { DbFixture } from '../../test/db-fixtures.js';
+import { DbFixture, testImages } from '../../test/db-fixtures.js';
 import { AcademicAdminService } from '../academic/academic-admin.service.js';
 import { SubjectsAdminService } from '../academic/subjects-admin.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -75,7 +75,7 @@ describe.skipIf(!url)('School section (database)', () => {
   });
 
   it('starts a Duel only in a subject of the creator\'s own institution (D125)', async () => {
-    const duels = new DuelService(school.prisma, access);
+    const duels = new DuelService(school.prisma, access, testImages(school.prisma));
     const [schoolSubject, uniSubject] = await Promise.all([school.subject('Duel 8', 0, true), uni.subject('Duel uni', 30_000, true)]);
     const pupil = await school.user();
     await school.profile(pupil.id);

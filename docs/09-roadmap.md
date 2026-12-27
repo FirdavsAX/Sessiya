@@ -35,7 +35,7 @@ Tartib — bog'liqlik bo'yicha: har qadam oldingilariga tayanadi.
 | Duel, Socket.IO | Keyingi bosqich | Ball yo'q (D139) |
 | Savolni panel ichida tahrirlash | MVP'da tuzatish qayta import yoki "nusxa olib tuzatish" orqali (D53) | Bitta xatoni tuzatish uchun faylni qayta yuklash kerak |
 | Admin hisobotlari, statistika | Jurnal yoziladi, ko'rsatish keyin | Admin ma'lumotni bazadan so'raydi |
-| Rasmli savollar | Hozir kerak emas (D28) | — |
+| Rasmli savollar | API va baza tayyor (D140); keyin: admin import ekrani, talaba ekranlari, Savolchi | — |
 
 ## 3. Agar kechiksa — qisqartirish tartibi (faqat sizning roziligingiz bilan)
 

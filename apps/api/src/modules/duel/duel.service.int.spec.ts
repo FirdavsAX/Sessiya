@@ -1,6 +1,6 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
 import { BadRequestException, ConflictException, ForbiddenException, GoneException, NotFoundException } from '@nestjs/common';
-import { DbFixture } from '../../test/db-fixtures.js';
+import { DbFixture, testImages } from '../../test/db-fixtures.js';
 import { AccessService } from '../access/access.service.js';
 import { INVITE_TTL_MS, QUESTION_TIME_MS, READY_TTL_MS, REVEAL_MS } from './duel-rules.js';
 import { DuelService, type DuelView } from './duel.service.js';
@@ -17,7 +17,7 @@ describe.skipIf(!url)('DuelService (database)', () => {
   beforeAll(() => {
     db = new DbFixture(url!);
     other = new DbFixture(url!);
-    svc = new DuelService(db.prisma, new AccessService(db.prisma));
+    svc = new DuelService(db.prisma, new AccessService(db.prisma), testImages(db.prisma));
   });
   afterAll(async () => {
     // The other university's students hold access to this fixture's subjects: remove them first.

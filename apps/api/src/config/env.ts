@@ -44,6 +44,12 @@ const envSchema = z.object({
   // (32+ random characters). Without it in production, making or renewing an
   // assessment's codes answers 503. Never logged.
   ASSESSMENT_CODE_PEPPER: z.string().min(32).optional(),
+  // Question images in Cloudflare R2 (D140). Without all four, uploads answer
+  // 503. Endpoint: https://<account id>.r2.cloudflarestorage.com. Keys never logged.
+  R2_ENDPOINT: z.url().optional(),
+  R2_BUCKET: z.string().regex(/^[a-z0-9-]{3,63}$/).optional(),
+  R2_ACCESS_KEY_ID: z.string().min(1).optional(),
+  R2_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -69,6 +75,20 @@ export interface TelegramConfig {
 export function telegramConfig(env: Env): TelegramConfig | null {
   const { TELEGRAM_BOT_TOKEN: botToken, TELEGRAM_BOT_USERNAME: botUsername, TELEGRAM_WEBHOOK_SECRET: webhookSecret } = env;
   return botToken && botUsername && webhookSecret ? { botToken, botUsername, webhookSecret } : null;
+}
+
+export interface R2Config {
+  endpoint: string;
+  bucket: string;
+  accessKeyId: string;
+  secretAccessKey: string;
+}
+
+/** Image storage settings, or null when any of them is missing. */
+export function r2Config(env: Env): R2Config | null {
+  const { R2_ENDPOINT, R2_BUCKET: bucket, R2_ACCESS_KEY_ID: accessKeyId, R2_SECRET_ACCESS_KEY: secretAccessKey } = env;
+  if (!R2_ENDPOINT || !bucket || !accessKeyId || !secretAccessKey) return null;
+  return { endpoint: new URL(R2_ENDPOINT).origin, bucket, accessKeyId, secretAccessKey };
 }
 
 /**

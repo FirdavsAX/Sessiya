@@ -20,6 +20,13 @@ Render'da `sessiya-api` uchun Auto-Deploy yoqilgan (har `main` commit'ida). Qo'l
 4. Holat **Live** bo'lgach tekshiring: brauzerda `https://<render-manzil>/api/health` → `{"status":"ok"}` (bazasiz, D101). Bazani tekshirish: `/api/health/db` → `{"status":"ok","db":"ok"}`, ishlamasa 503.
 5. Saytda yangi funksiyani sinab ko'ring.
 
+## Savol rasmlari xotirasi (Cloudflare R2, D140) — bir marta
+
+1. Cloudflare → **R2** → **Manage API tokens** → **Create API token**: ruxsat **Object Read & Write**, faqat `asosan-images` bucket'iga.
+2. Render → `sessiya-api` → **Environment** ga qo'shing: `R2_ENDPOINT` (`https://<account id>.r2.cloudflarestorage.com`), `R2_BUCKET` (`asosan-images`), `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+
+Kalitlarni chatga yoki repoga yozmang. Bucket yopiq qoladi: public access yoqilmaydi.
+
 ## Agar nimadir buzilsa
 
 - Render: **Events** → oldingi muvaffaqiyatli deploy → **Rollback**. Eslatma: migratsiya orqaga qaytmaydi; migratsiyali PR'dan keyin muammo bo'lsa, menga yozing.

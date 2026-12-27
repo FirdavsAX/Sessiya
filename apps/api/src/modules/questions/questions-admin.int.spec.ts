@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { loadEnv } from "../../config/env.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { testImages } from "../../test/db-fixtures.js";
 import { SubjectsAdminService } from "../academic/subjects-admin.service.js";
 import { QuestionImportService } from "./question-import.service.js";
 import { QuestionsAdminService } from "./questions-admin.service.js";
@@ -47,8 +48,8 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     prisma = new PrismaService(
       loadEnv({ NODE_ENV: "test", DATABASE_URL: url }),
     );
-    importer = new QuestionImportService(prisma);
-    questions = new QuestionsAdminService(prisma);
+    importer = new QuestionImportService(prisma, testImages(prisma));
+    questions = new QuestionsAdminService(prisma, testImages(prisma));
     subjects = new SubjectsAdminService(prisma);
     const tag = `q${Date.now()}`;
     adminId = (

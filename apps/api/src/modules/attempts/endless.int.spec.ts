@@ -1,6 +1,6 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { DbFixture } from '../../test/db-fixtures.js';
+import { DbFixture, testImages } from '../../test/db-fixtures.js';
 import { AccessService } from '../access/access.service.js';
 import { AttemptsService } from './attempts.service.js';
 import { EndlessService } from './endless.service.js';
@@ -14,7 +14,7 @@ describe.skipIf(!url)('EndlessService (database)', () => {
 
   beforeAll(() => {
     db = new DbFixture(url!);
-    attempts = new AttemptsService(db.prisma);
+    attempts = new AttemptsService(db.prisma, testImages(db.prisma));
     service = new EndlessService(db.prisma, new AccessService(db.prisma), attempts);
   });
   afterAll(() => db.cleanup());

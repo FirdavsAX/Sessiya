@@ -8,6 +8,11 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { notFound } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { logAdminAction } from "../access/admin-journal.js";
+import {
+  ImagesService,
+  imageSelect,
+  type ImageView,
+} from "../images/images.service.js";
 import { finishQuestion } from "./import/parsed-question.js";
 import { syncSamples } from "./question-samples.js";
 import {
@@ -26,8 +31,16 @@ export const listQuestionsSchema = z.object({
 export const fixQuestionSchema = z.object({
   text: z.string().max(5000),
   explanation: z.string().max(5000).nullish(),
+  /** Left out: the image stays; null removes it (D140) */
+  imageId: z.uuid().nullish(),
+  /** Matching and ordering: in the right order; the type itself never changes (D142) */
   options: z
-    .array(z.object({ text: z.string().max(1000), correct: z.boolean() }))
+    .array(z.object({
+        text: z.string().max(1000),
+        correct: z.boolean(),
+        /** Matching only: the left side of the pair (D142) */
+        prompt: z.string().max(1000).optional(),
+      }))
     .min(2)
     .max(20),
 });
@@ -41,6 +54,8 @@ const questionSelect = {
   type: true,
   status: true,
   text: true,
+  image: { select: imageSelect },
+  sourceId: true,
   explanation: true,
   isSample: true,
   replacesId: true,
@@ -49,14 +64,15 @@ const questionSelect = {
   createdAt: true,
   createdBy: { select: { id: true, displayName: true, role: true } },
   options: {
-    select: { id: true, position: true, text: true, isCorrect: true },
+    select: { id: true, position: true, text: true, prompt: true, isCorrect: true },
     orderBy: { position: "asc" },
   },
 } satisfies Prisma.QuestionSelect;
 
-export type AdminQuestion = Prisma.QuestionGetPayload<{
-  select: typeof questionSelect;
-}>;
+type QuestionRow = Prisma.QuestionGetPayload<{ select: typeof questionSelect }>;
+export type AdminQuestion = Omit<QuestionRow, "image"> & {
+  image: (ImageView & { id: string }) | null;
+};
 
 /** What a permanent delete did: removed the row, or hid it because history points at it. */
 export interface DeletedQuestion {
@@ -84,7 +100,17 @@ export interface Editor {
  */
 @Injectable()
 export class QuestionsAdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
+
+  private view(q: QuestionRow): AdminQuestion {
+    return {
+      ...q,
+      image: q.image && { id: q.image.id, ...this.images.view(q.image) },
+    };
+  }
 
   async list(
     subjectId: string,
@@ -118,16 +144,18 @@ export class QuestionsAdminService {
       }),
       this.prisma.question.count({ where }),
     ]);
-    return { items, total, page, pageSize: PAGE_SIZE };
+    return { items: items.map((q) => this.view(q)), total, page, pageSize: PAGE_SIZE };
   }
 
-  get(id: string): Promise<AdminQuestion> {
-    return this.prisma.question
-      .findUniqueOrThrow({
-        where: { id, deletedAt: null },
-        select: questionSelect,
-      })
-      .catch(notFound);
+  async get(id: string): Promise<AdminQuestion> {
+    return this.view(
+      await this.prisma.question
+        .findUniqueOrThrow({
+          where: { id, deletedAt: null },
+          select: questionSelect,
+        })
+        .catch(notFound),
+    );
   }
 
   /** The subject of a question that is not permanently deleted; 404 otherwise. */
@@ -169,10 +197,12 @@ export class QuestionsAdminService {
         targetId: id,
         details: { subjectId: question.subjectId, number: question.position },
       });
-      return tx.question.findUniqueOrThrow({
-        where: { id },
-        select: questionSelect,
-      });
+      return this.view(
+        await tx.question.findUniqueOrThrow({
+          where: { id },
+          select: questionSelect,
+        }),
+      );
     });
   }
 
@@ -227,10 +257,12 @@ export class QuestionsAdminService {
         targetId: id,
         details: { subjectId: question.subjectId, number: question.position },
       });
-      return tx.question.findUniqueOrThrow({
-        where: { id },
-        select: questionSelect,
-      });
+      return this.view(
+        await tx.question.findUniqueOrThrow({
+          where: { id },
+          select: questionSelect,
+        }),
+      );
     });
   }
 
@@ -306,20 +338,37 @@ export class QuestionsAdminService {
           select: {
             subjectId: true,
             topicId: true,
+            type: true,
             status: true,
             position: true,
             isSample: true,
+            sourceId: true,
+            image: { select: { id: true, sha256: true } },
           },
         })
         .catch(notFound);
       if (old.status !== "PUBLISHED")
         throw new ConflictException("Only a published question can be fixed");
+      const image =
+        input.imageId === undefined
+          ? old.image
+          : input.imageId &&
+            (await tx.questionImage.findUnique({
+              where: { id: input.imageId },
+              select: { id: true, sha256: true },
+            }));
+      if (input.imageId && !image)
+        throw new BadRequestException("Unknown image");
       const checked = finishQuestion({
         at: old.position,
         topic: null,
+        // A choice question may still move between one and several right answers
+        type: old.type,
         text: input.text,
         explanation: input.explanation ?? null,
         options: input.options,
+        image: image || null,
+        sourceId: old.sourceId,
       });
       if ("error" in checked) throw new BadRequestException(checked.error);
       const q = checked.question;
@@ -339,6 +388,8 @@ export class QuestionsAdminService {
           type: q.type,
           status: "PUBLISHED",
           text: q.text,
+          imageId: q.imageId,
+          sourceId: q.sourceId,
           explanation: q.explanation,
           contentHash: q.contentHash,
           isSample: old.isSample,
@@ -348,6 +399,7 @@ export class QuestionsAdminService {
             create: q.options.map((o, j) => ({
               position: j + 1,
               text: o.text,
+              prompt: o.prompt ?? null,
               isCorrect: o.correct,
             })),
           },
@@ -358,7 +410,7 @@ export class QuestionsAdminService {
       await moveToFixedVersion(tx, id, created.id);
       // Assessments that have not started take the fix too; running ones keep what they started with
       await moveNotStartedAssessments(tx, id, created.id);
-      return created;
+      return this.view(created);
     });
   }
 }

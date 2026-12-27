@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { devLoginEnabled, loadEnv, savolchiVersion, webOrigins } from './env.js';
+import { devLoginEnabled, loadEnv, r2Config, savolchiVersion, webOrigins } from './env.js';
 
 describe('loadEnv', () => {
   it('applies defaults', () => {
@@ -17,6 +17,22 @@ describe('loadEnv', () => {
     expect(devLoginEnabled(loadEnv(db))).toBe(false);
     expect(devLoginEnabled(loadEnv({ ...db, AUTH_DEV_LOGIN_ENABLED: 'true' }))).toBe(true);
     expect(devLoginEnabled(loadEnv({ ...db, NODE_ENV: 'production', AUTH_DEV_LOGIN_ENABLED: 'true' }))).toBe(false);
+  });
+
+  it('has image storage only when every R2 value is set (D140)', () => {
+    const r2 = {
+      DATABASE_URL: 'postgresql://localhost/sessiya',
+      R2_ENDPOINT: 'https://acc.r2.cloudflarestorage.com/',
+      R2_BUCKET: 'asosan-images',
+      R2_ACCESS_KEY_ID: 'key',
+    };
+    expect(r2Config(loadEnv(r2))).toBeNull();
+    expect(r2Config(loadEnv({ ...r2, R2_SECRET_ACCESS_KEY: 'secret' }))).toEqual({
+      endpoint: 'https://acc.r2.cloudflarestorage.com',
+      bucket: 'asosan-images',
+      accessKeyId: 'key',
+      secretAccessKey: 'secret',
+    });
   });
 
   it('reads the Savolchi version notice, with defaults (D126)', () => {

@@ -17,9 +17,10 @@ import { PermissionsModule } from './modules/permissions/permissions.module.js';
 import { AssessmentsModule } from './modules/assessments/assessments.module.js';
 import { ParticipationModule } from './modules/participation/participation.module.js';
 import { AssessmentAttemptsModule } from './modules/assessment-attempts/assessment-attempts.module.js';
+import { ImagesModule } from './modules/images/images.module.js';
 import { AssessmentResultsModule } from './modules/assessment-results/assessment-results.module.js';
 
 @Module({
-  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule, DesktopModule, CollectionsModule, PermissionsModule, AssessmentsModule, ParticipationModule, AssessmentAttemptsModule, AssessmentResultsModule],
+  imports: [ConfigModule, PrismaModule, AuthModule, HealthModule, ProfileModule, AcademicModule, UsersModule, QuestionsModule, AccessModule, CatalogModule, AttemptsModule, DuelModule, DesktopModule, CollectionsModule, PermissionsModule, AssessmentsModule, ParticipationModule, AssessmentAttemptsModule, AssessmentResultsModule, ImagesModule],
 })
 export class AppModule {}
