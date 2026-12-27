@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
-import type { CollectionStatus, Prisma } from "../../generated/prisma/client.js";
+import type { CollectionStatus, Prisma, QuestionType } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { isPlacement, promptsOf } from "../attempts/answer-check.js";
 import { ImagesService, imageSelect, type ImageView } from "../images/images.service.js";
 import { withCode } from "../questions/coded-error.js";
 import { grantedSubjects, isAdmin, loadSubjectScope, type Actor } from "../permissions/academic-scope.js";
@@ -101,7 +102,7 @@ export interface CollectionQuestionView {
     id: string;
     /** The question's permanent number in its subject (D70) */
     number: number;
-    type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+    type: QuestionType;
     /** ARCHIVED when an admin archived it after it was added */
     status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
     text: string;
@@ -130,9 +131,11 @@ export interface CollectionSubject {
 export interface AddableQuestion {
   id: string;
   number: number;
-  type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+  type: QuestionType;
   text: string;
   image: ImageView | null;
+  /** Matching only: the left sides (D142) */
+  prompts?: string[];
   options: { id: string; text: string }[];
 }
 
@@ -227,7 +230,7 @@ export class CollectionsService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.question.findMany({
         where,
-        select: { id: true, position: true, type: true, text: true, image: { select: imageSelect }, options: { select: { id: true, text: true }, orderBy: { position: "asc" } } },
+        select: { id: true, position: true, type: true, text: true, image: { select: imageSelect }, options: { select: { id: true, text: true, position: true, prompt: true }, orderBy: { position: "asc" } } },
         orderBy: [{ position: "asc" }, { id: "asc" }],
         skip: (query.page - 1) * QUESTION_PAGE_SIZE,
         take: QUESTION_PAGE_SIZE,
@@ -235,7 +238,14 @@ export class CollectionsService {
       this.prisma.question.count({ where }),
     ]);
     return {
-      items: rows.map(({ position, ...r }) => ({ ...r, image: this.images.view(r.image), number: position })),
+      items: rows.map(({ position, options, ...r }) => ({
+        ...r,
+        image: this.images.view(r.image),
+        number: position,
+        prompts: promptsOf(r.type, options),
+        // The stored order of a matching or ordering question is its answer: not shown here (D142)
+        options: (isPlacement(r.type) ? options.toSorted((a, b) => a.id.localeCompare(b.id)) : options).map(({ id, text }) => ({ id, text })),
+      })),
       total,
       page: query.page,
       pageSize: QUESTION_PAGE_SIZE,

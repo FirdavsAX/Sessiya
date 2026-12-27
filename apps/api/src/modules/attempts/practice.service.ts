@@ -2,7 +2,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import { AccessService } from '../access/access.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import { AttemptsService, shuffle } from './attempts.service.js';
+import { shuffle } from './answer-check.js';
+import { AttemptsService } from './attempts.service.js';
 import { examTotalFor } from '../academic/exam-rules.js';
 
 /** Most questions in one Practice (D98) */

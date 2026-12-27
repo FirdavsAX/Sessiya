@@ -77,13 +77,19 @@ Qoidalar:
 - Majburiy maydonlar: `text`, `options` (har birida `text`, `correct`).
 - Ixtiyoriy: `topic`, `type` (berilmasa avtomatik aniqlanadi; berilsa to'g'ri javoblar soniga mos bo'lishi kerak), `explanation`. `difficulty` va `keywords` hozircha saqlanmaydi: import ogohlantiradi, savol baribir yuklanadi (D69).
 - Ixtiyoriy: `id` (savolning fayldagi raqami, `source_id` ga yoziladi) va `image` (rasm fayli nomi, masalan `"images/img_001.jpg"`). Rasm bo'lsa `text` bo'sh bo'lishi mumkin. Rasmlar qanday yuklanishi: §7.
+- Moslashtirish va ketma-ketlik (D142): `type` majburiy, `options` o'rniga `pairs` yoki `items`, to'g'ri tartibda, 2–10 qator:
+  ```json
+  { "type": "MATCHING", "text": "Juftini toping", "pairs": [{ "left": "Bo'yin", "right": "8" }, { "left": "Bel", "right": "5" }] }
+  { "type": "ORDERING", "text": "Tartib bilan joylashtiring", "items": ["Birinchi", "Ikkinchi", "Uchinchi"] }
+  ```
+  Chap yoki o'ng tomonda bir xil qator ikki marta bo'lmaydi. Matn formatida (§2.1) bu turlar yo'q.
 - `format` maydoni kelajakda formatni o'zgartirsak eski fayllarni ajratish uchun.
 
 ### 2.3. Veb-sahifadan olingan JSON
 
 Ildizi massiv bo'lgan fayl ham qabul qilinadi: `[{ "id", "question", "images": [{ "path" }], "answers": [{ "key", "text", "isCorrect" }] }]`.
 
-- Faqat tanlovli savollar olinadi. Javobsiz, moslashtirish va ketma-ketlik savollari sababi bilan xatolar ro'yxatiga tushadi.
+- `key` harf bo'lsa (A, B) tanlovli savol. Raqam bo'lsa (1., 2.) qatorlar javobning o'zi: hammasida `↔` bo'lsa moslashtirish, bo'lmasa ketma-ketlik (D142). Javobsiz savollar xatolar ro'yxatiga tushadi.
 - Variant oxiridagi `✓` belgisi olib tashlanadi.
 - Matnda jadval tilga olinib, o'zi (`| … |` qatorlari) bo'lmasa, import ogohlantiradi.
 
@@ -93,7 +99,9 @@ Ildizi massiv bo'lgan fayl ham qabul qilinadi: `[{ "id", "question", "images": [
 |-----|---------|-----|
 | Bitta javobli | `SINGLE_CHOICE` | ✅ |
 | Ko'p javobli | `MULTIPLE_CHOICE` | ✅ |
-| To'g'ri / noto'g'ri, moslashtirish, qisqa javob va h.k. | — | Keyin |
+| Moslashtirish | `MATCHING` | API tayyor, ekran keyin (D142) |
+| Ketma-ketlik | `ORDERING` | API tayyor, ekran keyin (D142) |
+| To'g'ri / noto'g'ri, qisqa javob va h.k. | — | Keyin |
 
 💡 Model `type` maydoniga ega bo'ladi, shuning uchun yangi tur qo'shish uchun bazani qayta qurish shart emas.
 

@@ -1,12 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
 import { z } from 'zod';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
 import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
-import { checkSelection } from './answer-check.js';
+import { answerSchema, checkSelection, correctIds, promptsOf, shuffle, shuffleOptions } from './answer-check.js';
 
 /**
  * Questions a Shadow may repeat: live ones, and ones a fix replaced since
@@ -29,7 +28,7 @@ export const finishSchema = z.object({
     .array(
       z.object({
         questionId: z.uuid(),
-        selectedOptionIds: z.array(z.uuid()).max(10),
+        selectedOptionIds: answerSchema,
       }),
     )
     // Endless sends every answer in order, repeats included (D99)
@@ -66,12 +65,15 @@ export interface AttemptQuestionView {
   questionId: string;
   /** The question's permanent number in the subject (D70) */
   number: number;
-  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
+  type: QuestionType;
   text: string;
   image: ImageView | null;
-  /** How many options to pick */
+  /** How many options to pick; for matching and ordering, how many places to fill */
   correctCount: number;
+  /** Matching only: the left sides; `selectedOptionIds[i]` is the option put next to `prompts[i]` (D142) */
+  prompts?: string[];
   options: { id: string; text: string }[];
+  /** For matching and ordering: by place, an empty one is EMPTY_PLACE (D142) */
   selectedOptionIds: string[];
   /** Shadow only: what the student chose in the attempt it repeats; a reminder, never preselected (D100) */
   original?: { selectedOptionIds: string[] };
@@ -122,15 +124,6 @@ export interface AttemptResult {
     explanation: string | null;
   }[];
 }
-
-export const shuffle = <T>(items: T[]): T[] => {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-};
 
 const attemptInclude = {
   questions: {
@@ -210,7 +203,7 @@ export class AttemptsService {
         subjectId: input.subjectId,
         ...(input.mode === 'SHADOW' ? SHADOW_USABLE : { status: 'PUBLISHED' }),
       },
-      select: { id: true, options: { select: { id: true } } },
+      select: { id: true, type: true, options: { select: { id: true, position: true, isCorrect: true } } },
     });
     const byId = new Map(questions.map((q) => [q.id, q]));
     if (input.questionIds.some((id) => !byId.has(id))) throw new BadRequestException('Question is not available');
@@ -234,7 +227,7 @@ export class AttemptsService {
             data: input.questionIds.map((questionId, i) => ({
               position: i + 1,
               questionId,
-              optionOrder: input.optionOrders?.get(questionId) ?? shuffle(byId.get(questionId)!.options.map((o) => o.id)),
+              optionOrder: input.optionOrders?.get(questionId) ?? shuffleOptions(byId.get(questionId)!),
             })),
           },
         },
@@ -299,12 +292,13 @@ export class AttemptsService {
           type: aq.question.type,
           text: aq.question.text,
           image: this.images.view(aq.question.image),
-          correctCount: aq.question.options.filter((o) => o.isCorrect).length,
+          correctCount: correctIds(aq.question.options).length,
+          prompts: promptsOf(aq.question.type, aq.question.options),
           options: aq.optionOrder.map((id) => ({ id, text: options.get(id)!.text })),
           // A Shadow starts with nothing chosen, like a Practice (D100)
           selectedOptionIds: aq.selectedOptionIds,
           ...(withKey
-            ? { correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id), explanation: aq.question.explanation }
+            ? { correctOptionIds: correctIds(aq.question.options), explanation: aq.question.explanation }
             : {}),
           ...(source ? { original: { selectedOptionIds: source.get(aq.questionId) ?? [] } } : {}),
         };
@@ -365,7 +359,7 @@ export class AttemptsService {
         }
         const pool = await tx.question.findMany({
           where: { subjectId: a.subjectId, status: 'PUBLISHED', id: { notIn: served.map((s) => s.questionId) } },
-          select: { id: true, options: { select: { id: true } } },
+          select: { id: true, type: true, options: { select: { id: true, position: true, isCorrect: true } } },
         });
         const total = served.length + pool.length;
         const picked = shuffle(pool).slice(0, ENDLESS_BATCH);
@@ -376,7 +370,7 @@ export class AttemptsService {
             attemptId: a.id,
             position: start + i,
             questionId: q.id,
-            optionOrder: shuffle(q.options.map((o) => o.id)),
+            optionOrder: shuffleOptions(q),
             servedAt: now,
           })),
         });
@@ -406,14 +400,10 @@ export class AttemptsService {
       const q = byId.get(ans.questionId);
       if (!q) throw new BadRequestException('Question was not served in this Endless');
       if (solved.has(q.id)) throw new BadRequestException('A correctly answered question came again');
-      const shown = new Set(q.options.map((o) => o.id));
-      const correct = new Set(q.options.filter((o) => o.isCorrect).map((o) => o.id));
+      const key = correctIds(q.options);
       const sel = ans.selectedOptionIds;
-      if (sel.length === 0 || new Set(sel).size !== sel.length || sel.some((id) => !shown.has(id))) {
-        throw new BadRequestException('Invalid options');
-      }
-      if (sel.length > correct.size) throw new BadRequestException('Too many options selected');
-      const ok = sel.length === correct.size && sel.every((id) => correct.has(id));
+      if (sel.length === 0) throw new BadRequestException('Invalid options');
+      const ok = checkSelection(q.type, q.options.map((o) => o.id), key, sel) === key.length;
       if (ok) solved.add(q.id);
       results.push(ok);
     }
@@ -444,10 +434,9 @@ export class AttemptsService {
     return new Map(rows.map((r) => [r.questionId, r.selectedOptionIds]));
   }
 
-  /** Number of correct options picked. Rejects foreign options, duplicates and picks above the correct count (D27). */
+  /** Number of right picks or places; rejects an answer the question cannot have (D27, D142). */
   private validate(aq: Pick<AttemptRow['questions'][number], 'optionOrder' | 'question'>, selected: string[]): number {
-    const correct = aq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
-    return checkSelection(aq.optionOrder, correct, selected);
+    return checkSelection(aq.question.type, aq.optionOrder, correctIds(aq.question.options), selected);
   }
 
   /**
@@ -482,7 +471,7 @@ export class AttemptsService {
       a.questions.map((aq) => {
         const ans = given.get(aq.questionId);
         return {
-          correctCount: aq.question.options.filter((o) => o.isCorrect).length,
+          correctCount: correctIds(aq.question.options).length,
           foundCorrect: ans ? this.validate(aq, ans.selectedOptionIds) : 0,
         };
       }),
@@ -575,7 +564,7 @@ export class AttemptsService {
         questionId: aq.questionId,
         number: aq.question.position,
         selectedOptionIds: aq.selectedOptionIds,
-        correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
+        correctOptionIds: correctIds(aq.question.options),
         score: aq.score === null ? null : Number(aq.score),
         isFullyCorrect: aq.isFullyCorrect,
         explanation: aq.question.explanation,
@@ -610,13 +599,14 @@ function endlessQuestionView(aq: AttemptRow['questions'][number], images: Images
     type: aq.question.type,
     text: aq.question.text,
     image: images.view(aq.question.image),
-    correctCount: aq.question.options.filter((o) => o.isCorrect).length,
+    correctCount: correctIds(aq.question.options).length,
+    prompts: promptsOf(aq.question.type, aq.question.options),
     options: aq.optionOrder.flatMap((id) => {
       const o = options.get(id);
       return o ? [{ id, text: o.text }] : [];
     }),
     selectedOptionIds: [],
-    correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
+    correctOptionIds: correctIds(aq.question.options),
     explanation: aq.question.explanation,
   };
 }

@@ -4,8 +4,8 @@ import { Prisma, type AssessmentAttemptStatus, type AssessmentStatus, type Quest
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { ImagesService, imageSelect, type ImageView } from "../images/images.service.js";
 import { effectiveAssessmentStatus } from "../assessments/assessment-codes.js";
-import { checkSelection } from "../attempts/answer-check.js";
-import { GRACE_SECONDS, shuffle } from "../attempts/attempts.service.js";
+import { answerSchema, checkSelection, correctIds, promptsOf, shuffle, shuffleOptions } from "../attempts/answer-check.js";
+import { GRACE_SECONDS } from "../attempts/attempts.service.js";
 import { withCode } from "../questions/coded-error.js";
 import { finalizeAttempt } from "../assessment-results/finalize.js";
 
@@ -13,8 +13,8 @@ export const startAttemptSchema = z.strictObject({ assessmentId: z.uuid() });
 export type StartAttemptInput = z.infer<typeof startAttemptSchema>;
 
 export const saveAnswerSchema = z.strictObject({
-  /** The options chosen now; an empty list clears the answer */
-  selectedOptionIds: z.array(z.uuid()).max(10),
+  /** The options chosen now (by place for matching and ordering, D142); an empty list clears the answer */
+  selectedOptionIds: answerSchema,
 });
 export type SaveAnswerInput = z.infer<typeof saveAnswerSchema>;
 
@@ -34,6 +34,8 @@ export interface AttemptQuestionView {
   image: ImageView | null;
   /** How many options to pick (as Exam Simulation shows it, D27): not which */
   correctCount: number;
+  /** Matching only: the left sides, one for each place (D142) */
+  prompts?: string[];
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
   answeredAt: Date | null;
@@ -70,7 +72,7 @@ const attemptInclude = {
   },
   questions: {
     orderBy: { position: "asc" },
-    include: { question: { select: { position: true, type: true, text: true, image: { select: imageSelect }, options: { select: { id: true, text: true } } } } },
+    include: { question: { select: { position: true, type: true, text: true, image: { select: imageSelect }, options: { select: { id: true, text: true, position: true, prompt: true } } } } },
   },
 } satisfies Prisma.AssessmentAttemptInclude;
 type AttemptRow = Prisma.AssessmentAttemptGetPayload<{ include: typeof attemptInclude }>;
@@ -155,7 +157,7 @@ export class AssessmentAttemptsService {
           // The pool frozen at publish (D132); a question deleted since is left out
           const pool = await tx.assessmentQuestion.findMany({
             where: { assessmentId, question: { deletedAt: null } },
-            select: { question: { select: { id: true, options: { select: { id: true, isCorrect: true } } } } },
+            select: { question: { select: { id: true, type: true, options: { select: { id: true, position: true, isCorrect: true } } } } },
           });
           const picked = shuffle(pool.map((p) => p.question)).slice(0, locked.question_count);
           if (picked.length === 0) throw withCode(ConflictException, "This assessment has no questions", "NO_QUESTIONS");
@@ -176,8 +178,8 @@ export class AssessmentAttemptsService {
               attemptId: attempt.id,
               position: i + 1,
               questionId: q.id,
-              optionOrder: shuffle(q.options.map((o) => o.id)),
-              correctOptionIds: q.options.filter((o) => o.isCorrect).map((o) => o.id),
+              optionOrder: shuffleOptions(q),
+              correctOptionIds: correctIds(q.options),
             })),
           });
           return { id: attempt.id, created: true };
@@ -210,7 +212,7 @@ export class AssessmentAttemptsService {
     assertOpen(a);
     const row = a.questions.find((q) => q.questionId === questionId);
     if (!row) throw withCode(NotFoundException, "Question is not in this attempt", "QUESTION_NOT_IN_ATTEMPT");
-    checkSelection(row.optionOrder, row.correctOptionIds, input.selectedOptionIds);
+    checkSelection(row.question.type, row.optionOrder, row.correctOptionIds, input.selectedOptionIds);
     try {
       const saved = await this.prisma.assessmentAttemptQuestion.update({
         where: { attemptId_questionId: { attemptId, questionId } },
@@ -323,6 +325,7 @@ function toView(a: AttemptRow, now: Date, images: ImagesService): AssessmentAtte
         text: q.question.text,
         image: images.view(q.question.image),
         correctCount: q.correctOptionIds.length,
+        prompts: promptsOf(q.question.type, q.question.options),
         options: q.optionOrder.map((id) => ({ id, text: text.get(id)! })),
         selectedOptionIds: q.selectedOptionIds,
         answeredAt: q.answeredAt,

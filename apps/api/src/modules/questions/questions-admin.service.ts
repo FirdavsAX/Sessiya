@@ -33,8 +33,14 @@ export const fixQuestionSchema = z.object({
   explanation: z.string().max(5000).nullish(),
   /** Left out: the image stays; null removes it (D140) */
   imageId: z.uuid().nullish(),
+  /** Matching and ordering: in the right order; the type itself never changes (D142) */
   options: z
-    .array(z.object({ text: z.string().max(1000), correct: z.boolean() }))
+    .array(z.object({
+        text: z.string().max(1000),
+        correct: z.boolean(),
+        /** Matching only: the left side of the pair (D142) */
+        prompt: z.string().max(1000).optional(),
+      }))
     .min(2)
     .max(20),
 });
@@ -58,7 +64,7 @@ const questionSelect = {
   createdAt: true,
   createdBy: { select: { id: true, displayName: true, role: true } },
   options: {
-    select: { id: true, position: true, text: true, isCorrect: true },
+    select: { id: true, position: true, text: true, prompt: true, isCorrect: true },
     orderBy: { position: "asc" },
   },
 } satisfies Prisma.QuestionSelect;
@@ -332,6 +338,7 @@ export class QuestionsAdminService {
           select: {
             subjectId: true,
             topicId: true,
+            type: true,
             status: true,
             position: true,
             isSample: true,
@@ -355,6 +362,8 @@ export class QuestionsAdminService {
       const checked = finishQuestion({
         at: old.position,
         topic: null,
+        // A choice question may still move between one and several right answers
+        type: old.type,
         text: input.text,
         explanation: input.explanation ?? null,
         options: input.options,
@@ -390,6 +399,7 @@ export class QuestionsAdminService {
             create: q.options.map((o, j) => ({
               position: j + 1,
               text: o.text,
+              prompt: o.prompt ?? null,
               isCorrect: o.correct,
             })),
           },
