@@ -4,24 +4,12 @@ import { useState } from 'react';
 import { EMPTY_PLACE, placesOf, toAnswer } from '@/lib/placement';
 import { Check, Close } from './attempts/[id]/icons';
 import q from './attempts/[id]/question-screen.module.css';
+import { OrderingAnswer } from './ordering-answer';
 import styles from './placement-answer.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
 
-/**
- * The answer of a matching or ordering question (D142). A tap on an option
- * puts it in the chosen place, or else in the first empty one; a tap on a
- * filled place takes its option back. Without `onChange` it only shows the
- * answer, and with `correctIds` also what was right.
- */
-export function PlacementAnswer({
-  prompts,
-  options,
-  value,
-  onChange,
-  correctIds,
-  before,
-}: {
+type Props = {
   /** Matching: the left sides. Without them the places are numbered (ordering) */
   prompts?: string[];
   options: { id: string; text: string }[];
@@ -31,7 +19,25 @@ export function PlacementAnswer({
   correctIds?: readonly string[] | null;
   /** Shadow: the answer given the last time */
   before?: readonly string[];
-}) {
+};
+
+/**
+ * The answer of a matching or ordering question (D142). While it can change,
+ * an ordering question is a list whose rows are dragged into order. Without
+ * `onChange` it only shows the answer, and with `correctIds` also what was right.
+ */
+export function PlacementAnswer(props: Props) {
+  const { prompts, options, value, onChange, before } = props;
+  if (!prompts && onChange) return <OrderingAnswer options={options} value={value} onChange={onChange} before={before} />;
+  return <Places {...props} />;
+}
+
+/**
+ * The places in turn. In a matching question a tap on an option puts it in the
+ * chosen place, or else in the first empty one; a tap on a filled place takes
+ * its option back.
+ */
+function Places({ prompts, options, value, onChange, correctIds, before }: Props) {
   const [target, setTarget] = useState<number | null>(null);
   const places = placesOf(value, options.length);
   const text = new Map(options.map((o) => [o.id, o.text]));
