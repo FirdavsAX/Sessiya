@@ -9,6 +9,8 @@ import {
   type ReviewDecision,
   type SubmissionDetail,
 } from "@/lib/admin";
+import { TYPE_LABEL } from "@/lib/hotspot";
+import { MarkedPicture, QuestionPicture } from "../../../question-picture";
 import { Sheet } from "../../sheet";
 import { Pill } from "../../ui";
 import styles from "../../admin.module.css";
@@ -280,8 +282,8 @@ export default function SubmissionAdmin({ id }: { id: string }) {
                     </span>
                   )}
                   <p className={styles.questionText}>{q.text}</p>
-                  {q.type === "MULTIPLE_CHOICE" && (
-                    <span className={styles.badge}>Ko&apos;p javobli</span>
+                  {q.type !== "SINGLE_CHOICE" && (
+                    <span className={styles.badge}>{TYPE_LABEL[q.type]}</span>
                   )}
                   {pending && isDuplicate && (
                     <span className={styles.badge}>
@@ -296,6 +298,15 @@ export default function SubmissionAdmin({ id }: { id: string }) {
                     </span>
                   )}
                 </div>
+                {q.image && (
+                  <div style={{ maxWidth: 420 }}>
+                    {q.areas ? (
+                      <MarkedPicture image={q.image} areas={q.areas} points={[]} />
+                    ) : (
+                      <QuestionPicture image={q.image} />
+                    )}
+                  </div>
+                )}
                 <ul className={styles.options}>
                   {q.options.map((o, i) => (
                     <li key={i} data-correct={o.correct || undefined}>

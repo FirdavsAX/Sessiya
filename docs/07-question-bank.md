@@ -180,4 +180,6 @@ Word/PDF/rasmlardan avtomatik ajratib olish, AI yordamida tahlil. Keyinroq alohi
 2. Import (`preview` va `commit`) so'roviga savollar fayli bilan birga `images` maydoni qo'shiladi: `{ "images/img_001.jpg": "<rasm id>" }`.
 3. Rasm savolga faqat fayldagi nomi bo'yicha ulanadi, tartib bo'yicha emas. Nomi `images` da bo'lmagan savol "Rasm yuklanmagan" xatosi bilan qoladi, boshqalari yuklanadi.
 
+Savolchi'da ham shu tartib (D143): rasm `POST /api/teacher/images` ga, `images` maydoni `/api/teacher/subjects/:id/submissions/preview` va `/submissions` ga.
+
 Dublikat tekshiruvida rasm ham hisobga olinadi: matni bir xil, rasmi boshqa savollar dublikat emas. Tuzatishda (`fix`) `imageId` berilmasa rasm qoladi, `null` bo'lsa olib tashlanadi.

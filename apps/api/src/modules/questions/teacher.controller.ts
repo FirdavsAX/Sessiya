@@ -22,6 +22,9 @@ import { CurrentAuth } from "../auth/auth.guard.js";
 import { Roles } from "../auth/roles.decorator.js";
 import { DesktopActivationGuard } from "../desktop/desktop-activation.guard.js";
 import type { AuthContext } from "../auth/sessions.service.js";
+import { RateLimit, perMinute } from "../auth/rate-limit.js";
+import { ImagesService, MAX_IMAGE_BYTES, type UploadedImage } from "../images/images.service.js";
+import { readImages } from "./import/images-field.js";
 import { MAX_FILE_BYTES } from "./import/parsed-question.js";
 import type { ImportPreview, UploadedImport } from "./question-import.service.js";
 import {
@@ -61,6 +64,10 @@ const upload = FileInterceptor("file", {
   limits: { fileSize: MAX_FILE_BYTES, files: 1 },
 });
 
+const uploadImage = FileInterceptor("file", {
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+});
+
 function requireFile(file: UploadedImport | undefined): UploadedImport {
   if (!file)
     throw new BadRequestException('Attach the questions file as "file"');
@@ -92,7 +99,19 @@ export class TeacherController {
     private readonly subjects: TeacherSubjectsService,
     private readonly questions: QuestionsAdminService,
     private readonly submissions: SubmissionsService,
+    private readonly images: ImagesService,
   ) {}
+
+  /** A picture the questions file names (D143): uploaded first, then named by id. */
+  @Post("images")
+  @RateLimit(perMinute("user", 120))
+  @UseInterceptors(uploadImage)
+  uploadImage(
+    @UploadedFile() file: { buffer: Buffer } | undefined,
+  ): Promise<UploadedImage> {
+    if (!file) throw new BadRequestException('Attach the image as "file"');
+    return this.images.upload(file.buffer);
+  }
 
   @Get("subjects")
   mySubjects(@CurrentAuth() auth: AuthContext): Promise<TeacherSubjectRow[]> {
@@ -128,8 +147,12 @@ export class TeacherController {
     @CurrentAuth() auth: AuthContext,
     @Param("id", ParseUUIDPipe) subjectId: string,
     @UploadedFile() file: UploadedImport | undefined,
+    @Body() body: Record<string, unknown>,
   ): Promise<ImportPreview & { pendingSubmissions: number }> {
-    return this.submissions.preview(auth.user.id, subjectId, requireFile(file));
+    return this.submissions.preview(auth.user.id, subjectId, {
+      ...requireFile(file),
+      images: readImages(body?.images),
+    });
   }
 
   /** 201 for a new submission, 200 when the same clientRequestId was already stored. */
@@ -150,7 +173,7 @@ export class TeacherController {
     const { created, submission } = await this.submissions.submit(
       auth.user.id,
       subjectId,
-      requireFile(file),
+      { ...requireFile(file), images: readImages(body?.images) },
       fields.data,
     );
     res.status(created ? 201 : 200);

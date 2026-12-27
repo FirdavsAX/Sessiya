@@ -16,6 +16,7 @@ import { z } from "zod";
 import { CurrentAuth } from "../auth/auth.guard.js";
 import { Roles } from "../auth/roles.decorator.js";
 import type { AuthContext } from "../auth/sessions.service.js";
+import { readImages } from "./import/images-field.js";
 import { MAX_FILE_BYTES } from "./import/parsed-question.js";
 import {
   QuestionImportService,
@@ -60,20 +61,6 @@ const includeSchema = z
     }
     return parsed.data;
   });
-
-const imagesSchema = z.record(z.string().max(500), z.uuid());
-
-/** Multipart text field: JSON object, image name in the file → uploaded image id (D140). */
-function readImages(value: unknown): Record<string, string> {
-  if (value === undefined || value === "") return {};
-  try {
-    return imagesSchema.parse(JSON.parse(String(value)));
-  } catch {
-    throw new BadRequestException(
-      "images must be a JSON object of image names and ids",
-    );
-  }
-}
 
 function requireFile(file: UploadedImport | undefined): UploadedImport {
   if (!file)
