@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { call, clock, participantError, pendingKey, type AssessmentAttempt, type SavedAnswer } from '@/lib/assessment';
+import type { Point } from '@/lib/hotspot';
 import { useRunningTest } from '@/lib/telegram';
+import { HotspotPicture, QuestionPicture, usePreload } from '../../../question-picture';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from '../../../attempts/[id]/icons';
 import { Loading } from '../../../spinner';
 import styles from '../../../attempts/[id]/question-screen.module.css';
@@ -13,14 +15,19 @@ const LETTERS = 'ABCDEFGHIJ';
 /** The API takes answers and the submit this long after the deadline, for the network (D134, as D76). */
 const GRACE_MS = 15_000;
 
-type Pending = Record<string, string[]>;
+/** The answer to one question: options, or the marker's point (HOTSPOT, D141) */
+type Answer = { selected: string[]; point: Point | null };
+type Pending = Record<string, Answer>;
+const given = (a: Answer | undefined): boolean => !!a && (a.selected.length > 0 || !!a.point);
 
 /** The screen's buttons are <button>s; a link that looks like one needs centring and no underline. */
 const LINK_BUTTON = { display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none' } as const;
 
 function readPending(attemptId: string): Pending {
   try {
-    return JSON.parse(localStorage.getItem(pendingKey(attemptId)) ?? '{}') as Pending;
+    const saved = JSON.parse(localStorage.getItem(pendingKey(attemptId)) ?? '{}') as Record<string, Answer | string[]>;
+    // Before D141 only the option ids were kept
+    return Object.fromEntries(Object.entries(saved).map(([id, a]) => [id, Array.isArray(a) ? { selected: a, point: null } : a]));
   } catch {
     return {};
   }
@@ -102,8 +109,8 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
   const back = `/assessments/${attempt.assessment.id}`;
 
   // Server answers, then the ones still waiting in this browser on top
-  const [answers, setAnswers] = useState<Record<string, string[]>>(() => {
-    const base = Object.fromEntries(questions.map((q) => [q.questionId, q.selectedOptionIds]));
+  const [answers, setAnswers] = useState<Record<string, Answer>>(() => {
+    const base = Object.fromEntries(questions.map((q) => [q.questionId, { selected: q.selectedOptionIds, point: q.selectedPoint }]));
     return { ...base, ...readPending(id) };
   });
   const pending = useRef<Pending>(readPending(id));
@@ -152,12 +159,15 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
           backoff.current = 2000;
           return true;
         }
-        const [questionId, selected] = entry;
-        const r = await call<SavedAnswer>(`/assessment-attempts/${id}/answers/${questionId}`, 'PUT', { selectedOptionIds: selected });
+        const [questionId, answer] = entry;
+        const r = await call<SavedAnswer>(`/assessment-attempts/${id}/answers/${questionId}`, 'PUT', {
+          selectedOptionIds: answer.selected,
+          ...(answer.point && { point: answer.point }),
+        });
         if (r.ok) {
           setSkew(Date.parse(r.data.serverTime) - Date.now());
           // Changed again while this was in flight: keep the newer choice queued
-          if (pending.current[questionId] === selected) delete pending.current[questionId];
+          if (pending.current[questionId] === answer) delete pending.current[questionId];
           writePending(id, pending.current);
           setQueued(Object.keys(pending.current).length);
           setSaveError(null);
@@ -242,6 +252,7 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
   const endedText =
     ended ?? (pastGrace ? "Vaqt tugadi. Server o'zida saqlangan javoblarni hisobga oldi; internet qaytgach natijani ko'ring." : null);
   useRunningTest(endedText === null);
+  usePreload(questions.slice(index + 1, index + 3).map((x) => x.image));
 
   if (endedText) {
     return (
@@ -262,22 +273,29 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
   }
 
   const q = questions[index]!;
-  const picked = answers[q.questionId] ?? [];
+  const picked = answers[q.questionId]?.selected ?? [];
+  const hotspot = q.type === 'HOTSPOT';
   const multi = q.type === 'MULTIPLE_CHOICE';
-  const answered = questions.filter((x) => (answers[x.questionId]?.length ?? 0) > 0).length;
+  const answered = questions.filter((x) => given(answers[x.questionId])).length;
   const unanswered = questions.length - answered;
   const last = index === questions.length - 1;
   const lowTime = remaining <= 60;
 
   function toggle(optionId: string) {
     if (remaining <= 0 || busy) return;
-    const cur = answers[q.questionId] ?? [];
+    const cur = picked;
     let next: string[];
     if (!multi) next = [optionId];
     else if (cur.includes(optionId)) next = cur.filter((x) => x !== optionId);
     else if (cur.length >= q.correctCount)
       return; // never more than the number to pick (D27)
     else next = [...cur, optionId];
+    save({ selected: next, point: null });
+  }
+
+  /** Keeps the answer and sends it at once (D134). */
+  function save(next: Answer) {
+    if (remaining <= 0 || busy) return;
     setAnswers((prev) => ({ ...prev, [q.questionId]: next }));
     pending.current = { ...pending.current, [q.questionId]: next };
     writePending(id, pending.current);
@@ -337,12 +355,24 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
                 {q.correctCount} ta javobni tanlang · {picked.length} / {q.correctCount}
               </p>
             </div>
-          ) : (
+          ) : hotspot ? null : (
             <p className={styles.hint}>Bitta javobni tanlang.</p>
           )}
         </section>
 
-        <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
+        {q.image &&
+          (hotspot ? (
+            <HotspotPicture
+              key={q.questionId}
+              image={q.image}
+              point={answers[q.questionId]?.point ?? null}
+              onChange={remaining > 0 ? (point) => save({ selected: [], point }) : undefined}
+            />
+          ) : (
+            <QuestionPicture key={q.questionId} image={q.image} />
+          ))}
+
+        {!hotspot && <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
           {q.options.map((o, i) => {
             const on = picked.includes(o.id);
             return (
@@ -361,7 +391,7 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
               </button>
             );
           })}
-        </div>
+        </div>}
 
         {multi && picked.length > 0 && picked.length < q.correctCount && (
           <div className={`${styles.notice} ${styles.noticeAccent}`}>
@@ -413,7 +443,7 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
             </div>
             <div className={styles.grid}>
               {questions.map((x, i) => {
-                const done = (answers[x.questionId]?.length ?? 0) > 0;
+                const done = given(answers[x.questionId]);
                 return (
                   <button
                     key={x.questionId}

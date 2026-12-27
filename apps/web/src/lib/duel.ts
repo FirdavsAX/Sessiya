@@ -1,13 +1,16 @@
 // Duel types (API `DuelView`, docs/10) and helpers, safe for client components.
 
+import type { ImageView, QuestionType } from './hotspot';
+
 export type PlayerRole = 'PLAYER_ONE' | 'PLAYER_TWO';
 export type DuelStatus = 'WAITING_FOR_OPPONENT' | 'READY' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
 export type DuelAnswer = { optionIds: string[]; isCorrect: boolean; responseMs: number };
 export type DuelQuestion = {
   position: number;
-  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
+  type: QuestionType;
   text: string;
+  image: ImageView | null;
   options: { id: string; text: string }[];
   /** How many options the answer must have (1 for single-choice); never which ones. */
   correctCount: number;

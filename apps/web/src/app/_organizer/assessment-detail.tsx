@@ -21,6 +21,7 @@ import {
   type AssessmentWithIdentityCode,
   type ResultVisibility,
 } from '@/lib/organizer';
+import { MarkedPicture, QuestionPicture } from '../question-picture';
 import { Sheet } from '../admin/sheet';
 import { Field } from '../admin/universities/universities-admin';
 import { PageHeader, Pill } from '../admin/ui';
@@ -601,9 +602,14 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
                     className={styles.ghost}
                     onClick={() => setOpenQuestion(openQuestion === q.questionId ? null : q.questionId)}
                   >
-                    {openQuestion === q.questionId ? 'Yopish' : 'Variantlar'}
+                    {openQuestion === q.questionId ? 'Yopish' : q.correctAreas ? 'Rasm' : 'Variantlar'}
                   </button>
-                  {openQuestion === q.questionId && (
+                  {openQuestion === q.questionId && q.image && (
+                    <div style={{ flexBasis: '100%' }}>
+                      {q.correctAreas ? <MarkedPicture image={q.image} areas={q.correctAreas} points={q.points} /> : <QuestionPicture image={q.image} />}
+                    </div>
+                  )}
+                  {openQuestion === q.questionId && q.options.length > 0 && (
                     <ul className={styles.options} style={{ flexBasis: '100%' }}>
                       {q.options.map((o) => (
                         <li key={o.id} data-correct={o.isCorrect || undefined}>

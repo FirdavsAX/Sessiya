@@ -12,6 +12,8 @@ import {
   type CollectionPurpose,
   type Page,
 } from '@/lib/organizer';
+import { TYPE_LABEL } from '@/lib/hotspot';
+import { QuestionPicture } from '../question-picture';
 import { Sheet } from '../admin/sheet';
 import { Field } from '../admin/universities/universities-admin';
 import { PageHeader, Pill } from '../admin/ui';
@@ -161,7 +163,7 @@ export default function CollectionEditor({ base, id }: { base: string; id: strin
                   <span className={`${styles.listMeta} ${own.meta}`}>
                     {[
                       `№ ${x.question.number}`,
-                      x.question.type === 'MULTIPLE_CHOICE' ? "Ko'p javobli" : 'Bitta javobli',
+                      TYPE_LABEL[x.question.type],
                       x.question.status !== 'PUBLISHED' && 'Arxivlangan',
                     ]
                       .filter(Boolean)
@@ -405,15 +407,20 @@ function QuestionPicker({
                   <span>
                     <span className={styles.number}>№ {x.number}.</span> {x.text}
                     <span className={`${styles.listMeta} ${own.meta}`}>
-                      {inside ? "To'plamda bor" : x.type === 'MULTIPLE_CHOICE' ? "Ko'p javobli" : 'Bitta javobli'}
+                      {inside ? "To'plamda bor" : TYPE_LABEL[x.type]}
                       {on && ` · ${picked.indexOf(x.id) + 1}-bo'lib qo'shiladi`}
                     </span>
                   </span>
                 </label>
                 <button type="button" className={styles.ghost} onClick={() => setOpen(open === x.id ? null : x.id)}>
-                  {open === x.id ? 'Yopish' : 'Variantlar'}
+                  {open === x.id ? 'Yopish' : x.type === 'HOTSPOT' ? 'Rasm' : 'Variantlar'}
                 </button>
-                {open === x.id && (
+                {open === x.id && x.image && (
+                  <div style={{ flexBasis: '100%' }}>
+                    <QuestionPicture image={x.image} />
+                  </div>
+                )}
+                {open === x.id && x.options.length > 0 && (
                   <ul className={styles.options} style={{ flexBasis: '100%' }}>
                     {x.options.map((o) => (
                       <li key={o.id}>{o.text}</li>

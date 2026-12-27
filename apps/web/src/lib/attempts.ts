@@ -1,19 +1,26 @@
+import { hits, type Area, type ImageView, type Point, type QuestionType } from './hotspot';
+
 export type AttemptMode = 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
 
 export type AttemptQuestion = {
   position: number;
   questionId: string;
   number: number;
-  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
+  type: QuestionType;
   text: string;
+  image: ImageView | null;
   /** How many options the student picks */
   correctCount: number;
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
+  /** HOTSPOT: where the marker was put (D141) */
+  selectedPoint: Point | null;
   /** Shadow only: what was chosen in the attempt it repeats; a reminder, never preselected (D100) */
-  original?: { selectedOptionIds: string[] };
+  original?: { selectedOptionIds: string[]; selectedPoint: Point | null };
   /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98). Never in a Shadow (D100) */
   correctOptionIds?: string[];
+  /** HOTSPOT: the areas, sent when correctOptionIds is (D141) */
+  correctAreas?: Area[] | null;
   explanation?: string | null;
 };
 
@@ -58,6 +65,8 @@ export type AttemptResult = {
     number: number;
     selectedOptionIds: string[];
     correctOptionIds: string[];
+    selectedPoint: Point | null;
+    correctAreas: Area[] | null;
     score: number | null;
     isFullyCorrect: boolean | null;
     explanation: string | null;
@@ -101,11 +110,29 @@ export const MODE_LABEL: Record<AttemptMode, string> = {
 };
 
 /** Choices of one question, kept in the browser until finish (D95). Older drafts may still carry an `at` field; it is ignored. */
-export type Answer = { selected: string[] };
+export type Answer = {
+  selected: string[];
+  /** HOTSPOT: where the marker is (D141) */
+  point?: Point | null;
+  /** HOTSPOT in a Practice: "Tekshirish" was pressed; a dragged marker cannot tell by itself that it is final */
+  checked?: boolean;
+};
 export type Answers = Record<string, Answer>;
 
-/** Shadow only: the options chosen in the attempt it repeats (D100). */
-export type OriginalAnswer = string[];
+export const isAnswered = (a: Answer | undefined): boolean => !!a && (a.selected.length > 0 || !!a.point);
+
+/** One answer as the API takes it. */
+export const answerBody = (questionId: string, a: Answer) => ({ questionId, selectedOptionIds: a.selected, ...(a.point ? { point: a.point } : {}) });
+
+/** Is the answer fully right, by the key that came with the question (D96)? The server checks it again. */
+export function isRight(q: AttemptQuestion, a: Answer): boolean {
+  if (q.type === 'HOTSPOT') return !!a.point && hits(a.point, q.correctAreas ?? []);
+  const right = new Set(q.correctOptionIds ?? []);
+  return a.selected.every((id) => right.has(id));
+}
+
+/** Shadow only: the answer given in the attempt it repeats (D100). */
+export type OriginalAnswer = { selectedOptionIds: string[]; selectedPoint: Point | null };
 
 export const mmss = (totalSeconds: number): string => {
   const s = Math.max(0, Math.floor(totalSeconds));

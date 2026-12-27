@@ -1,6 +1,7 @@
 // The participant's side of Assessments (D133–D135): joining, the attempt and the
 // result. Types follow the API; the backend decides time, answers and grading.
 
+import type { ImageView, Point, QuestionType } from './hotspot';
 import type { AttemptStatus, Grading, ResultQuestion, ResultSummary, AssessmentStatus } from './organizer';
 
 /** What a participant may see of an assessment: never its codes. */
@@ -34,12 +35,15 @@ export type AttemptQuestion = {
   position: number;
   questionId: string;
   number: number;
-  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
+  type: QuestionType;
   text: string;
+  image: ImageView | null;
   /** How many options to pick: not which (D27) */
   correctCount: number;
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
+  /** HOTSPOT: where the marker was put (D141) */
+  selectedPoint: Point | null;
   answeredAt: string | null;
 };
 
@@ -60,6 +64,7 @@ export type AssessmentAttempt = {
 export type SavedAnswer = {
   questionId: string;
   selectedOptionIds: string[];
+  selectedPoint: Point | null;
   answeredAt: string;
   serverTime: string;
   remainingSeconds: number;

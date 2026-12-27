@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { MODE_LABEL, type AttemptQuestion, type AttemptView } from '@/lib/attempts';
+import { MODE_LABEL, answerBody, isRight, type AttemptQuestion, type AttemptView } from '@/lib/attempts';
+import type { Point } from '@/lib/hotspot';
 import { useRunningTest } from '@/lib/telegram';
+import { HotspotPicture, QuestionPicture, usePreload } from '../../question-picture';
 import { Check, Clock, Close, Radio } from './icons';
 import styles from './question-screen.module.css';
 
@@ -11,7 +13,7 @@ const LETTERS = 'ABCDEFGHIJ';
 const storageKey = (id: string) => `sessiya:endless:${id}`;
 
 /** One answer, in the order given; repeats of wrong questions included (D99). */
-type Event = { q: string; sel: string[]; ok: boolean };
+type Event = { q: string; sel: string[]; point?: Point | null; ok: boolean };
 /** The browser state of a run: the questions still to answer, every answer, and the one on screen. */
 type Run = { queue: string[]; events: Event[]; shown: string | null };
 
@@ -70,6 +72,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
   const [waitUntil, setWaitUntil] = useState<number | null>(null);
   const loading = useRef(false);
   const [picked, setPicked] = useState<string[]>([]);
+  const [point, setPoint] = useState<Point | null>(null);
   const [exit, setExit] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +91,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
         const res = await fetch(`/api/attempts/${attempt.id}/finish`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ answers: events.map((e) => ({ questionId: e.q, selectedOptionIds: e.sel })) }),
+          body: JSON.stringify({ answers: events.map((e) => answerBody(e.q, { selected: e.sel, point: e.point })) }),
         });
         if (!res.ok) throw new Error(String(res.status));
         try {
@@ -109,6 +112,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
   const last = run.events.at(-1);
   const checked = run.shown && last?.q === run.shown ? last : null;
   const selected = checked ? checked.sel : picked;
+  usePreload(run.queue.slice(0, 3).map((id) => byId.get(id)?.image));
 
   // New questions still waiting in the queue: the next batch is asked for below PREFETCH_BELOW (D116)
   const answered = useMemo(() => new Set(run.events.map((e) => e.q)), [run.events]);
@@ -167,13 +171,22 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
     else if (picked.length >= q.correctCount) return;
     else next = [...picked, optionId];
     if (next.length < q.correctCount) return setPicked(next);
-    // All options chosen: check against the key and move the queue at once
-    const right = new Set(q.correctOptionIds ?? []);
-    const ok = next.every((id) => right.has(id));
+    // All options chosen: that is the answer
+    answer(q, next, null);
+  }
+
+  /** Checks an answer against the key and moves the queue at once. */
+  function answer(x: AttemptQuestion, sel: string[], at: Point | null) {
+    const ok = isRight(x, { selected: sel, point: at });
     setPicked([]);
+    setPoint(null);
     setRun((r) => {
-      const rest = r.queue.filter((id) => id !== q.questionId);
-      return { queue: ok ? rest : [...rest, q.questionId], events: [...r.events, { q: q.questionId, sel: next, ok }], shown: q.questionId };
+      const rest = r.queue.filter((id) => id !== x.questionId);
+      return {
+        queue: ok ? rest : [...rest, x.questionId],
+        events: [...r.events, { q: x.questionId, sel, ...(at && { point: at }), ok }],
+        shown: x.questionId,
+      };
     });
   }
 
@@ -223,12 +236,33 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
                     {q.correctCount} ta javobni tanlang · {selected.length} / {q.correctCount}
                   </p>
                 </div>
-              ) : (
+              ) : q.type === 'HOTSPOT' ? null : (
                 <p className={styles.hint}>Bitta javobni tanlang.</p>
               )}
             </section>
 
-            <div className={`${styles.options} ${q.type === 'MULTIPLE_CHOICE' ? styles.optionsMulti : ''}`} role={q.type === 'MULTIPLE_CHOICE' ? 'group' : 'radiogroup'}>
+            {q.image &&
+              (q.type === 'HOTSPOT' ? (
+                <HotspotPicture
+                  key={q.questionId}
+                  image={q.image}
+                  point={checked ? (checked.point ?? null) : point}
+                  onChange={checked ? undefined : setPoint}
+                  areas={checked ? q.correctAreas : null}
+                  correct={checked?.ok}
+                />
+              ) : (
+                <QuestionPicture key={q.questionId} image={q.image} />
+              ))}
+            {q.type === 'HOTSPOT' && !checked && (
+              <div className={styles.nav}>
+                <button type="button" className={styles.primary} disabled={!point} onClick={() => answer(q, [], point)}>
+                  Tekshirish
+                </button>
+              </div>
+            )}
+
+            {q.type !== 'HOTSPOT' && <div className={`${styles.options} ${q.type === 'MULTIPLE_CHOICE' ? styles.optionsMulti : ''}`} role={q.type === 'MULTIPLE_CHOICE' ? 'group' : 'radiogroup'}>
               {q.options.map((o, i) => {
                 const on = selected.includes(o.id);
                 const right = !!checked && (q.correctOptionIds ?? []).includes(o.id);
@@ -258,7 +292,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
                   </button>
                 );
               })}
-            </div>
+            </div>}
 
             {checked && (
               <div className={`${styles.feedback} ${checked.ok ? styles.feedbackOk : styles.feedbackBad}`}>

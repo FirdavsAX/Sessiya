@@ -1,0 +1,292 @@
+/* A question's picture (D140) and the marker on it (HOTSPOT, D141). */
+
+.frame {
+  position: relative;
+  margin: 0 auto;
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--color-border);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.frame > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+}
+
+.failed {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.failed p {
+  margin: 0;
+}
+
+.failed button,
+.closeFull {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.open {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: zoom-in;
+}
+
+.full {
+  max-width: 100vw;
+  max-height: 100dvh;
+  width: 100vw;
+  height: 100dvh;
+  padding: 0;
+  border: 0;
+  background: rgba(20, 20, 20, 0.92);
+  overflow: auto;
+}
+
+.full img {
+  display: block;
+  width: auto;
+  height: auto;
+  min-width: min(100%, 720px);
+  max-width: none;
+  margin: auto;
+}
+
+.closeFull {
+  position: fixed;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ── HOTSPOT ─────────────────────────────────────────────── */
+
+.hotspot {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.canvas {
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.tray {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 58px;
+  padding: 8px 14px;
+  border: 1px dashed #bdbdb8;
+  border-radius: 10px;
+}
+
+.tray p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-muted);
+}
+
+/* The ring's centre is the answer; the label hangs beside it */
+.marker {
+  position: absolute;
+  z-index: 2;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  padding: 0;
+  border: 2.5px solid #202020;
+  border-radius: 50%;
+  background: radial-gradient(circle, #202020 0 2px, rgba(255, 255, 255, 0.45) 2.6px);
+  box-shadow: 0 0 0 1.5px #fff;
+  cursor: grab;
+  touch-action: none;
+}
+
+.marker::before {
+  content: '';
+  position: absolute;
+  inset: -14px;
+}
+
+.marker::after {
+  content: 'Javob';
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  padding: 5px 8px;
+  border: 1.5px solid #202020;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 600;
+  color: #202020;
+}
+
+.marker:disabled {
+  cursor: default;
+}
+
+.marker:focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 3px;
+}
+
+.tray .marker {
+  position: relative;
+  flex-shrink: 0;
+  margin: -14px 58px 0 0;
+}
+
+.right::after {
+  border-color: var(--color-success-text);
+  background: var(--color-success-text);
+  color: #fff;
+}
+
+.wrong::after {
+  border-color: var(--color-error-text);
+  background: var(--color-error-text);
+  color: #fff;
+}
+
+.before {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border: 2.5px dashed var(--color-accent);
+  border-radius: 50%;
+  background: rgba(255, 243, 231, 0.6);
+  pointer-events: none;
+}
+
+.area {
+  position: absolute;
+  border: 2px solid #1f7d45;
+  background: rgba(47, 157, 92, 0.32);
+  pointer-events: none;
+}
+
+.ellipse {
+  border-radius: 50%;
+}
+
+.loupe {
+  position: absolute;
+  z-index: 3;
+  width: 124px;
+  height: 124px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background-color: #fff;
+  background-repeat: no-repeat;
+  background-origin: border-box;
+  box-shadow: 0 0 0 1.5px #202020, 0 6px 18px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.loupe::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: var(--color-primary);
+}
+
+/* ── Drawing the areas (admin) ───────────────────────────── */
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A field's flex basis is a width, never a height */
+.stack > * {
+  flex: none;
+}
+
+.editor {
+  max-width: 560px;
+}
+
+.shapes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.shapes [aria-pressed='true'] {
+  border-color: #1f7d45;
+  box-shadow: inset 0 0 0 1px #1f7d45;
+}
+
+.editor .frame {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.editable {
+  pointer-events: auto;
+  cursor: move;
+}
+
+.selected {
+  outline: 1.5px dashed #202020;
+  outline-offset: 3px;
+}
+
+.handle {
+  position: absolute;
+  right: -12px;
+  bottom: -12px;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #1f7d45;
+  border-radius: 6px;
+  background: #fff;
+  cursor: nwse-resize;
+}
+
+.point {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #202020;
+  pointer-events: none;
+}

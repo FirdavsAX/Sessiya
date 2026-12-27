@@ -2,10 +2,10 @@
 // website: admins and teachers. Same origin through the /api rewrite.
 
 import type { Result } from './admin';
+import type { Area, ImageView, Point, QuestionType } from './hotspot';
 
 export type CollectionStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 export type CollectionPurpose = 'PREPARATION' | 'ASSESSMENT';
-export type QuestionType = 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
 
 export type Collection = {
   id: string;
@@ -35,7 +35,7 @@ export type Page<T> = { items: T[]; total: number; page: number; pageSize: numbe
 export type CollectionSubject = { id: string; name: string; code: string | null; place: string };
 
 /** A published question that can join a collection. */
-export type AddableQuestion = { id: string; number: number; type: QuestionType; text: string; options: { id: string; text: string }[] };
+export type AddableQuestion = { id: string; number: number; type: QuestionType; text: string; image: ImageView | null; options: { id: string; text: string }[] };
 
 export type AssessmentStatus = 'DRAFT' | 'PUBLISHED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
@@ -111,10 +111,14 @@ export type ResultQuestion = {
   position: number;
   questionId: string;
   text: string;
+  image: ImageView | null;
   explanation: string | null;
   options: { id: string; text: string; isCorrect: boolean }[];
   selectedOptionIds: string[];
   correctOptionIds: string[];
+  /** HOTSPOT only (D141) */
+  selectedPoint: Point | null;
+  correctAreas: Area[] | null;
   score: number;
   isCorrect: boolean;
   answered: boolean;
@@ -137,6 +141,7 @@ export type QuestionPerformance = {
   questionId: string;
   poolPosition: number | null;
   text: string;
+  image: ImageView | null;
   served: number;
   answered: number;
   correct: number;
@@ -145,6 +150,9 @@ export type QuestionPerformance = {
   averageScore: number;
   correctPercent: number;
   options: { id: string; text: string; isCorrect: boolean; picked: number }[];
+  /** HOTSPOT only: the areas and every marker put (D141) */
+  correctAreas: Area[] | null;
+  points: Point[];
 };
 
 export type AssessmentReport = {

@@ -240,7 +240,7 @@ export default function ImportAdmin({
                     </span>{" "}
                     {q.text}{" "}
                     <span className={styles.muted}>
-                      · {q.options} variant
+                      · {q.type === "HOTSPOT" ? "nuqtali" : `${q.options} variant`}
                       {q.type === "MULTIPLE_CHOICE" ? " · ko'p javobli" : ""}
                       {q.duplicate ? " · takror" : ""}
                     </span>

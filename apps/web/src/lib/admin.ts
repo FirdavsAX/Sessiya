@@ -1,5 +1,7 @@
 // Client-side calls to the admin API (/api/admin/*), same origin via the rewrite.
 
+import type { Area, ImageView, QuestionType } from "./hotspot";
+
 export type University = {
   id: string;
   slug: string;
@@ -387,7 +389,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export type QuestionStatus = "DRAFT" | "PUBLISHED" | "ARCHIVED";
-export type QuestionType = "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+/** An uploaded question picture (D140) */
+export type UploadedImage = ImageView & { id: string };
 export type AdminQuestion = {
   id: string;
   /** Permanent number in the subject (D70) */
@@ -395,6 +398,9 @@ export type AdminQuestion = {
   type: QuestionType;
   status: QuestionStatus;
   text: string;
+  image: UploadedImage | null;
+  /** HOTSPOT only (D141) */
+  areas: Area[] | null;
   explanation: string | null;
   isSample: boolean;
   replacesId: string | null;

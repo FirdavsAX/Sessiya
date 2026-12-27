@@ -1,4 +1,5 @@
 import { percent, score, verdict, type ResultQuestion, type ResultSummary } from '@/lib/organizer';
+import { HotspotPicture, QuestionPicture } from '../question-picture';
 import own from './organizer.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
@@ -30,6 +31,12 @@ export function AnswerList({ questions }: { questions: ResultQuestion[] }) {
               {q.isCorrect ? "To'g'ri" : q.answered ? (q.score > 0 ? `Qisman · ${score(q.score)}` : "Noto'g'ri") : 'Javobsiz'}
             </span>
           </div>
+          {q.image &&
+            (q.correctAreas ? (
+              <HotspotPicture image={q.image} point={q.selectedPoint} areas={q.correctAreas} correct={q.isCorrect} />
+            ) : (
+              <QuestionPicture image={q.image} />
+            ))}
           <ul className={own.answerOptions}>
             {q.options.map((o, i) => {
               const picked = q.selectedOptionIds.includes(o.id);
