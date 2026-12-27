@@ -20,6 +20,24 @@ export const filledCount = (selected: readonly string[]): number => selected.fil
 export const countRight = (type: QuestionType, selected: readonly string[], correct: readonly string[]): number =>
   isPlacement(type) ? correct.filter((id, i) => selected[i] === id).length : selected.filter((id) => correct.includes(id)).length;
 
-/** What to do, under the question's text. */
-export const placementHint = (type: QuestionType): string =>
-  type === 'MATCHING' ? 'Har qatorga mos variantni pastdan tanlang' : "Variantlarni to'g'ri tartibda birma-bir bosing";
+/**
+ * The rows of an ordering question as the student sees them: the answer so far,
+ * with whatever it does not place yet in the order the question came in.
+ */
+export function rowsOf(selected: readonly string[], shown: readonly string[]): string[] {
+  const rest = shown.filter((id) => !selected.includes(id));
+  return placesOf(selected, shown.length).map((id) => (id === EMPTY_PLACE ? rest.shift()! : id));
+}
+
+/** `items` with the one at `from` moved to `to`. */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const next = [...items];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
+/** What to do, under the question's text. An ordering list is always full, so only matching counts its places. */
+export const placementHint = (type: QuestionType, selected: readonly string[], count: number): string =>
+  type === 'MATCHING'
+    ? `Har qatorga mos variantni pastdan tanlang · ${filledCount(selected)}\u00a0/\u00a0${count}`
+    : "Qatorlarni to'g'ri tartibga keltiring: o'ng chetidan ushlab suring yoki ustiga bosib, strelkalar bilan ko'chiring.";
