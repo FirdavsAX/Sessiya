@@ -13,6 +13,8 @@ import {
 import { TYPE_LABEL } from "@/lib/hotspot";
 import { isPlacement } from "@/lib/placement";
 import { MarkedPicture, QuestionPicture } from "../../../../question-picture";
+import { QuestionText } from "../../../../question-text";
+import { questionLine } from "@/lib/question-text";
 import { HotspotForm } from "./hotspot-form";
 import { Field } from "../../../universities/universities-admin";
 import styles from "../../../admin.module.css";
@@ -237,7 +239,7 @@ function QuestionItem({
     <div className={styles.question}>
       <div className={styles.questionHead}>
         <span className={styles.number}>#{x.position}</span>
-        <p className={styles.questionText}>{x.text}</p>
+        <p className={styles.questionText}>{questionLine(x.text)}</p>
         {x.type !== "SINGLE_CHOICE" && (
           <span className={styles.badge}>{TYPE_LABEL[x.type]}</span>
         )}
@@ -266,6 +268,7 @@ function QuestionItem({
         />
       ) : (
         <>
+          <QuestionText text={x.text} tablesOnly />
           {x.image && (
             <div style={{ maxWidth: 420 }}>
               {x.areas ? <MarkedPicture image={x.image} areas={x.areas} points={[]} /> : <QuestionPicture image={x.image} />}

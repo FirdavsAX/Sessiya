@@ -7,6 +7,8 @@ import { CANCEL_LABEL, OUTCOME_LABEL, type DuelView } from '@/lib/duel';
 import { filledCount, isPlacement, placementHint } from '@/lib/placement';
 import { inTelegram, shareInTelegram, useRunningTest } from '@/lib/telegram';
 import { QuestionPicture } from '../../../../question-picture';
+import { QuestionText } from '../../../../question-text';
+import { questionLine } from '@/lib/question-text';
 import { PlacementAnswer } from '../../../../placement-answer';
 import { Check, Close, Radio } from '../../../../attempts/[id]/icons';
 import q from '../../../../attempts/[id]/question-screen.module.css';
@@ -333,7 +335,7 @@ function Playing({
       <Scoreboard duel={duel} me={me} rival={rival} position={cur.position} label="Qolgan vaqt" remaining={remaining} />
 
       <section className={styles.question}>
-        <h2 className={styles.text}>{cur.text}</h2>
+        <QuestionText text={cur.text} as="h2" className={styles.text} />
         {cur.image && <QuestionPicture image={cur.image} />}
         {multi ? (
           <p className={s.note}>
@@ -464,7 +466,7 @@ function Revealing({
       <Scoreboard duel={duel} me={me} rival={rival} position={r.position} label={last ? 'Natija' : 'Keyingi savol'} remaining={remaining} />
 
       <section className={styles.question}>
-        <h2 className={styles.text}>{r.text}</h2>
+        <QuestionText text={r.text} as="h2" className={styles.text} />
         {r.image && <QuestionPicture image={r.image} />}
         <div className={styles.reveal} aria-live="polite">
           <p>
@@ -573,7 +575,7 @@ function Result({ duel, rival }: { duel: DuelView; rival: Player | null }) {
           {duel.revealed.map((r) => (
             <li key={r.position}>
               <span className={s.note}>{r.position}</span>
-              <span>{r.text}</span>
+              <span>{questionLine(r.text)}</span>
               <span className={r.you?.isCorrect ? styles.ok : styles.bad}>Siz {r.you?.isCorrect ? '✓' : '✗'}</span>
               <span className={r.opponent?.isCorrect ? styles.ok : styles.bad}>Raqib {r.opponent?.isCorrect ? '✓' : '✗'}</span>
             </li>

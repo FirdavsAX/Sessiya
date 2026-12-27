@@ -11,6 +11,8 @@ import {
 } from "@/lib/admin";
 import { TYPE_LABEL } from "@/lib/hotspot";
 import { MarkedPicture, QuestionPicture } from "../../../question-picture";
+import { QuestionText } from "../../../question-text";
+import { questionLine } from "@/lib/question-text";
 import { Sheet } from "../../sheet";
 import { Pill } from "../../ui";
 import styles from "../../admin.module.css";
@@ -281,7 +283,7 @@ export default function SubmissionAdmin({ id }: { id: string }) {
                       {note?.number ? `#${note.number}` : q.at}
                     </span>
                   )}
-                  <p className={styles.questionText}>{q.text}</p>
+                  <p className={styles.questionText}>{questionLine(q.text)}</p>
                   {q.type !== "SINGLE_CHOICE" && (
                     <span className={styles.badge}>{TYPE_LABEL[q.type]}</span>
                   )}
@@ -298,6 +300,7 @@ export default function SubmissionAdmin({ id }: { id: string }) {
                     </span>
                   )}
                 </div>
+                <QuestionText text={q.text} tablesOnly />
                 {q.image && (
                   <div style={{ maxWidth: 420 }}>
                     {q.areas ? (

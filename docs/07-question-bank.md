@@ -88,6 +88,7 @@ Qoidalar:
   { "type": "HOTSPOT", "text": "Miyachani belgilang", "image": "images/img_002.jpg",
     "hotspot": { "areas": [{ "shape": "rect", "left": 61, "top": 47, "width": 29, "height": 43 }] } }
   ```
+- Jadval savol matni ichida yoziladi: har qatori yangi satrda `| a | b |` ko'rinishida, birinchi qator sarlavha, kamida ikki qator. Ekranlarda jadval bo'lib chiqadi, ro'yxatlarda faqat matni ko'rinadi. Matn formatida (§2.1) jadval yo'q.
 - `format` maydoni kelajakda formatni o'zgartirsak eski fayllarni ajratish uchun.
 
 ### 2.3. Veb-sahifadan olingan JSON

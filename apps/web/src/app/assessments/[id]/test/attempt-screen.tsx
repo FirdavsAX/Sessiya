@@ -8,6 +8,7 @@ import type { Point } from '@/lib/hotspot';
 import { filledCount, isPlacement, placementHint } from '@/lib/placement';
 import { useRunningTest } from '@/lib/telegram';
 import { HotspotPicture, QuestionPicture, usePreload } from '../../../question-picture';
+import { QuestionText } from '../../../question-text';
 import { PlacementAnswer } from '../../../placement-answer';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from '../../../attempts/[id]/icons';
 import { Loading } from '../../../spinner';
@@ -351,7 +352,7 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
         {saveError && <p className={styles.error}>{saveError}</p>}
 
         <section className={styles.prompt}>
-          <h1 className={styles.question}>{q.text}</h1>
+          <QuestionText text={q.text} as="h1" className={styles.question} />
           {multi ? (
             <div className={styles.multiHint}>
               <span className={styles.badge}>Ko&apos;p javobli</span>

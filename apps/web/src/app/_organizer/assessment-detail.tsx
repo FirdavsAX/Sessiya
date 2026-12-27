@@ -23,6 +23,8 @@ import {
 } from '@/lib/organizer';
 import { isPlacement } from '@/lib/placement';
 import { MarkedPicture, QuestionPicture } from '../question-picture';
+import { QuestionText } from '../question-text';
+import { questionLine } from '@/lib/question-text';
 import { Sheet } from '../admin/sheet';
 import { Field } from '../admin/universities/universities-admin';
 import { PageHeader, Pill } from '../admin/ui';
@@ -587,7 +589,7 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
               .map((q) => (
                 <div key={q.questionId} className={styles.row}>
                   <span className={`${styles.rowTitle} ${styles.grow}`}>
-                    {q.poolPosition !== null && <span className={styles.number}>{q.poolPosition}.</span>} {q.text}
+                    {q.poolPosition !== null && <span className={styles.number}>{q.poolPosition}.</span>} {questionLine(q.text)}
                     <span className={`${styles.listMeta} ${own.meta}`}>
                       {[
                         `${q.served} ta qatnashchiga tushgan`,
@@ -605,6 +607,7 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
                   >
                     {openQuestion === q.questionId ? 'Yopish' : q.correctAreas ? 'Rasm' : 'Variantlar'}
                   </button>
+                  {openQuestion === q.questionId && <QuestionText text={q.text} tablesOnly />}
                   {openQuestion === q.questionId && q.image && (
                     <div style={{ flexBasis: '100%' }}>
                       {q.correctAreas ? <MarkedPicture image={q.image} areas={q.correctAreas} points={q.points} /> : <QuestionPicture image={q.image} />}
