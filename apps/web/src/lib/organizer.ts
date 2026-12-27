@@ -35,7 +35,7 @@ export type Page<T> = { items: T[]; total: number; page: number; pageSize: numbe
 export type CollectionSubject = { id: string; name: string; code: string | null; place: string };
 
 /** A published question that can join a collection. */
-export type AddableQuestion = { id: string; number: number; type: QuestionType; text: string; image: ImageView | null; options: { id: string; text: string }[] };
+export type AddableQuestion = { id: string; number: number; type: QuestionType; text: string; image: ImageView | null; prompts?: string[]; options: { id: string; text: string }[] };
 
 export type AssessmentStatus = 'DRAFT' | 'PUBLISHED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
 
@@ -110,9 +110,12 @@ export type ResultSummary = {
 export type ResultQuestion = {
   position: number;
   questionId: string;
+  type: QuestionType;
   text: string;
   image: ImageView | null;
   explanation: string | null;
+  /** Matching only: the left sides, one for each place (D142) */
+  prompts?: string[];
   options: { id: string; text: string; isCorrect: boolean }[];
   selectedOptionIds: string[];
   correctOptionIds: string[];
@@ -140,6 +143,7 @@ export type ReportParticipant = {
 export type QuestionPerformance = {
   questionId: string;
   poolPosition: number | null;
+  type: QuestionType;
   text: string;
   image: ImageView | null;
   served: number;
@@ -149,7 +153,8 @@ export type QuestionPerformance = {
   unanswered: number;
   averageScore: number;
   correctPercent: number;
-  options: { id: string; text: string; isCorrect: boolean; picked: number }[];
+  /** Matching and ordering: `picked` counts how often it was put in its right place (D142) */
+  options: { id: string; text: string; prompt: string | null; isCorrect: boolean; picked: number }[];
   /** HOTSPOT only: the areas and every marker put (D141) */
   correctAreas: Area[] | null;
   points: Point[];

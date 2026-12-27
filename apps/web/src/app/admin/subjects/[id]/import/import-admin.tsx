@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   adminApi,
@@ -9,7 +9,11 @@ import {
   type ImportResult,
   type SubjectDetail,
 } from "@/lib/admin";
+import { TYPE_LABEL } from "@/lib/hotspot";
+import { isPlacement } from "@/lib/placement";
+import { QuestionPicture } from "../../../../question-picture";
 import styles from "../../../admin.module.css";
+import { imageNames, matchImages, uploadImages } from "./import-images";
 
 const TEXT_EXAMPLE = `# Hujayra organoidlari
 
@@ -34,13 +38,36 @@ const JSON_EXAMPLE = `{
         { "text": "mitoxondriya", "correct": true },
         { "text": "ribosoma", "correct": false }
       ]
+    },
+    {
+      "text": "Rasmda qaysi suyak ko'rsatilgan?",
+      "image": "images/img_001.jpg",
+      "options": [
+        { "text": "son suyagi", "correct": true },
+        { "text": "yelka suyagi", "correct": false }
+      ]
+    },
+    {
+      "type": "MATCHING",
+      "text": "Mos keluvchisini toping",
+      "pairs": [
+        { "left": "yurak", "right": "qon haydaydi" },
+        { "left": "o'pka", "right": "gaz almashadi" }
+      ]
+    },
+    {
+      "type": "ORDERING",
+      "text": "To'g'ri ketma-ketlikni tuzing",
+      "items": ["birinchi", "ikkinchi", "uchinchi"]
     }
   ]
 }`;
 
 /**
  * Question import (D69): choose a file, check the preview, publish. Questions
- * with errors are skipped; duplicates are skipped unless ticked.
+ * with errors are skipped; duplicates are skipped unless ticked. When the file
+ * names pictures (D140) they are chosen and uploaded next, and the file is
+ * checked again with them.
  */
 export default function ImportAdmin({
   params,
@@ -55,6 +82,11 @@ export default function ImportAdmin({
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The pictures the file names, and the ids of those already uploaded
+  const [names, setNames] = useState<string[]>([]);
+  const [images, setImages] = useState<Record<string, string>>({});
+  const [progress, setProgress] = useState<string | null>(null);
+  const uploaded = useRef(new Map<string, string>());
 
   useEffect(() => {
     void adminApi<SubjectDetail>(`/subjects/${id}`).then((r) => {
@@ -63,14 +95,42 @@ export default function ImportAdmin({
     });
   }, [id, result]);
 
-  async function check(f: File) {
+  async function choose(f: File) {
     setFile(f);
     setPreview(null);
     setResult(null);
+    setImages({});
+    setNames([]);
+    setBusy(true);
+    // An unreadable file is refused by the check itself
+    setNames(imageNames(await f.text().catch(() => "")));
+    await check(f, {});
+  }
+
+  async function addImages(chosen: File[]) {
+    if (!file) return;
+    const files = matchImages(names, chosen);
+    if (files.size === 0)
+      return setError("Tanlangan fayllar orasida savollarda nomi yozilgan rasm topilmadi");
+    setBusy(true);
+    setError(null);
+    const r = await uploadImages(files, uploaded.current, (n, total) =>
+      setProgress(`Rasmlar yuklanmoqda: ${n} / ${total}`),
+    );
+    setProgress(null);
+    setBusy(false);
+    if ("error" in r) return setError(r.error);
+    const all = { ...images, ...r.ids };
+    setImages(all);
+    await check(file, all);
+  }
+
+  async function check(f: File, withImages: Record<string, string>) {
     setInclude(new Set());
     setBusy(true);
     const form = new FormData();
     form.append("file", f);
+    form.append("images", JSON.stringify(withImages));
     const r = await adminUpload<ImportPreview>(
       `/subjects/${id}/import/preview`,
       form,
@@ -86,6 +146,7 @@ export default function ImportAdmin({
     setBusy(true);
     const form = new FormData();
     form.append("file", file);
+    form.append("images", JSON.stringify(images));
     form.append("includeDuplicates", JSON.stringify([...include]));
     const r = await adminUpload<ImportResult>(
       `/subjects/${id}/import/commit`,
@@ -97,6 +158,7 @@ export default function ImportAdmin({
     setResult(r.data);
     setPreview(null);
     setFile(null);
+    setNames([]);
   }
 
   const toggle = (at: number) =>
@@ -111,6 +173,7 @@ export default function ImportAdmin({
   const count = preview
     ? preview.valid - preview.duplicates.length + include.size
     : 0;
+  const missing = names.filter((n) => !images[n]);
 
   return (
     <>
@@ -135,14 +198,59 @@ export default function ImportAdmin({
           disabled={busy}
           onChange={(e) => {
             const f = e.target.files?.[0];
-            if (f) void check(f);
+            if (f) void choose(f);
             e.target.value = "";
           }}
         />
         <p className={styles.hint}>
           .txt yoki .json, UTF-8, ko&apos;pi bilan 10 MB va 5000 ta savol.
         </p>
-        {busy && <p className={styles.muted}>Tekshirilmoqda…</p>}
+        {names.length > 0 && (
+          <>
+            <h3 className={styles.label}>
+              Rasmlar: {names.length - missing.length} / {names.length} yuklangan
+            </h3>
+            {missing.length > 0 && (
+              <>
+                <div className={styles.stats}>
+                  <label>
+                    Papkani tanlash{" "}
+                    <input
+                      type="file"
+                      webkitdirectory=""
+                      disabled={busy}
+                      onChange={(e) => {
+                        const files = [...(e.target.files ?? [])];
+                        e.target.value = "";
+                        if (files.length) void addImages(files);
+                      }}
+                    />
+                  </label>
+                  <label>
+                    yoki rasmlarni{" "}
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={busy}
+                      onChange={(e) => {
+                        const files = [...(e.target.files ?? [])];
+                        e.target.value = "";
+                        if (files.length) void addImages(files);
+                      }}
+                    />
+                  </label>
+                </div>
+                <p className={styles.hint}>
+                  Rasm savolga fayldagi nomi bo&apos;yicha biriktiriladi. Yuklanmagan rasmli savol
+                  o&apos;tkazib yuboriladi. Qolgani: {missing.slice(0, 5).join(", ")}
+                  {missing.length > 5 && ` va yana ${missing.length - 5} ta`}
+                </p>
+              </>
+            )}
+          </>
+        )}
+        {busy && <p className={styles.muted}>{progress ?? "Tekshirilmoqda…"}</p>}
         {error && <p className={styles.error}>{error}</p>}
         {result && (
           <p>
@@ -240,10 +348,17 @@ export default function ImportAdmin({
                     </span>{" "}
                     {q.text}{" "}
                     <span className={styles.muted}>
-                      · {q.type === "HOTSPOT" ? "nuqtali" : `${q.options} variant`}
-                      {q.type === "MULTIPLE_CHOICE" ? " · ko'p javobli" : ""}
+                      {q.type !== "HOTSPOT" &&
+                        `· ${q.options} ${isPlacement(q.type) ? "qator" : "variant"}`}
+                      {q.type !== "SINGLE_CHOICE" &&
+                        ` · ${TYPE_LABEL[q.type].toLowerCase()}`}
                       {q.duplicate ? " · takror" : ""}
                     </span>
+                    {q.image && (
+                      <div style={{ maxWidth: 220 }}>
+                        <QuestionPicture image={q.image} />
+                      </div>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -280,7 +395,11 @@ export default function ImportAdmin({
           to&apos;g&apos;ri javob bo&apos;lishi kerak.
         </p>
         <pre className={styles.pre}>{TEXT_EXAMPLE}</pre>
-        <p className={styles.muted}>JSON (.json) ham qabul qilinadi:</p>
+        <p className={styles.muted}>
+          JSON (.json) ham qabul qilinadi. Rasmli savol, moslashtirish (<code>pairs</code>) va
+          ketma-ketlik (<code>items</code>, to&apos;g&apos;ri tartibda) faqat JSON orqali
+          yuklanadi:
+        </p>
         <pre className={styles.pre}>{JSON_EXAMPLE}</pre>
       </section>
     </>

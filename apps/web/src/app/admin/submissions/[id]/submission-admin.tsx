@@ -299,7 +299,8 @@ export default function SubmissionAdmin({ id }: { id: string }) {
                 <ul className={styles.options}>
                   {q.options.map((o, i) => (
                     <li key={i} data-correct={o.correct || undefined}>
-                      {o.correct ? "✓" : "–"} {o.text}
+                      {o.correct ? "✓" : "–"} {o.prompt && `${o.prompt} ↔ `}
+                      {o.text}
                     </li>
                   ))}
                 </ul>
