@@ -145,6 +145,7 @@ export default function QuestionsAdmin({
           <button type="button" className={styles.ghost} onClick={() => setAdding(true)}>
             + Nuqtali savol
           </button>
+          <ArchiveAll subjectId={id} onDone={() => filter(setReload)(reload + 1)} />
         </div>
       )}
 
@@ -194,6 +195,91 @@ export default function QuestionsAdmin({
           )}
         </section>
       )}
+    </>
+  );
+}
+
+/** Archives every published question of the subject, whatever the search shows. */
+function ArchiveAll({
+  subjectId,
+  onDone,
+}: {
+  subjectId: string;
+  onDone: () => void;
+}) {
+  // Published questions in the whole subject, read when the confirm opens
+  const [count, setCount] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function ask() {
+    setBusy(true);
+    setMessage(null);
+    setError(null);
+    const r = await adminApi<QuestionPage>(
+      `/subjects/${subjectId}/questions?status=PUBLISHED`,
+    );
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    if (r.data.total === 0) return setMessage("Nashr qilingan savol yo'q");
+    setCount(r.data.total);
+  }
+
+  async function archiveAll() {
+    setBusy(true);
+    setError(null);
+    const r = await adminApi<{ archived: number }>(
+      `/subjects/${subjectId}/questions/archive-all`,
+      "POST",
+    );
+    setBusy(false);
+    if (!r.ok)
+      return setError(
+        r.status === 409 ? "Fan arxivda, savollari o'zgarmaydi" : r.error,
+      );
+    setCount(null);
+    setMessage(`${r.data.archived} ta savol arxivga o'tkazildi`);
+    onDone();
+  }
+
+  return (
+    <>
+      {count === null ? (
+        <button
+          type="button"
+          className={styles.dangerText}
+          disabled={busy}
+          onClick={() => void ask()}
+        >
+          Barchasini arxivlash
+        </button>
+      ) : (
+        <>
+          <span className={styles.error}>
+            Fandagi barcha {count} ta savol arxivga o&apos;tkazilsinmi?
+            Talabalarga boshqa chiqmaydi. Tiklash faqat bittalab.
+          </span>
+          <button
+            type="button"
+            className={styles.buttonDanger}
+            disabled={busy}
+            onClick={() => void archiveAll()}
+          >
+            Ha, barchasini arxivga
+          </button>
+          <button
+            type="button"
+            className={styles.ghost}
+            disabled={busy}
+            onClick={() => setCount(null)}
+          >
+            Yo&apos;q
+          </button>
+        </>
+      )}
+      {message && <span className={styles.muted}>{message}</span>}
+      {error && <span className={styles.error}>{error}</span>}
     </>
   );
 }

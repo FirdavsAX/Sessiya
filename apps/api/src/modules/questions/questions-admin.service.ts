@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { notFound } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
-import { logAdminAction } from "../access/admin-journal.js";
+import { logAdminAction, logAdminActions } from "../access/admin-journal.js";
 import {
   ImagesService,
   imageSelect,
@@ -94,6 +94,10 @@ export type AdminQuestion = Omit<QuestionRow, "image" | "hotspotAreas"> & {
 export interface DeletedQuestion {
   id: string;
   removed: boolean;
+}
+/** How many questions one bulk archive moved. */
+export interface ArchivedQuestions {
+  archived: number;
 }
 export interface QuestionPage {
   items: AdminQuestion[];
@@ -222,6 +226,46 @@ export class QuestionsAdminService {
         }),
       );
     });
+  }
+
+  /**
+   * Archives every live question of a subject at once: the same effect and the
+   * same journal row per question as `archive`, all or nothing. An archived
+   * subject is read-only (D109).
+   */
+  archiveAll(subjectId: string, adminId: string): Promise<ArchivedQuestions> {
+    return this.prisma.$transaction(
+      async (tx) => {
+        // Same lock as the import and restore, so none of them slips in between
+        await tx.$queryRaw`SELECT id FROM subjects WHERE id = ${subjectId}::uuid FOR UPDATE`;
+        const subject = await tx.subject
+          .findUniqueOrThrow({
+            where: { id: subjectId, deletedAt: null },
+            select: { archivedAt: true },
+          })
+          .catch(notFound);
+        if (subject.archivedAt)
+          throw new ConflictException("The subject is archived");
+        // No samples are left to draw: nothing stays published
+        const rows = await tx.question.updateManyAndReturn({
+          where: { subjectId, status: { not: "ARCHIVED" }, deletedAt: null },
+          data: { status: "ARCHIVED", isSample: false },
+          select: { id: true, position: true },
+        });
+        await logAdminActions(
+          tx,
+          rows.map((q) => ({
+            adminId,
+            action: "ARCHIVE_QUESTION",
+            targetType: "questions",
+            targetId: q.id,
+            details: { subjectId, number: q.position, all: true },
+          })),
+        );
+        return { archived: rows.length };
+      },
+      { timeout: 30_000 },
+    );
   }
 
   /**
