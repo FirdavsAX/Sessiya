@@ -1,4 +1,4 @@
-/* Dropdown, row menu and file button of the admin and teacher panels (select.tsx) */
+/* Dropdown, row menu and file button of the admin and teacher panels (select.tsx); matching questions use the dropdown too */
 .root {
   flex: 1 1 auto;
   width: 100%;
@@ -45,6 +45,26 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The answer to a matching question: a student has to see all of it */
+.fullText {
+  height: auto;
+  min-height: 52px;
+  padding: 8px 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+
+.fullText .value {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.fullText[data-filled] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
 }
 
 .value[data-empty],

@@ -11,6 +11,10 @@ export const isPlacement = (type: QuestionType): boolean => type === 'MATCHING' 
 export const placesOf = (selected: readonly string[], count: number): string[] =>
   Array.from({ length: count }, (_, i) => selected[i] ?? EMPTY_PLACE);
 
+/** `places` with option `id` put in `place`. An option has one place only, so the one it had before is left empty. */
+export const putOption = (places: readonly string[], place: number, id: string): string[] =>
+  places.map((x, i) => (i === place ? id : x === id ? EMPTY_PLACE : x));
+
 /** An answer without any option in place is no answer. */
 export const toAnswer = (places: string[]): string[] => (places.every((id) => id === EMPTY_PLACE) ? [] : places);
 
@@ -39,5 +43,5 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
 /** What to do, under the question's text. An ordering list is always full, so only matching counts its places. */
 export const placementHint = (type: QuestionType, selected: readonly string[], count: number): string =>
   type === 'MATCHING'
-    ? `Har qatorga mos variantni pastdan tanlang · ${filledCount(selected)}\u00a0/\u00a0${count}`
+    ? `Har qatorga mos variantni tanlang · ${filledCount(selected)}\u00a0/\u00a0${count}`
     : "Qatorlarni to'g'ri tartibga keltiring: o'ng chetidan ushlab suring yoki ustiga bosib, strelkalar bilan ko'chiring.";

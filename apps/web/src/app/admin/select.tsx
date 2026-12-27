@@ -80,6 +80,7 @@ export function Select<T extends string>({
   onChange,
   placeholder = "Tanlang",
   disabled,
+  fullText = false,
   "aria-label": ariaLabel,
 }: {
   value: T | "";
@@ -87,6 +88,8 @@ export function Select<T extends string>({
   onChange: (value: T) => void;
   placeholder?: string;
   disabled?: boolean;
+  /** Shows the whole chosen text on as many lines as it needs, and never a search box */
+  fullText?: boolean;
   "aria-label"?: string;
 }) {
   const id = useId();
@@ -97,7 +100,7 @@ export function Select<T extends string>({
   const { trigger, panel } = useFloating(open, close, "stretch");
 
   const current = options.find((o) => o.value === value);
-  const searchable = options.length > SEARCH_FROM;
+  const searchable = !fullText && options.length > SEARCH_FROM;
   const needle = search.trim().toLocaleLowerCase("uz");
   const shown = needle
     ? options.filter((o) => `${o.label} ${o.hint ?? ""}`.toLocaleLowerCase("uz").includes(needle))
@@ -153,7 +156,8 @@ export function Select<T extends string>({
         ref={trigger}
         type="button"
         role="combobox"
-        className={styles.trigger}
+        className={`${styles.trigger} ${fullText ? styles.fullText : ""}`}
+        data-filled={!!current || undefined}
         aria-label={ariaLabel && `${ariaLabel}: ${current?.label ?? placeholder}`}
         aria-haspopup="listbox"
         aria-expanded={open}
