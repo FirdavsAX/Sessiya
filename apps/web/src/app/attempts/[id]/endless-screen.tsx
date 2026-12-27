@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { MODE_LABEL, answerBody, isRight, type AttemptQuestion, type AttemptView } from '@/lib/attempts';
+import { MODE_LABEL, answerBody, isRight, needsCheck, type AttemptQuestion, type AttemptView } from '@/lib/attempts';
 import type { Point } from '@/lib/hotspot';
+import { filledCount, isPlacement, placementHint } from '@/lib/placement';
 import { useRunningTest } from '@/lib/telegram';
 import { HotspotPicture, QuestionPicture, usePreload } from '../../question-picture';
+import { PlacementAnswer } from '../../placement-answer';
 import { Check, Clock, Close, Radio } from './icons';
 import styles from './question-screen.module.css';
 
@@ -236,6 +238,10 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
                     {q.correctCount} ta javobni tanlang · {selected.length} / {q.correctCount}
                   </p>
                 </div>
+              ) : isPlacement(q.type) ? (
+                <p className={styles.hint}>
+                  {placementHint(q.type)} · {filledCount(selected)}&nbsp;/&nbsp;{q.correctCount}
+                </p>
               ) : q.type === 'HOTSPOT' ? null : (
                 <p className={styles.hint}>Bitta javobni tanlang.</p>
               )}
@@ -254,15 +260,30 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
               ) : (
                 <QuestionPicture key={q.questionId} image={q.image} />
               ))}
-            {q.type === 'HOTSPOT' && !checked && (
+            {isPlacement(q.type) && (
+              <PlacementAnswer
+                key={`${q.questionId}:${run.events.length - (checked ? 1 : 0)}`}
+                prompts={q.prompts}
+                options={q.options}
+                value={selected}
+                onChange={checked ? undefined : setPicked}
+                correctIds={checked ? q.correctOptionIds : null}
+              />
+            )}
+            {needsCheck(q.type) && !checked && (
               <div className={styles.nav}>
-                <button type="button" className={styles.primary} disabled={!point} onClick={() => answer(q, [], point)}>
+                <button
+                  type="button"
+                  className={styles.primary}
+                  disabled={q.type === 'HOTSPOT' ? !point : filledCount(picked) < q.correctCount}
+                  onClick={() => answer(q, picked, point)}
+                >
                   Tekshirish
                 </button>
               </div>
             )}
 
-            {q.type !== 'HOTSPOT' && <div className={`${styles.options} ${q.type === 'MULTIPLE_CHOICE' ? styles.optionsMulti : ''}`} role={q.type === 'MULTIPLE_CHOICE' ? 'group' : 'radiogroup'}>
+            {!needsCheck(q.type) && <div className={`${styles.options} ${q.type === 'MULTIPLE_CHOICE' ? styles.optionsMulti : ''}`} role={q.type === 'MULTIPLE_CHOICE' ? 'group' : 'radiogroup'}>
               {q.options.map((o, i) => {
                 const on = selected.includes(o.id);
                 const right = !!checked && (q.correctOptionIds ?? []).includes(o.id);

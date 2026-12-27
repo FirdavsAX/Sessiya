@@ -40,6 +40,8 @@ export type AttemptQuestion = {
   image: ImageView | null;
   /** How many options to pick: not which (D27) */
   correctCount: number;
+  /** Matching only: the left sides, one for each place (D142) */
+  prompts?: string[];
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
   /** HOTSPOT: where the marker was put (D141) */

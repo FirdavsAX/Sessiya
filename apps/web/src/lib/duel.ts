@@ -11,6 +11,8 @@ export type DuelQuestion = {
   type: QuestionType;
   text: string;
   image: ImageView | null;
+  /** Matching only: the left sides, one for each place (D142) */
+  prompts?: string[];
   options: { id: string; text: string }[];
   /** How many options the answer must have (1 for single-choice); never which ones. */
   correctCount: number;

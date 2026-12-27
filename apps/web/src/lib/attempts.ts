@@ -1,3 +1,4 @@
+import { countRight, isPlacement } from './placement';
 import { hits, type Area, type ImageView, type Point, type QuestionType } from './hotspot';
 
 export type AttemptMode = 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
@@ -11,6 +12,8 @@ export type AttemptQuestion = {
   image: ImageView | null;
   /** How many options the student picks */
   correctCount: number;
+  /** Matching only: the left sides, one for each place (D142) */
+  prompts?: string[];
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
   /** HOTSPOT: where the marker was put (D141) */
@@ -114,7 +117,7 @@ export type Answer = {
   selected: string[];
   /** HOTSPOT: where the marker is (D141) */
   point?: Point | null;
-  /** HOTSPOT in a Practice: "Tekshirish" was pressed; a dragged marker cannot tell by itself that it is final */
+  /** HOTSPOT, matching and ordering in a Practice: "Tekshirish" was pressed; such an answer cannot tell by itself that it is final */
   checked?: boolean;
 };
 export type Answers = Record<string, Answer>;
@@ -124,11 +127,13 @@ export const isAnswered = (a: Answer | undefined): boolean => !!a && (a.selected
 /** One answer as the API takes it. */
 export const answerBody = (questionId: string, a: Answer) => ({ questionId, selectedOptionIds: a.selected, ...(a.point ? { point: a.point } : {}) });
 
+/** Questions the student hands in with "Tekshirish"; a choice question is checked at its last option. */
+export const needsCheck = (type: QuestionType): boolean => type === 'HOTSPOT' || isPlacement(type);
+
 /** Is the answer fully right, by the key that came with the question (D96)? The server checks it again. */
 export function isRight(q: AttemptQuestion, a: Answer): boolean {
   if (q.type === 'HOTSPOT') return !!a.point && hits(a.point, q.correctAreas ?? []);
-  const right = new Set(q.correctOptionIds ?? []);
-  return a.selected.every((id) => right.has(id));
+  return countRight(q.type, a.selected, q.correctOptionIds ?? []) === q.correctCount;
 }
 
 /** Shadow only: the answer given in the attempt it repeats (D100). */

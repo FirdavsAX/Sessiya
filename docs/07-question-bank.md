@@ -115,8 +115,8 @@ Ildizi massiv bo'lgan fayl ham qabul qilinadi: `[{ "id", "type", "question", "im
 |-----|---------|-----|
 | Bitta javobli | `SINGLE_CHOICE` | ✅ |
 | Ko'p javobli | `MULTIPLE_CHOICE` | ✅ |
-| Moslashtirish | `MATCHING` | API tayyor, ekran keyin (D142) |
-| Ketma-ketlik | `ORDERING` | API tayyor, ekran keyin (D142) |
+| Moslashtirish | `MATCHING` | ✅ (D142) |
+| Ketma-ketlik | `ORDERING` | ✅ (D142) |
 | Nuqtali (rasmdan joy topish) | `HOTSPOT` | ✅ (D141) |
 | To'g'ri / noto'g'ri, qisqa javob va h.k. | — | Keyin |
 
