@@ -15,6 +15,7 @@ import {
   type UsableCollection,
 } from '@/lib/organizer';
 import { Sheet } from '../admin/sheet';
+import { Select } from '../admin/select';
 import { Field } from '../admin/universities/universities-admin';
 import { Chips, ListRow, PageHeader, Pill } from '../admin/ui';
 import { Loading } from '../spinner';
@@ -204,23 +205,22 @@ function CreateAssessment({ base }: { base: string }) {
   return (
     <form className={styles.sheetForm} onSubmit={submit}>
       <Field label="To'plam">
-        <select
-          className={styles.input}
+        <Select
           value={collectionId}
-          onChange={(e) => {
-            setCollectionId(e.target.value);
-            const c = collections?.find((x) => x.id === e.target.value);
+          onChange={(id) => {
+            setCollectionId(id);
+            const c = collections?.find((x) => x.id === id);
             if (c && Number(form.questionCount) > c.liveQuestionCount)
               setForm((f) => ({ ...f, questionCount: String(c.liveQuestionCount) }));
           }}
-        >
-          <option value="">{collections ? 'Tanlang' : 'Yuklanmoqda…'}</option>
-          {collections?.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.title} — {c.subject.name} · {c.liveQuestionCount} savol
-            </option>
-          ))}
-        </select>
+          placeholder={collections ? 'Tanlang' : 'Yuklanmoqda…'}
+          disabled={!collections}
+          options={(collections ?? []).map((c) => ({
+            value: c.id,
+            label: c.title,
+            hint: `${c.subject.name} · ${c.liveQuestionCount} savol`,
+          }))}
+        />
       </Field>
       <Field label="Nomi">
         <input
@@ -293,7 +293,7 @@ export function ScheduleFields({
         </Field>
       </div>
       <div className={styles.form}>
-        <Field label="Boshlanishi" small>
+        <Field label="Boshlanishi">
           <input
             className={styles.input}
             type="datetime-local"
@@ -302,7 +302,7 @@ export function ScheduleFields({
             disabled={locked.startsAt}
           />
         </Field>
-        <Field label="Tugashi" small>
+        <Field label="Tugashi">
           <input className={styles.input} type="datetime-local" value={form.endsAt} onChange={set('endsAt')} disabled={locked.endsAt} />
         </Field>
       </div>

@@ -441,7 +441,7 @@ function QuestionPicker({
         </div>
       )}
       {list && pages > 1 && (
-        <div className={styles.cardButtons}>
+        <div className={styles.pager}>
           <button type="button" className={styles.ghost} disabled={pageNo <= 1} onClick={() => setPageNo(pageNo - 1)}>
             ← Oldingi
           </button>

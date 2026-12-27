@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { adminApi, type SubjectOption, type TeacherSubjectRow } from "@/lib/admin";
+import { Select } from "../select";
 import styles from "../admin.module.css";
 import { Loading } from "../../spinner";
 
@@ -100,25 +101,26 @@ export default function TeacherSubjects({
         </div>
       )}
       {canAdd && (
-        <div className={styles.searchRow}>
-          <select className={styles.input} value={pick} onChange={(e) => setPick(e.target.value)}>
-            <option value="">Fan tanlang</option>
-            {free.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name} — {o.place}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className={styles.button}
-            disabled={busy || !pick}
-            onClick={() => void change(pick, "PUT")}
-          >
-            Berish
-          </button>
+        <div className={styles.addRow}>
+          <div className={styles.searchRow}>
+            <Select
+              value={pick}
+              onChange={setPick}
+              placeholder="Fan tanlang"
+              aria-label="Fan tanlang"
+              options={free.map((o) => ({ value: o.id, label: o.name, hint: o.place }))}
+            />
+            <button
+              type="button"
+              className={styles.button}
+              disabled={busy || !pick}
+              onClick={() => void change(pick, "PUT")}
+            >
+              Berish
+            </button>
+          </div>
           {universityId && (
-            <label className={styles.muted}>
+            <label className={styles.check}>
               <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Barcha fanlar
             </label>
           )}

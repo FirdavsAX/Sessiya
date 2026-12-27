@@ -125,24 +125,26 @@ export function PriceField({
   return (
     <div className={`${styles.field} ${small ? styles.small : ""}`}>
       <span className={styles.label}>Narx</span>
-      <Chips
-        value={free ? "free" : "paid"}
-        options={[
-          { value: "free", label: "Bepul" },
-          { value: "paid", label: "Pullik" },
-        ]}
-        onChange={(v) => onChange(v === "free" ? "0" : "")}
-      />
-      {!free && (
-        <input
-          className={styles.input}
-          inputMode="numeric"
-          aria-label="Narx (so'm)"
-          placeholder={`Kamida ${MIN_PAID_PRICE} so'm`}
-          value={price}
-          onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+      <div className={styles.priceRow}>
+        <Chips
+          value={free ? "free" : "paid"}
+          options={[
+            { value: "free", label: "Bepul" },
+            { value: "paid", label: "Pullik" },
+          ]}
+          onChange={(v) => onChange(v === "free" ? "0" : "")}
         />
-      )}
+        {!free && (
+          <input
+            className={styles.input}
+            inputMode="numeric"
+            aria-label="Narx (so'm)"
+            placeholder={`Kamida ${MIN_PAID_PRICE} so'm`}
+            value={price}
+            onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+          />
+        )}
+      </div>
       {tooLow && (
         <span className={styles.hint}>
           Kamida {MIN_PAID_PRICE} so&apos;m. Arzonroq bo&apos;lsa, «Bepul»ni tanlang.

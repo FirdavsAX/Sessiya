@@ -26,6 +26,7 @@ import { MarkedPicture, QuestionPicture } from '../question-picture';
 import { QuestionText } from '../question-text';
 import { questionLine } from '@/lib/question-text';
 import { Sheet } from '../admin/sheet';
+import { Select } from '../admin/select';
 import { Field } from '../admin/universities/universities-admin';
 import { PageHeader, Pill } from '../admin/ui';
 import { Loading } from '../spinner';
@@ -472,32 +473,20 @@ function Report({ base, id, live }: { base: string; id: string; live: boolean })
         <h2 className={styles.cardTitle}>Natijalar qachon ko&apos;rinadi</h2>
         <div className={styles.form}>
           <Field label="Ball va natija">
-            <select
-              className={styles.input}
+            <Select
               value={report.assessment.resultVisibility}
               disabled={busy}
-              onChange={(e) => saveVisibility({ resultVisibility: e.target.value as ResultVisibility })}
-            >
-              {Object.entries(RESULT_VISIBILITY_LABEL).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => void saveVisibility({ resultVisibility: v as ResultVisibility })}
+              options={Object.entries(RESULT_VISIBILITY_LABEL).map(([value, label]) => ({ value, label }))}
+            />
           </Field>
           <Field label="To'g'ri javoblar">
-            <select
-              className={styles.input}
+            <Select
               value={report.assessment.answerVisibility}
               disabled={busy || report.assessment.resultVisibility === 'HIDDEN'}
-              onChange={(e) => saveVisibility({ answerVisibility: e.target.value as AnswerVisibility })}
-            >
-              {Object.entries(ANSWER_VISIBILITY_LABEL).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => void saveVisibility({ answerVisibility: v as AnswerVisibility })}
+              options={Object.entries(ANSWER_VISIBILITY_LABEL).map(([value, label]) => ({ value, label }))}
+            />
           </Field>
         </div>
         <span className={styles.hint}>To&apos;g&apos;ri javoblar faqat natija ko&apos;rinsa va nazorat tugagandan keyin ochiladi.</span>

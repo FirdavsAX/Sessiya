@@ -20,6 +20,7 @@ import {
 import { PageHeader } from "../../ui";
 import { CreateSubject } from "../../subjects/subjects-admin";
 import { Sheet } from "../../sheet";
+import { Select } from "../../select";
 import styles from "../../admin.module.css";
 import { Loading } from "../../../spinner";
 
@@ -381,7 +382,7 @@ function TermRow({
   if (edit) {
     return (
       <form
-        className={styles.row}
+        className={`${styles.row} ${styles.termEdit}`}
         onSubmit={(e) => {
           e.preventDefault();
           void save(edit);
@@ -466,32 +467,18 @@ function TermSelects({
 }) {
   return (
     <>
-      <select
-        className={styles.input}
+      <Select
         aria-label="Kurs"
-        value={value.course}
-        onChange={(e) => onChange({ ...value, course: Number(e.target.value) })}
-      >
-        {COURSES.map((c) => (
-          <option key={c} value={c}>
-            {c}-kurs
-          </option>
-        ))}
-      </select>
-      <select
-        className={styles.input}
+        value={String(value.course)}
+        onChange={(v) => onChange({ ...value, course: Number(v) })}
+        options={COURSES.map((c) => ({ value: String(c), label: `${c}-kurs` }))}
+      />
+      <Select
         aria-label="Semestr"
-        value={value.semester}
-        onChange={(e) =>
-          onChange({ ...value, semester: Number(e.target.value) })
-        }
-      >
-        {SEMESTERS.map((x) => (
-          <option key={x} value={x}>
-            {x}-semestr
-          </option>
-        ))}
-      </select>
+        value={String(value.semester)}
+        onChange={(v) => onChange({ ...value, semester: Number(v) })}
+        options={SEMESTERS.map((x) => ({ value: String(x), label: `${x}-semestr` }))}
+      />
     </>
   );
 }
@@ -547,17 +534,14 @@ function AddTerm({
       >
         <form className={styles.sheetForm} onSubmit={submit}>
           <Field label="Kurs va semestr">
-            <select
-              className={styles.input}
+            <Select
               value={value}
-              onChange={(e) => setValue(e.target.value)}
-            >
-              {free.map((v) => (
-                <option key={`${v.course}-${v.semester}`} value={`${v.course}-${v.semester}`}>
-                  {v.course}-kurs {v.semester}-semestr
-                </option>
-              ))}
-            </select>
+              onChange={setValue}
+              options={free.map((v) => ({
+                value: `${v.course}-${v.semester}`,
+                label: `${v.course}-kurs ${v.semester}-semestr`,
+              }))}
+            />
           </Field>
           <button type="submit" className={styles.button}>
             Qo&apos;shish

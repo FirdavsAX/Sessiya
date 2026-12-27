@@ -13,6 +13,7 @@ import { TYPE_LABEL } from "@/lib/hotspot";
 import { isPlacement } from "@/lib/placement";
 import { QuestionPicture } from "../../../../question-picture";
 import { questionLine } from "@/lib/question-text";
+import { FileButton } from "../../../select";
 import styles from "../../../admin.module.css";
 import { imageNames, matchImages, uploadImages } from "./import-images";
 
@@ -193,16 +194,13 @@ export default function ImportAdmin({
 
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>Fayl</h2>
-        <input
-          type="file"
+        <FileButton
           accept=".txt,.json,text/plain,application/json"
           disabled={busy}
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void choose(f);
-            e.target.value = "";
-          }}
-        />
+          onFiles={([f]) => f && void choose(f)}
+        >
+          {preview ? "Boshqa fayl tanlash" : "Fayl tanlash"}
+        </FileButton>
         <p className={styles.hint}>
           .txt yoki .json, UTF-8, ko&apos;pi bilan 10 MB va 5000 ta savol.
         </p>
@@ -213,34 +211,18 @@ export default function ImportAdmin({
             </h3>
             {missing.length > 0 && (
               <>
-                <div className={styles.stats}>
-                  <label>
-                    Papkani tanlash{" "}
-                    <input
-                      type="file"
-                      webkitdirectory=""
-                      disabled={busy}
-                      onChange={(e) => {
-                        const files = [...(e.target.files ?? [])];
-                        e.target.value = "";
-                        if (files.length) void addImages(files);
-                      }}
-                    />
-                  </label>
-                  <label>
-                    yoki rasmlarni{" "}
-                    <input
-                      type="file"
-                      multiple
-                      accept="image/jpeg,image/png,image/webp"
-                      disabled={busy}
-                      onChange={(e) => {
-                        const files = [...(e.target.files ?? [])];
-                        e.target.value = "";
-                        if (files.length) void addImages(files);
-                      }}
-                    />
-                  </label>
+                <div className={styles.fileRow}>
+                  <FileButton webkitdirectory="" disabled={busy} onFiles={(files) => void addImages(files)}>
+                    Rasmlar papkasi
+                  </FileButton>
+                  <FileButton
+                    multiple
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={busy}
+                    onFiles={(files) => void addImages(files)}
+                  >
+                    Rasmlarni tanlash
+                  </FileButton>
                 </div>
                 <p className={styles.hint}>
                   Rasm savolga fayldagi nomi bo&apos;yicha biriktiriladi. Yuklanmagan rasmli savol

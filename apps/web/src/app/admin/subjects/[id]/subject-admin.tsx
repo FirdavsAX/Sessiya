@@ -413,12 +413,11 @@ function Details({
           />
           <span className={styles.hint}>Talabaga ham ko&apos;rinadi</span>
         </Field>
-        <PriceField
-          price={form.price}
-          small
-          onChange={(price) => setForm({ ...form, price })}
-        />
       </div>
+      <PriceField
+        price={form.price}
+        onChange={(price) => setForm({ ...form, price })}
+      />
       <div className={styles.form}>
         <Field label="Tavsif (ixtiyoriy)">
           <textarea
@@ -507,7 +506,7 @@ function Settings({
       </p>
       <div className={styles.form}>
         {SETTINGS.map(({ key, label, min, max }) => (
-          <Field key={key} label={label}>
+          <Field key={key} label={label} small>
             <input
               className={styles.input}
               inputMode="numeric"

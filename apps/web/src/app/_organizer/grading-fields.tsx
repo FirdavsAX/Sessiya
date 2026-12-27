@@ -2,6 +2,7 @@
 
 import { Field } from '../admin/universities/universities-admin';
 import { score, type Grading, type GradeLevel } from '@/lib/organizer';
+import { Select } from '../admin/select';
 import styles from '../admin/admin.module.css';
 import own from './organizer.module.css';
 
@@ -232,16 +233,17 @@ export function GradingFields({
             </button>
           )}
           <Field label="Qaysi bahodan o'tgan hisoblanadi">
-            <select className={styles.input} value={form.passPercent} onChange={(e) => onChange({ ...form, passFrom: 'percent', passPercent: e.target.value })}>
-              <option value="">O&apos;tdi / o&apos;tmadi ko&apos;rsatilmaydi</option>
-              {levels
-                .filter((l) => Number(l.minPercent) > 0)
-                .map((l, i) => (
-                  <option key={i} value={l.minPercent}>
-                    {l.label || '—'} ({l.minPercent}% dan)
-                  </option>
-                ))}
-            </select>
+            <Select
+              value={form.passPercent}
+              onChange={(v) => onChange({ ...form, passFrom: 'percent', passPercent: v })}
+              disabled={disabled}
+              options={[
+                { value: '', label: "O'tdi / o'tmadi ko'rsatilmaydi" },
+                ...levels
+                  .filter((l) => Number(l.minPercent) > 0)
+                  .map((l) => ({ value: l.minPercent, label: `${l.label || '—'} (${l.minPercent}% dan)` })),
+              ]}
+            />
           </Field>
         </>
       )}

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { adminApi, formatDate, formatPrice, type AdminCode, type AgentRow, type SubjectOption } from "@/lib/admin";
 import { Sheet } from "../sheet";
+import { RowMenu, Select, type MenuItem } from "../select";
 import { Field } from "../universities/universities-admin";
 import { Chips, PageHeader, Pill } from "../ui";
 import styles from "../admin.module.css";
@@ -145,6 +146,25 @@ export default function CodesAdmin() {
             ]}
             onChange={setTab}
           />
+          <div className={styles.listActions}>
+            {tab === "unused" && free.length > 0 && (
+              <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "assign" })}>
+                Agentga berish
+              </button>
+            )}
+            {tab === "unused" && unused.length > 0 && (
+              <button
+                type="button"
+                className={styles.ghost}
+                onClick={() => copy(unused.map((c) => c.code).join("\n"), "all")}
+              >
+                {copied === "all" ? "Nusxalandi" : "Hammasini nusxalash"}
+              </button>
+            )}
+            <button type="button" className={styles.ghost} onClick={downloadCsv}>
+              CSV yuklab olish
+            </button>
+          </div>
           {shown.length === 0 ? (
             <p className={styles.muted}>
               {tab === "unused" ? "Bo'sh kod yo'q." : tab === "used" ? "Hali hech kim kod ishlatmagan." : "Bekor qilingan kod yo'q."}
@@ -198,51 +218,13 @@ export default function CodesAdmin() {
                           {copied === c.id ? "Nusxalandi" : "Nusxa"}
                         </button>
                       )}
-                      {open && (
-                        <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "expiry", code: c })}>
-                          Muddat
-                        </button>
-                      )}
-                      {open && sale && (
-                        <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "cancelSale", code: c })}>
-                          Sotuvni bekor qilish
-                        </button>
-                      )}
-                      {open && !sale && c.agent && (
-                        <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "unassign", code: c })}>
-                          Qaytarib olish
-                        </button>
-                      )}
-                      {open && !sale && (
-                        <button type="button" className={styles.ghost} onClick={() => setDialog({ kind: "revoke", code: c })}>
-                          Bekor qilish
-                        </button>
-                      )}
+                      <RowMenu label={`${c.code}: boshqa amallar`} items={open ? codeMenu(c, setDialog) : []} />
                     </div>
                   </div>
                 );
               })}
             </div>
           )}
-          <div className={`${styles.cardButtons} ${styles.codeButtons}`}>
-            {tab === "unused" && free.length > 0 && (
-              <button type="button" className={styles.ghostWide} onClick={() => setDialog({ kind: "assign" })}>
-                Agentga berish
-              </button>
-            )}
-            {tab === "unused" && unused.length > 0 && (
-              <button
-                type="button"
-                className={styles.ghostWide}
-                onClick={() => copy(unused.map((c) => c.code).join("\n"), "all")}
-              >
-                {copied === "all" ? "Nusxalandi" : "Hammasini nusxalash"}
-              </button>
-            )}
-            <button type="button" className={styles.ghostWide} onClick={downloadCsv}>
-              CSV yuklab olish
-            </button>
-          </div>
         </>
       )}
 
@@ -280,6 +262,19 @@ export default function CodesAdmin() {
       </Sheet>
     </>
   );
+}
+
+/** What can be done with an unused code besides copying it. */
+function codeMenu(code: AdminCode, open: (d: Dialog) => void): MenuItem[] {
+  const expiry: MenuItem = { label: "Muddatni o'zgartirish", onSelect: () => open({ kind: "expiry", code }) };
+  if (code.sales.length) {
+    return [expiry, { label: "Sotuvni bekor qilish", danger: true, onSelect: () => open({ kind: "cancelSale", code }) }];
+  }
+  return [
+    expiry,
+    ...(code.agent ? [{ label: "Agentdan qaytarib olish", onSelect: () => open({ kind: "unassign", code }) }] : []),
+    { label: "Kodni bekor qilish", danger: true, onSelect: () => open({ kind: "revoke", code }) },
+  ];
 }
 
 /** Revoking needs a reason; the code then never opens the subject. */
@@ -336,13 +331,7 @@ function ExpiryForm({ code, onDone }: { code: AdminCode; onDone: (changed: Admin
         {code.expiresAt ? `hozir ${formatDate(code.expiresAt)} gacha` : "hozir muddatsiz"}.
       </p>
       <Field label="Yangi muddat (bugundan)">
-        <select className={styles.input} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-          {EXPIRY.map((x) => (
-            <option key={x.days} value={x.days}>
-              {x.label}
-            </option>
-          ))}
-        </select>
+        <Select value={String(days)} onChange={(v) => setDays(Number(v))} options={EXPIRY.map((x) => ({ value: String(x.days), label: x.label }))} />
       </Field>
       <button type="submit" className={styles.button} disabled={busy}>
         Saqlash
@@ -387,14 +376,13 @@ function CreateCodes({
     <form className={styles.card} onSubmit={submit}>
       <h2 className={styles.cardTitle}>Yangi kodlar</h2>
       <Field label="Fan">
-        <select className={styles.input} value={subjectId} onChange={(e) => onSubject(e.target.value)}>
-          <option value="">{subjects ? "Tanlang" : "Yuklanmoqda…"}</option>
-          {subjects?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} — {s.place}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={subjectId}
+          onChange={onSubject}
+          placeholder={subjects ? "Tanlang" : "Yuklanmoqda…"}
+          disabled={!subjects}
+          options={(subjects ?? []).map((s) => ({ value: s.id, label: s.name, hint: s.place }))}
+        />
       </Field>
       <div className={styles.form}>
         <Field label="Soni (1–200)">
@@ -406,13 +394,7 @@ function CreateCodes({
           />
         </Field>
         <Field label="Muddat (ixtiyoriy)">
-          <select className={styles.input} value={days} onChange={(e) => setDays(Number(e.target.value))}>
-            {EXPIRY.map((x) => (
-              <option key={x.days} value={x.days}>
-                {x.label}
-              </option>
-            ))}
-          </select>
+          <Select value={String(days)} onChange={(v) => setDays(Number(v))} options={EXPIRY.map((x) => ({ value: String(x.days), label: x.label }))} />
         </Field>
       </div>
       <button type="submit" className={styles.button} disabled={!ready || busy}>
@@ -456,15 +438,17 @@ function AssignForm({ subjectId, free, onDone }: { subjectId: string; free: numb
   return (
     <form className={styles.sheetForm} onSubmit={submit}>
       <Field label="Agent">
-        <select className={styles.input} value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-          <option value="">{agents ? (agents.length ? "Tanlang" : "Agent yo'q") : "Yuklanmoqda…"}</option>
-          {agents?.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.displayName}
-              {a.telegramUsername ? ` (@${a.telegramUsername})` : ""} · qo&apos;lida {a.unsold} ta
-            </option>
-          ))}
-        </select>
+        <Select
+          value={agentId}
+          onChange={setAgentId}
+          placeholder={agents ? (agents.length ? "Tanlang" : "Agent yo'q") : "Yuklanmoqda…"}
+          disabled={!agents?.length}
+          options={(agents ?? []).map((a) => ({
+            value: a.id,
+            label: a.displayName,
+            hint: `${a.telegramUsername ? `@${a.telegramUsername} · ` : ""}qo'lida ${a.unsold} ta`,
+          }))}
+        />
       </Field>
       <Field label={`Soni (1–${free})`}>
         <input
