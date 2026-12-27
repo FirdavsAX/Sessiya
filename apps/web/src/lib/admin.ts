@@ -437,6 +437,8 @@ export type SubjectTeacherRow = {
   teacher: { id: string; displayName: string; telegramUsername: string | null };
   assignedAt: string;
 };
+/** One line of "select all": every question the filter matches */
+export type QuestionRef = Pick<AdminQuestion, "id" | "status">;
 export type QuestionPage = {
   items: AdminQuestion[];
   total: number;

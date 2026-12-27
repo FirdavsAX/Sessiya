@@ -51,15 +51,21 @@ export async function renumber(db: Db, collectionId: string, orderedIds?: string
 }
 
 /**
- * A question is permanently deleted (D109): it leaves every collection, and
- * those collections close the gap. Membership is not history: results never
+ * Questions are permanently deleted (D109): they leave every collection, and
+ * those collections close the gaps. Membership is not history: results never
  * point at it.
  */
-export async function removeFromCollections(db: Db, questionId: string): Promise<void> {
-  const rows = await db.collectionQuestion.findMany({ where: { questionId }, select: { collectionId: true } });
+export async function removeFromCollections(db: Db, questionIds: string[]): Promise<void> {
+  const rows = await db.collectionQuestion.findMany({
+    where: { questionId: { in: questionIds } },
+    select: { collectionId: true },
+    distinct: ["collectionId"],
+    // One order for everyone, so two deletes cannot wait for each other
+    orderBy: { collectionId: "asc" },
+  });
   for (const { collectionId } of rows) {
     await lockCollection(db, collectionId);
-    await db.collectionQuestion.delete({ where: { collectionId_questionId: { collectionId, questionId } } });
+    await db.collectionQuestion.deleteMany({ where: { collectionId, questionId: { in: questionIds } } });
     await renumber(db, collectionId);
   }
 }

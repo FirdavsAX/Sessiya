@@ -30,13 +30,19 @@ import {
   listQuestionsSchema,
   QuestionsAdminService,
   type AdminQuestion,
-  type ArchivedQuestions,
   type CreateHotspot,
   type DeletedQuestion,
   type FixQuestion,
   type ListQuestions,
   type QuestionPage,
+  type QuestionRef,
 } from "./questions-admin.service.js";
+import {
+  bulkSchema,
+  QuestionsBulkService,
+  type BulkInput,
+  type BulkResult,
+} from "./questions-bulk.service.js";
 
 // Multer runs after the guards, so only admins' uploads are read (in memory, ≤ 10 MB, D69).
 const upload = FileInterceptor("file", {
@@ -76,6 +82,7 @@ export class QuestionsAdminController {
   constructor(
     private readonly importer: QuestionImportService,
     private readonly questions: QuestionsAdminService,
+    private readonly bulk: QuestionsBulkService,
   ) {}
 
   @Post("subjects/:id/import/preview")
@@ -123,13 +130,23 @@ export class QuestionsAdminController {
     return this.questions.list(subjectId, query);
   }
 
-  /** Archives all live questions of the subject at once. */
-  @Post("subjects/:id/questions/archive-all")
-  archiveAll(
+  /** Ids of every question the filter matches, for "select all"; `page` is ignored. */
+  @Get("subjects/:id/questions/ids")
+  listIds(
+    @Param("id", ParseUUIDPipe) subjectId: string,
+    @Query({ schema: listQuestionsSchema }) query: ListQuestions,
+  ): Promise<QuestionRef[]> {
+    return this.questions.listIds(subjectId, query);
+  }
+
+  /** Archives, restores or permanently deletes the selected questions. */
+  @Post("subjects/:id/questions/bulk")
+  runBulk(
     @CurrentAuth() auth: AuthContext,
     @Param("id", ParseUUIDPipe) subjectId: string,
-  ): Promise<ArchivedQuestions> {
-    return this.questions.archiveAll(subjectId, auth.user.id);
+    @Body({ schema: bulkSchema }) body: BulkInput,
+  ): Promise<BulkResult> {
+    return this.bulk.run(subjectId, body, auth.user.id);
   }
 
   /** One question answered on its picture (D141); the picture is uploaded first. */

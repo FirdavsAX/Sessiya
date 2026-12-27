@@ -3,6 +3,7 @@ import { DesktopModule } from "../desktop/desktop.module.js";
 import { QuestionImportService } from "./question-import.service.js";
 import { QuestionsAdminController } from "./questions-admin.controller.js";
 import { QuestionsAdminService } from "./questions-admin.service.js";
+import { QuestionsBulkService } from "./questions-bulk.service.js";
 import { SubmissionsService } from "./submissions.service.js";
 import {
   SavolchiAdminController,
@@ -24,6 +25,7 @@ import { TeacherSubjectsService } from "./teacher-subjects.service.js";
   providers: [
     QuestionImportService,
     QuestionsAdminService,
+    QuestionsBulkService,
     TeacherSubjectsService,
     SubmissionsService,
   ],
