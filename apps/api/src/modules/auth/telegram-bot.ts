@@ -46,6 +46,9 @@ export function telegramWebLink(botUsername: string, startCode: string): string 
 type InlineButton = { text: string } & ({ callback_data: string } | { url: string } | { web_app: { url: string } });
 export type InlineKeyboard = { inline_keyboard: InlineButton[][] };
 
+/** A login and the webhook's answer wait for these calls, so a silent Telegram must not hold them for minutes. */
+const CALL_TIMEOUT_MS = 10_000;
+
 /** Minimal Bot API client: plain HTTPS calls, no library. */
 export class TelegramBot {
   constructor(
@@ -88,6 +91,7 @@ export class TelegramBot {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
     });
     if (!res.ok) throw new Error(`Telegram ${method} failed: ${res.status} ${await res.text()}`);
   }

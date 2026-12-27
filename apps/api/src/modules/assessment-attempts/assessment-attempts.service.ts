@@ -80,6 +80,15 @@ const attemptInclude = {
     include: { question: { select: { position: true, type: true, text: true, image: { select: imageSelect }, options: { select: { id: true, text: true, position: true, prompt: true } } } } },
   },
 } satisfies Prisma.AssessmentAttemptInclude;
+/** What saving an answer checks before it looks at the question. */
+const stateSelect = {
+  id: true,
+  status: true,
+  deadlineAt: true,
+  assessment: { select: { status: true } },
+} satisfies Prisma.AssessmentAttemptSelect;
+type AttemptState = Prisma.AssessmentAttemptGetPayload<{ select: typeof stateSelect }>;
+
 type AttemptRow = Prisma.AssessmentAttemptGetPayload<{ include: typeof attemptInclude }>;
 
 const attemptNotFound = () => withCode(NotFoundException, "Attempt not found", "ATTEMPT_NOT_FOUND");
@@ -162,9 +171,15 @@ export class AssessmentAttemptsService {
           // The pool frozen at publish (D132); a question deleted since is left out
           const pool = await tx.assessmentQuestion.findMany({
             where: { assessmentId, question: { deletedAt: null } },
-            select: { question: { select: { id: true, type: true, hotspotAreas: true, options: { select: { id: true, position: true, isCorrect: true } } } } },
+            select: { questionId: true },
           });
-          const picked = shuffle(pool.map((p) => p.question)).slice(0, locked.question_count);
+          const ids = shuffle(pool.map((p) => p.questionId)).slice(0, locked.question_count);
+          const questions = await tx.question.findMany({
+            where: { id: { in: ids } },
+            select: { id: true, type: true, hotspotAreas: true, options: { select: { id: true, position: true, isCorrect: true } } },
+          });
+          const byId = new Map(questions.map((q) => [q.id, q]));
+          const picked = ids.map((id) => byId.get(id)!);
           if (picked.length === 0) throw withCode(ConflictException, "This assessment has no questions", "NO_QUESTIONS");
 
           const attempt = await tx.assessmentAttempt.create({
@@ -214,9 +229,13 @@ export class AssessmentAttemptsService {
    * has not passed; the database checks the same.
    */
   async answer(userId: string, attemptId: string, questionId: string, input: SaveAnswerInput, now = new Date()): Promise<SavedAnswer> {
-    const a = await this.load(userId, attemptId, now);
+    const a = await this.loadState(userId, attemptId, now);
     assertOpen(a);
-    const row = a.questions.find((q) => q.questionId === questionId);
+    // Only this question: an attempt saves an answer dozens of times
+    const row = await this.prisma.assessmentAttemptQuestion.findUnique({
+      where: { attemptId_questionId: { attemptId, questionId } },
+      select: { optionOrder: true, correctOptionIds: true, correctAreas: true, question: { select: { type: true } } },
+    });
     if (!row) throw withCode(NotFoundException, "Question is not in this attempt", "QUESTION_NOT_IN_ATTEMPT");
     checkAnswer({ type: row.question.type, optionIds: row.optionOrder, correctOptionIds: row.correctOptionIds, areas: asAreas(row.correctAreas) }, input);
     try {
@@ -235,7 +254,7 @@ export class AssessmentAttemptsService {
       };
     } catch (err) {
       // The database refused: submitted or expired in the meantime
-      assertOpen(await this.load(userId, attemptId, now));
+      assertOpen(await this.loadState(userId, attemptId, now));
       throw err;
     }
   }
@@ -245,8 +264,8 @@ export class AssessmentAttemptsService {
    * After the deadline (plus the network allowance) it expires instead.
    */
   async submit(userId: string, attemptId: string, now = new Date()): Promise<AssessmentAttemptView> {
-    const a = await this.load(userId, attemptId, now);
-    if (a.status !== "IN_PROGRESS") return toView(a, now, this.images);
+    const a = await this.loadState(userId, attemptId, now);
+    if (a.status !== "IN_PROGRESS") return this.view(userId, attemptId, now);
     if (a.assessment.status === "CANCELLED") throw cancelled();
     await this.prisma.$transaction(async (tx) => {
       const done = await tx.assessmentAttempt.updateMany({
@@ -289,20 +308,26 @@ export class AssessmentAttemptsService {
   }
 
   /** The caller's attempt, expired first when its time is over. Someone else's is not found. */
-  private async load(userId: string, attemptId: string, now: Date): Promise<AttemptRow> {
-    const find = () => this.prisma.assessmentAttempt.findFirst({ where: { id: attemptId, userId }, include: attemptInclude });
-    let a = await find();
+  private load(userId: string, attemptId: string, now: Date): Promise<AttemptRow> {
+    return this.current(attemptId, now, () => this.prisma.assessmentAttempt.findFirst({ where: { id: attemptId, userId }, include: attemptInclude }));
+  }
+
+  /** Same as `load`, without the questions. */
+  private loadState(userId: string, attemptId: string, now: Date): Promise<AttemptState> {
+    return this.current(attemptId, now, () => this.prisma.assessmentAttempt.findFirst({ where: { id: attemptId, userId }, select: stateSelect }));
+  }
+
+  private async current<T extends AttemptState>(attemptId: string, now: Date, find: () => Promise<T | null>): Promise<T> {
+    const a = await find();
     if (!a) throw attemptNotFound();
-    if (a.status === "IN_PROGRESS" && isOverdue(a.deadlineAt, now)) {
-      await this.expireDue({ attemptId }, now);
-      a = (await find())!;
-    }
-    return a;
+    if (a.status !== "IN_PROGRESS" || !isOverdue(a.deadlineAt, now)) return a;
+    await this.expireDue({ attemptId }, now);
+    return (await find())!;
   }
 }
 
 /** Refuses a change to a finished attempt or one of a cancelled assessment. */
-function assertOpen(a: AttemptRow): void {
+function assertOpen(a: AttemptState): void {
   if (a.status === "SUBMITTED") throw withCode(ConflictException, "The attempt was already submitted", "ATTEMPT_SUBMITTED");
   if (a.status === "EXPIRED") throw withCode(ConflictException, "The time for this attempt is over", "ATTEMPT_EXPIRED");
   if (a.assessment.status === "CANCELLED") throw cancelled();

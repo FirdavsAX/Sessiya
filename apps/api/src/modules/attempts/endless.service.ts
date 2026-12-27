@@ -1,5 +1,6 @@
 import { BadRequestException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { tashkentDayStart } from './tashkent-day.js';
+import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { AttemptsService } from './attempts.service.js';
@@ -46,24 +47,25 @@ export class EndlessService {
     await this.access.forMode(userId, subjectId, 'ENDLESS');
     return this.attempts.startOnce(
       { userId, subjectId, mode: 'ENDLESS' },
-      () => this.findOpen(userId, subjectId),
-      async () => {
+      (tx) => this.findOpen(userId, subjectId, tx),
+      async (tx) => {
         // D116: at most ENDLESS_STARTS_PER_DAY new runs of a subject a Tashkent day; continuing one is always allowed
-        const today = await this.prisma.testAttempt.count({
+        const today = await tx.testAttempt.count({
           where: { userId, subjectId, mode: 'ENDLESS', startedAt: { gte: tashkentDayStart(new Date()) } },
         });
         if (today >= ENDLESS_STARTS_PER_DAY) {
           throw new HttpException({ message: 'Endless start limit for today', limit: ENDLESS_STARTS_PER_DAY }, HttpStatus.TOO_MANY_REQUESTS);
         }
-        const pool = await this.prisma.question.findMany({ where: { subjectId, status: 'PUBLISHED' }, select: { id: true } });
-        if (pool.length === 0) throw new BadRequestException('No questions');
+        const questionCount = await tx.question.count({ where: { subjectId, status: 'PUBLISHED' } });
+        if (questionCount === 0) throw new BadRequestException('No questions');
         return {
           userId,
           subjectId,
           mode: 'ENDLESS',
-          // Only counted here: questions are served in batches later (D116)
-          questionIds: pool.map((q) => q.id),
-          config: { totalPoints: examTotalFor(pool.length) },
+          // Questions are served in batches later (D116)
+          questionIds: [],
+          questionCount,
+          config: { totalPoints: examTotalFor(questionCount) },
         };
       },
     );
@@ -91,8 +93,8 @@ export class EndlessService {
     };
   }
 
-  private findOpen(userId: string, subjectId: string): Promise<{ id: string } | null> {
-    return this.prisma.testAttempt.findFirst({
+  private findOpen(userId: string, subjectId: string, db: Prisma.TransactionClient = this.prisma): Promise<{ id: string } | null> {
+    return db.testAttempt.findFirst({
       where: { userId, subjectId, mode: 'ENDLESS', status: 'IN_PROGRESS' },
       orderBy: { startedAt: 'desc' },
       select: { id: true },

@@ -31,8 +31,11 @@ export type DuelView = {
   current:
     | (DuelQuestion & { startedAt: string; deadlineAt: string; yourAnswer: string[] | null; opponentAnswered: boolean })
     | null;
+  /** While playing only the question of the reveal stage; after the Duel every played one. */
   revealed: (DuelQuestion & { correctOptionIds: string[]; explanation: string | null; you: DuelAnswer | null; opponent: DuelAnswer | null })[];
-  /** Reveal stage: the result of question `position` (last of `revealed`) until the server starts the next one at `nextAt`. */
+  /** Questions revealed so far and each player's correct answers among them. Missing while an older API is still running. */
+  tally?: { answered: number; you: number; opponent: number };
+  /** Reveal stage: the result of question `position` (in `revealed`) until the server starts the next one at `nextAt`. */
   revealing: { position: number; nextAt: string } | null;
   result: 'PLAYER_ONE_WON' | 'PLAYER_TWO_WON' | 'DRAW' | 'TECHNICAL_DEFEAT' | null;
   outcome: 'WON' | 'LOST' | 'DRAW' | null;

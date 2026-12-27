@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import type { DuelCancelReason, DuelResult, DuelStatus, Prisma, QuestionType } from '../../generated/prisma/client.js';
+import type { Duel, DuelAnswer, DuelCancelReason, DuelResult, DuelStatus, Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
 import { AccessService, OPEN_SUBJECT } from '../access/access.service.js';
@@ -119,10 +119,16 @@ export interface DuelView {
         opponentAnswered: boolean;
       })
     | null;
-  /** Finished questions, in order: both answers and the correct options. */
-  revealed: DuelRevealView[];
   /**
-   * The reveal stage: the current question's result (the last item of
+   * Results: while IN_PROGRESS only the question of the reveal stage (the
+   * earlier ones are counted in `tally`); once the Duel is over every played
+   * question, in order, with both answers and the correct options.
+   */
+  revealed: DuelRevealView[];
+  /** Questions revealed so far and each player's correct answers among them. */
+  tally: { answered: number; you: number; opponent: number };
+  /**
+   * The reveal stage: the current question's result (the only item of
    * `revealed`) is shown to both players until `nextAt`, when the server starts
    * the next question (or finishes the Duel after the last one).
    */
@@ -157,18 +163,43 @@ type ChangeListener = (duelId: string, changes: DuelChange[]) => void;
 
 const OPEN_STATUSES: DuelStatus[] = ['WAITING_FOR_OPPONENT', 'READY', 'IN_PROGRESS'];
 
-const viewInclude = {
+const headInclude = {
   subject: { select: { id: true, name: true } },
   creator: { select: { displayName: true, avatarUrl: true } },
   opponent: { select: { displayName: true, avatarUrl: true } },
-  questions: {
-    orderBy: { position: 'asc' },
-    include: { question: { select: { type: true, text: true, image: { select: imageSelect }, explanation: true, options: { select: { id: true, text: true, position: true, prompt: true, isCorrect: true } } } } },
-  },
-  answers: true,
 } satisfies Prisma.DuelInclude;
 
-type LoadedDuel = Prisma.DuelGetPayload<{ include: typeof viewInclude }>;
+const questionInclude = {
+  question: {
+    select: {
+      type: true,
+      text: true,
+      image: { select: imageSelect },
+      explanation: true,
+      options: { select: { id: true, text: true, position: true, prompt: true, isCorrect: true } },
+    },
+  },
+} satisfies Prisma.DuelQuestionInclude;
+
+type LoadedDuel = Prisma.DuelGetPayload<{ include: typeof headInclude }> & {
+  /** The question being played or revealed; once the Duel is over, every played one. */
+  questions: Prisma.DuelQuestionGetPayload<{ include: typeof questionInclude }>[];
+  /** Answers to `questions`. */
+  answers: DuelAnswer[];
+  /** Correct answers per player to the questions before `questions` (a running Duel only). */
+  earlierCorrect: Map<string, number>;
+};
+
+/** When the Duel's next automatic change is due, or null when nothing is waited for. */
+function dueAt(
+  d: { status: DuelStatus; inviteExpiresAt: Date; readyDeadlineAt: Date | null },
+  playing: { deadlineAt: Date | null; revealedAt: Date | null } | null | undefined,
+): Date | null {
+  if (d.status === 'WAITING_FOR_OPPONENT') return d.inviteExpiresAt;
+  if (d.status === 'READY') return d.readyDeadlineAt;
+  if (d.status !== 'IN_PROGRESS' || !playing) return null;
+  return playing.revealedAt ? new Date(playing.revealedAt.getTime() + REVEAL_MS) : playing.deadlineAt;
+}
 
 /**
  * Duel: invitation, readiness, a fixed sequence of 25 questions with a 30-second
@@ -262,6 +293,7 @@ export class DuelService {
 
     const outcome = await this.prisma.$transaction(async (tx) => {
       const duel = await this.lock(tx, duelId);
+      if (!duel) throw new NotFoundException('Taklif topilmadi');
       const changes = await this.advanceOverdue(tx, duel, now);
       if (changes.length) {
         const expired = duel.status === 'WAITING_FOR_OPPONENT';
@@ -371,14 +403,17 @@ export class DuelService {
     return this.view(userId, duelId, now);
   }
 
-  /** Applies whatever deadline has passed: invitation, readiness or question. Called by the timer. */
-  async tick(duelId: string, now = new Date()): Promise<void> {
+  /**
+   * Applies whatever deadline has passed: invitation, readiness or question.
+   * Called by the timer. Returns whether anything changed.
+   */
+  async tick(duelId: string, now = new Date()): Promise<boolean> {
     const changes = await this.prisma.$transaction(async (tx) => {
-      const duel = await tx.duel.findUnique({ where: { id: duelId }, select: { status: true } });
-      if (!duel || !OPEN_STATUSES.includes(duel.status)) return [];
-      return this.advanceOverdue(tx, await this.lock(tx, duelId), now);
+      const duel = await this.lock(tx, duelId);
+      return duel ? this.advanceOverdue(tx, duel, now) : [];
     });
     this.emit(duelId, changes);
+    return changes.length > 0;
   }
 
   /** When the next deadline of an open Duel falls, for the timer. */
@@ -388,17 +423,14 @@ export class DuelService {
       select: { status: true, inviteExpiresAt: true, readyDeadlineAt: true, currentPosition: true },
     });
     if (!duel) return null;
-    if (duel.status === 'WAITING_FOR_OPPONENT') return duel.inviteExpiresAt;
-    if (duel.status === 'READY') return duel.readyDeadlineAt;
-    if (duel.status === 'IN_PROGRESS' && duel.currentPosition) {
-      const dq = await this.prisma.duelQuestion.findUnique({
-        where: { duelId_position: { duelId, position: duel.currentPosition } },
-        select: { deadlineAt: true, revealedAt: true },
-      });
-      if (dq?.revealedAt) return new Date(dq.revealedAt.getTime() + REVEAL_MS);
-      return dq?.deadlineAt ?? null;
-    }
-    return null;
+    const playing =
+      duel.status === 'IN_PROGRESS' && duel.currentPosition
+        ? await this.prisma.duelQuestion.findUnique({
+            where: { duelId_position: { duelId, position: duel.currentPosition } },
+            select: { deadlineAt: true, revealedAt: true },
+          })
+        : null;
+    return dueAt(duel, playing);
   }
 
   /** Open Duels, to schedule their timers again after a restart. */
@@ -411,11 +443,12 @@ export class DuelService {
 
   /** The viewer's state (also the reconnect state). Applies an overdue deadline first. */
   async view(userId: string, duelId: string, now = new Date()): Promise<DuelView> {
-    const head = await this.prisma.duel.findUnique({ where: { id: duelId }, select: { creatorId: true, opponentId: true, status: true } });
-    if (!head || (head.creatorId !== userId && head.opponentId !== userId)) throw new NotFoundException('Duel topilmadi');
-    if (OPEN_STATUSES.includes(head.status)) await this.tick(duelId, now);
-    const duel = await this.load(duelId);
-    return this.render(duel, userId, now);
+    const duel = await this.load(duelId, userId);
+    if (!duel) throw new NotFoundException('Duel topilmadi');
+    const due = dueAt(duel, this.playing(duel));
+    if (!due || due > now) return this.render(duel, userId, now);
+    await this.tick(duelId, now);
+    return this.render((await this.load(duelId, userId)) ?? duel, userId, now);
   }
 
   /** Is the user one of the two players? For socket room membership. */
@@ -427,6 +460,7 @@ export class DuelService {
   /** Loads once and renders for each player, for broadcasting. */
   async viewsForPlayers(duelId: string, now = new Date()): Promise<Map<string, DuelView>> {
     const duel = await this.load(duelId);
+    if (!duel) return new Map();
     const ids = this.playerIds(duel);
     return new Map(ids.map((id) => [id, this.render(duel, id, now)]));
   }
@@ -487,19 +521,18 @@ export class DuelService {
 
   private async lock(tx: Tx, duelId: string) {
     await tx.$queryRaw`SELECT id FROM duels WHERE id = ${duelId}::uuid FOR UPDATE`;
-    return tx.duel.findUniqueOrThrow({ where: { id: duelId } });
+    return tx.duel.findUnique({ where: { id: duelId } });
   }
 
   /** Locks the Duel, applies overdue deadlines, then runs the action; emits after commit. */
   private async act(
     duelId: string,
     now: Date,
-    action: (tx: Tx, duel: Awaited<ReturnType<DuelService['lock']>>) => Promise<DuelChange[]>,
+    action: (tx: Tx, duel: Duel) => Promise<DuelChange[]>,
   ): Promise<void> {
     const { changes, error } = await this.prisma.$transaction(async (tx) => {
-      const exists = await tx.duel.findUnique({ where: { id: duelId }, select: { id: true } });
-      if (!exists) throw new NotFoundException('Duel topilmadi');
       let duel = await this.lock(tx, duelId);
+      if (!duel) throw new NotFoundException('Duel topilmadi');
       const overdue = await this.advanceOverdue(tx, duel, now);
       if (overdue.length) duel = await tx.duel.findUniqueOrThrow({ where: { id: duelId } });
       try {
@@ -524,7 +557,7 @@ export class DuelService {
    * Invitation expiry, readiness timeout, the current question's deadline
    * (reveal), or the end of its reveal stage (next question or the result).
    */
-  private async advanceOverdue(tx: Tx, duel: Awaited<ReturnType<DuelService['lock']>>, now: Date): Promise<DuelChange[]> {
+  private async advanceOverdue(tx: Tx, duel: Duel, now: Date): Promise<DuelChange[]> {
     if (duel.status === 'WAITING_FOR_OPPONENT' && duel.inviteExpiresAt <= now) {
       await this.cancel(tx, duel.id, 'INVITE_EXPIRED', now);
       return ['cancelled'];
@@ -592,7 +625,7 @@ export class DuelService {
   /** After the reveal stage: starts the next question with a fresh 30 seconds, or finishes after the last. */
   private async advance(
     tx: Tx,
-    duel: Awaited<ReturnType<DuelService['lock']>>,
+    duel: Duel,
     position: number,
     now: Date,
   ): Promise<DuelChange[]> {
@@ -649,8 +682,39 @@ export class DuelService {
     return d.opponentId ? [d.creatorId, d.opponentId] : [d.creatorId];
   }
 
-  private load(duelId: string): Promise<LoadedDuel> {
-    return this.prisma.duel.findUniqueOrThrow({ where: { id: duelId }, include: viewInclude });
+  /**
+   * What a state needs and no more: for a running Duel the question being
+   * played or revealed, for a finished one every played question. With
+   * `playerId`, null unless that user is one of the two players.
+   */
+  private async load(duelId: string, playerId?: string): Promise<LoadedDuel | null> {
+    const duel = await this.prisma.duel.findUnique({ where: { id: duelId }, include: headInclude });
+    if (!duel || (playerId && duel.creatorId !== playerId && duel.opponentId !== playerId)) return null;
+    const running = duel.status === 'IN_PROGRESS' && duel.currentPosition !== null;
+    if (!running && duel.status !== 'COMPLETED') return { ...duel, questions: [], answers: [], earlierCorrect: new Map() };
+
+    const position = running ? { position: duel.currentPosition! } : {};
+    const [questions, answers, earlier] = await Promise.all([
+      this.prisma.duelQuestion.findMany({
+        where: { duelId, ...(running ? position : { revealedAt: { not: null } }) },
+        orderBy: { position: 'asc' },
+        include: questionInclude,
+      }),
+      this.prisma.duelAnswer.findMany({ where: { duelId, ...position } }),
+      running
+        ? this.prisma.duelAnswer.groupBy({
+            by: ['userId'],
+            where: { duelId, position: { lt: duel.currentPosition! }, isCorrect: true },
+            _count: { _all: true },
+          })
+        : [],
+    ]);
+    return { ...duel, questions, answers, earlierCorrect: new Map(earlier.map((e) => [e.userId, e._count._all])) };
+  }
+
+  /** The question being played or revealed. */
+  private playing(d: LoadedDuel): LoadedDuel['questions'][number] | undefined {
+    return d.status === 'IN_PROGRESS' ? d.questions.find((q) => q.position === d.currentPosition) : undefined;
   }
 
   private outcomeFor(d: { status: DuelStatus; result: DuelResult | null; winnerId: string | null }, userId: string): 'WON' | 'LOST' | 'DRAW' | null {
@@ -679,7 +743,7 @@ export class DuelService {
       };
     };
 
-    const playingRow = d.status === 'IN_PROGRESS' ? d.questions.find((q) => q.position === d.currentPosition) : undefined;
+    const playingRow = this.playing(d);
     const currentRow = playingRow && !playingRow.revealedAt ? playingRow : undefined;
     const revealing =
       playingRow?.revealedAt ? { position: playingRow.position, nextAt: new Date(playingRow.revealedAt.getTime() + REVEAL_MS) } : null;
@@ -703,6 +767,16 @@ export class DuelService {
         you: answerOf(q.position, userId),
         opponent: answerOf(q.position, opponentId),
       }));
+
+    const correctOf = (uid: string | null, answers: (DuelAnswerView | null)[]) =>
+      (uid ? (d.earlierCorrect.get(uid) ?? 0) : 0) + answers.filter((a) => a?.isCorrect).length;
+    // Before the question being played every one was revealed
+    const earlier = d.status === 'IN_PROGRESS' && d.currentPosition ? d.currentPosition - 1 : 0;
+    const tally = {
+      answered: earlier + revealed.length,
+      you: correctOf(userId, revealed.map((r) => r.you)),
+      opponent: correctOf(opponentId, revealed.map((r) => r.opponent)),
+    };
 
     const players: DuelPlayerView[] = [{ role: 'PLAYER_ONE', ...d.creator, ready: !!d.creatorReadyAt }];
     if (d.opponent && d.opponentId) {
@@ -730,6 +804,7 @@ export class DuelService {
       readyDeadlineAt: d.readyDeadlineAt,
       current,
       revealed,
+      tally,
       revealing,
       result: d.result,
       outcome: this.outcomeFor(d, userId),

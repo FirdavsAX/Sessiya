@@ -409,11 +409,17 @@ describe.skipIf(!url)('DuelService (database)', () => {
 
       const d2 = at(d1, REVEAL_MS + QUESTION_TIME_MS);
       await svc.tick(duelId, d2);
+      const w = await svc.view(a.id, duelId, d2);
+      // Only the question being revealed is sent; the ones before it are counted
+      expect(w.revealed).toHaveLength(1);
+      expect(w.revealed[0]).toMatchObject({ position: 2, you: null, opponent: null });
+      expect(w.revealed[0]!.correctOptionIds.length).toBeGreaterThan(0);
+      expect(w.tally).toEqual({ answered: 2, you: 1, opponent: 0 });
       await svc.tick(duelId, at(d2, REVEAL_MS));
-      const w = await svc.view(a.id, duelId, at(d2, REVEAL_MS));
-      expect(w.revealed[1]).toMatchObject({ you: null, opponent: null });
-      expect(w.revealed[1]!.correctOptionIds.length).toBeGreaterThan(0);
-      expect(w.current!.position).toBe(3);
+      const third = await svc.view(b.id, duelId, at(d2, REVEAL_MS));
+      expect(third.current!.position).toBe(3);
+      expect(third.revealed).toEqual([]);
+      expect(third.tally).toEqual({ answered: 2, you: 0, opponent: 1 });
     });
 
     it('a duplicate submission race stores one answer; both players at once advance exactly once', async () => {
@@ -460,7 +466,7 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const back = await svc.view(a.id, duelId, at(start, QUESTION_TIME_MS + REVEAL_MS + 1000));
       expect(back.status).toBe('IN_PROGRESS');
       expect(back.current!.position).toBe(2);
-      expect(back.revealed[0]).toMatchObject({ you: null, opponent: { isCorrect: true } });
+      expect(back.tally).toEqual({ answered: 1, you: 0, opponent: 1 });
 
       // B answers question 2 and drops; B's answer stays, A cannot see it.
       const t = at(start, QUESTION_TIME_MS + REVEAL_MS + 2000);
@@ -468,7 +474,9 @@ describe.skipIf(!url)('DuelService (database)', () => {
       await svc.answer(b.id, duelId, { position: 2, optionIds: c2 }, t);
       const seenByA = await svc.view(a.id, duelId, t);
       expect(seenByA.current!.yourAnswer).toBeNull();
-      expect(seenByA.revealed).toHaveLength(1);
+      // Nor whether it was correct: the tally counts revealed questions only
+      expect(seenByA.current!.opponentAnswered).toBe(true);
+      expect(seenByA.tally).toEqual({ answered: 1, you: 0, opponent: 1 });
       const bBack = await svc.view(b.id, duelId, at(t, 2000));
       expect(bBack.current).toMatchObject({ position: 2, yourAnswer: c2 });
       expect(bBack.current!.deadlineAt).toEqual(seenByA.current!.deadlineAt);
@@ -556,7 +564,8 @@ describe.skipIf(!url)('DuelService (database)', () => {
       const { view } = await play(m, (p) => ({ a: [p <= 17, 5000], b: [p <= 14, 1000] }));
       expect(view).toMatchObject({ status: 'COMPLETED', result: 'PLAYER_ONE_WON', outcome: 'WON' });
       expect(view.score).toEqual({ you: { correct: 17, correctMs: 17 * 5000 }, opponent: { correct: 14, correctMs: 14 * 1000 } });
-      expect(view.revealed).toHaveLength(25);
+      expect(view.revealed.map((r) => r.position)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+      expect(view.tally).toEqual({ answered: 25, you: 17, opponent: 14 });
       expect(view.current).toBeNull();
       expect(view.revealing).toBeNull();
       expect((await svc.view(m.b.id, m.duelId)).outcome).toBe('LOST');

@@ -181,12 +181,12 @@ export class TelegramLoginService implements OnApplicationBootstrap {
 
   /**
    * Opens the session and, when it closed another device (D35), tells the
-   * student in the bot. A failed message never fails the login.
+   * student in the bot. The login neither waits for the message nor fails with it.
    */
   private async openSession(user: { id: string; telegramId: bigint | null }, meta: SessionMeta, now: Date) {
     const session = await this.sessions.create(user.id, meta, now);
     if (session.evicted.length > 0 && this.bot && user.telegramId !== null) {
-      await this.bot
+      void this.bot
         .sendMessage(Number(user.telegramId), BOT_TEXT.evicted(deviceLabel(meta.userAgent), session.evicted))
         .catch((err: unknown) => this.logger.warn(`Device limit notice failed: ${String(err)}`));
     }
@@ -219,10 +219,11 @@ export class TelegramLoginService implements OnApplicationBootstrap {
     const query = update.callback_query;
     if (query?.data?.startsWith(CONFIRM_PREFIX) && !query.from.is_bot) {
       const { reply, handoff } = await this.confirm(query.data.slice(CONFIRM_PREFIX.length), query.from, now);
-      await this.bot.answerCallbackQuery(query.id, reply);
-      if (query.message) {
-        await this.bot.editMessageText(query.message.chat.id, query.message.message_id, reply, this.backToSite(handoff));
-      }
+      // Together: Telegram refuses to answer a tap older than a few seconds (the API was asleep), and the button back must still come
+      await Promise.all([
+        this.bot.answerCallbackQuery(query.id, reply),
+        query.message && this.bot.editMessageText(query.message.chat.id, query.message.message_id, reply, this.backToSite(handoff)),
+      ]);
     }
   }
 

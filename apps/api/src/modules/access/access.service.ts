@@ -79,6 +79,19 @@ function freeSubjectsOf(userId: string): Prisma.SubjectWhereInput {
 }
 
 /**
+ * True while the subject is open to the user: an active access row (not of an
+ * archived or deleted subject), or a free subject of their institution (D120).
+ */
+export async function hasSubjectAccess(db: Db, userId: string, subjectId: string): Promise<boolean> {
+  const row = await db.subjectAccess.findUnique({
+    where: { userId_subjectId: { userId, subjectId } },
+    select: { revokedAt: true, expiresAt: true, subject: { select: { archivedAt: true, deletedAt: true } } },
+  });
+  if (isActive(row) && !row?.subject.archivedAt && !row?.subject.deletedAt) return true;
+  return (await db.subject.count({ where: { id: subjectId, ...freeSubjectsOf(userId) } })) > 0;
+}
+
+/**
  * The single check "can this user use this subject?" (docs/06). For a paid subject
  * only `subject_access` answers it; purchases and codes only open or close rows there.
  * Free subjects are the one exception (D120): open to users whose profile is in the
@@ -88,18 +101,8 @@ function freeSubjectsOf(userId: string): Prisma.SubjectWhereInput {
 export class AccessService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async hasAccess(userId: string, subjectId: string, db: Db = this.prisma): Promise<boolean> {
-    const row = await db.subjectAccess.findUnique({
-      where: { userId_subjectId: { userId, subjectId } },
-      select: { revokedAt: true, expiresAt: true, subject: { select: { archivedAt: true, deletedAt: true } } },
-    });
-    if (isActive(row) && !row?.subject.archivedAt && !row?.subject.deletedAt) return true;
-    return this.hasFreeAccess(userId, subjectId, db);
-  }
-
-  /** D120: a listed free subject is open to users whose profile is in its institution. */
-  private async hasFreeAccess(userId: string, subjectId: string, db: Db): Promise<boolean> {
-    return (await db.subject.count({ where: { id: subjectId, ...freeSubjectsOf(userId) } })) > 0;
+  hasAccess(userId: string, subjectId: string, db: Db = this.prisma): Promise<boolean> {
+    return hasSubjectAccess(db, userId, subjectId);
   }
 
   /**

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
-import { isActive } from '../access/access.service.js';
+import { hasSubjectAccess } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
 import { answerSchema, correctIds, promptsOf, shuffle, shuffleOptions } from './answer-check.js';
 import { asAreas, asPoint, checkAnswer, correctCountOf, isAnswered, pointSchema, type AnswerKey, type Area, type Point } from './hotspot.js';
@@ -54,8 +54,10 @@ export interface StartAttempt {
   userId: string;
   subjectId: string;
   mode: 'PRACTICE' | 'SHADOW' | 'ENDLESS' | 'EXAM_SIMULATION';
-  /** Published questions of this subject, in the order they are shown */
+  /** Published questions of this subject, in the order they are shown; empty for an Endless */
   questionIds: string[];
+  /** Endless only: how many questions the subject has; they are served in batches later (D116) */
+  questionCount?: number;
   config: AttemptConfig;
   sourceAttemptId?: string;
   /** Shadow: option order of each question, taken from the source attempt */
@@ -134,14 +136,35 @@ export interface AttemptResult {
   }[];
 }
 
-const attemptInclude = {
-  questions: {
-    orderBy: { position: 'asc' },
-    include: { question: { include: { options: true, image: { select: imageSelect } } } },
-  },
+/** What scoring and results need of a question: the key, not the texts. */
+const keySelect = {
+  position: true,
+  type: true,
+  explanation: true,
+  hotspotAreas: true,
+  options: { select: { id: true, position: true, isCorrect: true } },
+} satisfies Prisma.QuestionSelect;
+
+/** What the student is shown, with the key. */
+const viewSelect = {
+  ...keySelect,
+  text: true,
+  image: { select: imageSelect },
+  options: { select: { id: true, position: true, isCorrect: true, text: true, prompt: true } },
+} satisfies Prisma.QuestionSelect;
+
+const keyInclude = {
+  questions: { orderBy: { position: 'asc' }, include: { question: { select: keySelect } } },
+} satisfies Prisma.TestAttemptInclude;
+
+const viewInclude = {
+  questions: { orderBy: { position: 'asc' }, include: { question: { select: viewSelect } } },
   subject: { select: { name: true } },
 } satisfies Prisma.TestAttemptInclude;
-type AttemptRow = Omit<Prisma.TestAttemptGetPayload<{ include: typeof attemptInclude }>, 'mode'> & { mode: StartAttempt['mode'] };
+
+type WithMode<T> = Omit<T, 'mode'> & { mode: StartAttempt['mode'] };
+type AttemptRow = WithMode<Prisma.TestAttemptGetPayload<{ include: typeof keyInclude }>>;
+type AttemptViewRow = WithMode<Prisma.TestAttemptGetPayload<{ include: typeof viewInclude }>>;
 
 /** Feedback after each answer: Practice unless the student turned it off (D79), Endless always. Never in a Shadow (D100). */
 function feedbackAllowed(a: { mode: StartAttempt['mode']; configSnapshot: unknown }): boolean {
@@ -172,19 +195,23 @@ export class AttemptsService {
    * student, subject and mode (a double tap, a retry while the server wakes up)
    * wait for each other on a lock, so the later one finds the attempt the first
    * one made instead of opening a second.
+   *
+   * `open` and `input` must query through the `tx` they get. A query outside it
+   * takes a second connection while this one is held, and when as many students
+   * start at once as the pool has connections, each waits for the others.
    */
   async startOnce(
     key: { userId: string; subjectId: string; mode: StartAttempt['mode'] },
-    open: () => Promise<{ id: string } | null>,
-    input: () => Promise<StartAttempt>,
+    open: (tx: Prisma.TransactionClient) => Promise<{ id: string } | null>,
+    input: (tx: Prisma.TransactionClient) => Promise<StartAttempt>,
   ): Promise<{ id: string }> {
     const lock = `attempt:${key.userId}:${key.subjectId}:${key.mode}`;
     return this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lock}, 0))`;
-        const found = await open();
+        const found = await open(tx);
         if (found) return { id: found.id };
-        return this.create(tx, await input());
+        return this.create(tx, await input(tx));
       },
       { maxWait: 10_000, timeout: 20_000 },
     );
@@ -199,7 +226,7 @@ export class AttemptsService {
           subjectId: input.subjectId,
           mode: 'ENDLESS',
           configSnapshot: input.config as unknown as Prisma.InputJsonObject,
-          totalQuestions: input.questionIds.length,
+          totalQuestions: input.questionCount ?? 0,
           maxScore: input.config.totalPoints,
         },
         select: { id: true },
@@ -245,37 +272,56 @@ export class AttemptsService {
     });
   }
 
+  /** All Questions was removed (D95); its old attempts are no longer served. */
+  private own(userId: string, attemptId: string) {
+    return { id: attemptId, userId, mode: { not: 'ALL_QUESTIONS' } } satisfies Prisma.TestAttemptWhereInput;
+  }
+
+  /** The attempt with the key of its questions, for scoring and results. */
   private async load(userId: string, attemptId: string): Promise<AttemptRow> {
-    const attempt = await this.prisma.testAttempt.findFirst({
-      // All Questions was removed (D95); its old attempts are no longer served
-      where: { id: attemptId, userId, mode: { not: 'ALL_QUESTIONS' } },
-      include: attemptInclude,
-    });
+    const attempt = await this.prisma.testAttempt.findFirst({ where: this.own(userId, attemptId), include: keyInclude });
     if (!attempt) throw new NotFoundException('Attempt not found');
     return attempt as AttemptRow;
+  }
+
+  /** The attempt with everything the student is shown. */
+  private async loadForView(userId: string, attemptId: string): Promise<AttemptViewRow> {
+    const attempt = await this.prisma.testAttempt.findFirst({ where: this.own(userId, attemptId), include: viewInclude });
+    if (!attempt) throw new NotFoundException('Attempt not found');
+    return attempt as AttemptViewRow;
+  }
+
+  /** The attempt as it is stored now; its questions' keys never change (D53), so they are not read again. */
+  private async reload(a: AttemptRow): Promise<AttemptRow> {
+    const fresh = await this.prisma.testAttempt.findUniqueOrThrow({
+      where: { id: a.id },
+      include: { questions: { orderBy: { position: 'asc' } } },
+    });
+    const keys = new Map(a.questions.map((aq) => [aq.id, aq.question]));
+    return {
+      ...fresh,
+      mode: a.mode,
+      questions: fresh.questions.flatMap((aq) => {
+        const question = keys.get(aq.id);
+        return question ? [{ ...aq, question }] : [];
+      }),
+    };
   }
 
   /**
    * An unfinished attempt goes on only while the subject is open to the student
    * (docs/06): after a refund or a closed access its questions, the answers
    * and the points of finishing are not given. Free samples need no
-   * access (D37). Finished results stay readable.
+   * access (D37), a free subject has no access row (D120). Finished results stay readable.
    */
   private async assertCanContinue(a: Pick<AttemptRow, 'status' | 'isSample' | 'userId' | 'subjectId'>): Promise<void> {
     if (a.status !== 'IN_PROGRESS' || a.isSample) return;
-    const row = await this.prisma.subjectAccess.findUnique({
-      where: { userId_subjectId: { userId: a.userId, subjectId: a.subjectId } },
-      select: { revokedAt: true, expiresAt: true, subject: { select: { archivedAt: true, deletedAt: true } } },
-    });
-    // An archived or deleted subject is closed too; finished results stay readable
-    if (!isActive(row) || row?.subject.archivedAt || row?.subject.deletedAt) {
-      throw new ForbiddenException('Access to the subject is closed');
-    }
+    if (!(await hasSubjectAccess(this.prisma, a.userId, a.subjectId))) throw new ForbiddenException('Access to the subject is closed');
   }
 
   /** What the student sees: questions in order, options shuffled, no correct answers. */
   async view(userId: string, attemptId: string): Promise<AttemptView> {
-    const a = await this.load(userId, attemptId);
+    const a = await this.loadForView(userId, attemptId);
     await this.assertCanContinue(a);
     if (a.mode === 'ENDLESS') return this.endlessView(a);
     const source = await this.sourceAnswers(a);
@@ -322,7 +368,7 @@ export class AttemptsService {
    * batches from endlessNext(); the browser builds and keeps the queue. A
    * finished Endless has no questions to show.
    */
-  private async endlessView(a: AttemptRow): Promise<AttemptView> {
+  private async endlessView(a: AttemptViewRow): Promise<AttemptView> {
     const open = a.status === 'IN_PROGRESS';
     const total = open ? await this.prisma.question.count({ where: { subjectId: a.subjectId, status: 'PUBLISHED' } }) : 0;
     return {
@@ -348,48 +394,53 @@ export class AttemptsService {
    * copied in a few requests. An empty list: every question was served.
    */
   async endlessNext(userId: string, attemptId: string, now = new Date()): Promise<{ questions: AttemptQuestionView[]; total: number }> {
-    const a = await this.load(userId, attemptId);
-    if (a.mode !== 'ENDLESS') throw new NotFoundException('Attempt not found');
+    const a = await this.prisma.testAttempt.findFirst({
+      where: this.own(userId, attemptId),
+      select: { id: true, mode: true, status: true, isSample: true, userId: true, subjectId: true },
+    });
+    if (a?.mode !== 'ENDLESS') throw new NotFoundException('Attempt not found');
     if (a.status !== 'IN_PROGRESS') throw new ConflictException('Endless is finished');
     await this.assertCanContinue(a);
     return this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`endless:${a.id}`}, 0))`;
-        const served = await tx.attemptQuestion.findMany({
+        const served = await tx.attemptQuestion.aggregate({
           where: { attemptId: a.id },
-          select: { questionId: true, position: true, servedAt: true },
-          orderBy: { position: 'asc' },
+          _count: true,
+          _max: { position: true, servedAt: true },
         });
-        const lastAt = served.reduce<number>((m, s) => Math.max(m, s.servedAt?.getTime() ?? 0), 0);
-        const lastBatch = served.filter((s) => s.servedAt?.getTime() === lastAt).length;
-        const readyAt = lastAt + lastBatch * ENDLESS_MS_PER_QUESTION;
-        if (served.length > 0 && now.getTime() < readyAt) {
-          const retryAfterSeconds = Math.ceil((readyAt - now.getTime()) / 1000);
-          throw new HttpException({ message: 'The next questions come a little later', retryAfterSeconds }, HttpStatus.TOO_MANY_REQUESTS);
+        const lastAt = served._max.servedAt;
+        if (lastAt) {
+          const lastBatch = await tx.attemptQuestion.count({ where: { attemptId: a.id, servedAt: lastAt } });
+          const readyAt = lastAt.getTime() + lastBatch * ENDLESS_MS_PER_QUESTION;
+          if (now.getTime() < readyAt) {
+            const retryAfterSeconds = Math.ceil((readyAt - now.getTime()) / 1000);
+            throw new HttpException({ message: 'The next questions come a little later', retryAfterSeconds }, HttpStatus.TOO_MANY_REQUESTS);
+          }
         }
-        const pool = await tx.question.findMany({
-          where: { subjectId: a.subjectId, status: 'PUBLISHED', id: { notIn: served.map((s) => s.questionId) } },
-          select: { id: true, type: true, options: { select: { id: true, position: true, isCorrect: true } } },
-        });
-        const total = served.length + pool.length;
-        const picked = shuffle(pool).slice(0, ENDLESS_BATCH);
+        // The database picks the batch, so the rest of the bank is never sent here
+        const picked = await tx.$queryRaw<{ id: string; unserved: number }[]>`
+          SELECT q.id, (count(*) OVER ())::int AS unserved FROM questions q
+          WHERE q.subject_id = ${a.subjectId}::uuid AND q.status = 'PUBLISHED'
+            AND NOT EXISTS (SELECT 1 FROM attempt_questions aq WHERE aq.attempt_id = ${a.id}::uuid AND aq.question_id = q.id)
+          ORDER BY random() LIMIT ${ENDLESS_BATCH}`;
+        const total = served._count + (picked[0]?.unserved ?? 0);
         if (picked.length === 0) return { questions: [], total };
-        const start = (served.at(-1)?.position ?? 0) + 1;
+        const questions = await tx.question.findMany({
+          where: { id: { in: picked.map((q) => q.id) } },
+          select: { id: true, ...viewSelect },
+        });
+        const start = (served._max.position ?? 0) + 1;
+        const batch = shuffle(questions).map((question, i) => ({
+          position: start + i,
+          questionId: question.id,
+          optionOrder: shuffleOptions(question),
+          question,
+        }));
         await tx.attemptQuestion.createMany({
-          data: picked.map((q, i) => ({
-            attemptId: a.id,
-            position: start + i,
-            questionId: q.id,
-            optionOrder: shuffleOptions(q),
-            servedAt: now,
-          })),
+          data: batch.map(({ position, questionId, optionOrder }) => ({ attemptId: a.id, position, questionId, optionOrder, servedAt: now })),
         });
-        const rows = await tx.attemptQuestion.findMany({
-          where: { attemptId: a.id, position: { gte: start } },
-          orderBy: { position: 'asc' },
-          include: { question: { include: { options: true, image: { select: imageSelect } } } },
-        });
-        return { questions: rows.map((aq) => endlessQuestionView(aq, this.images)), total };
+        return { questions: batch.map((aq) => endlessQuestionView(aq, this.images)), total };
       },
       { maxWait: 10_000, timeout: 20_000 },
     );
@@ -454,7 +505,7 @@ export class AttemptsService {
     await this.assertCanContinue(a);
     if (a.mode === 'ENDLESS') {
       await this.finishEndless(a, input);
-      return this.result(await this.load(userId, attemptId));
+      return this.result(await this.reload(a));
     }
     const now = new Date();
     const late = a.deadlineAt !== null && now.getTime() > a.deadlineAt.getTime() + GRACE_SECONDS * 1000;
@@ -517,7 +568,7 @@ export class AttemptsService {
         FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, sel jsonb, point jsonb, score numeric, ok boolean)
         WHERE aq.id = r.id AND aq.attempt_id = ${a.id}::uuid`;
     }, { timeout: 15_000 });
-    return this.result(await this.load(userId, attemptId));
+    return this.result(await this.reload(a));
   }
 
   /**
@@ -606,7 +657,10 @@ function keyOf(aq: Pick<AttemptRow['questions'][number], 'optionOrder' | 'questi
 }
 
 /** An Endless question as the browser gets it: options in the served order, with the key (D99, D116). */
-function endlessQuestionView(aq: AttemptRow['questions'][number], images: ImagesService): AttemptQuestionView {
+function endlessQuestionView(
+  aq: Pick<AttemptViewRow['questions'][number], 'position' | 'questionId' | 'optionOrder' | 'question'>,
+  images: ImagesService,
+): AttemptQuestionView {
   const options = new Map(aq.question.options.map((o) => [o.id, o]));
   return {
     position: aq.position,
