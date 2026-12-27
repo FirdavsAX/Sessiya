@@ -3,6 +3,8 @@
 // (any institution) need a purchase; school subjects are not found outside the school.
 import { ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { DbFixture, testImages } from '../../test/db-fixtures.js';
+import { AttemptsService } from '../attempts/attempts.service.js';
+import { PracticeService } from '../attempts/practice.service.js';
 import { AcademicAdminService } from '../academic/academic-admin.service.js';
 import { SubjectsAdminService } from '../academic/subjects-admin.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
@@ -57,6 +59,25 @@ describe.skipIf(!url)('School section (database)', () => {
       await expect(access.forMode(user.id, subject.id, 'PRACTICE')).rejects.toThrow(NotFoundException);
       expect(await catalog.mine(user.id)).toEqual([]);
     }
+  });
+
+  it('a free subject is tested from start to result with no access row, until the profile moves away (D120)', async () => {
+    const subject = await school.subject('Biology 8', 0, true);
+    for (let n = 1; n <= 5; n++) await school.question(subject.id, n, [true, false]);
+    const pupil = await school.user();
+    await school.profile(pupil.id);
+    const attempts = new AttemptsService(school.prisma, testImages(school.prisma));
+    const practice = new PracticeService(school.prisma, access, attempts);
+    const settings = { count: 5, random: false, instantFeedback: true };
+
+    const first = await practice.start(pupil.id, subject.id, settings);
+    expect((await attempts.view(pupil.id, first.id)).questions).toHaveLength(5);
+    expect(await attempts.finish(pupil.id, first.id, { answers: [] })).toMatchObject({ status: 'COMPLETED', score: 0 });
+
+    const second = await practice.start(pupil.id, subject.id, settings);
+    await school.prisma.studentProfile.delete({ where: { userId: pupil.id } });
+    await expect(attempts.view(pupil.id, second.id)).rejects.toThrow(ForbiddenException);
+    expect(await attempts.getResult(pupil.id, first.id)).toMatchObject({ status: 'COMPLETED' });
   });
 
   it('closes school subjects at once when the profile moves to a university (D120)', async () => {

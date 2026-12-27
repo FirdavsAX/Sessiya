@@ -69,19 +69,19 @@ export class ShadowService {
     if (!source) throw new BadRequestException('No finished Practice to repeat');
     return this.attempts.startOnce(
       { userId, subjectId, mode: 'SHADOW' },
-      () =>
-        this.prisma.testAttempt.findFirst({
+      (tx) =>
+        tx.testAttempt.findFirst({
           where: { userId, subjectId, mode: 'SHADOW', sourceAttemptId: source.id, status: 'IN_PROGRESS' },
           select: { id: true },
         }),
-      async () => {
-        const all = await this.prisma.attemptQuestion.findMany({
+      async (tx) => {
+        const all = await tx.attemptQuestion.findMany({
           where: { attemptId: source.id },
           orderBy: { position: 'asc' },
           select: { questionId: true, optionOrder: true },
         });
         // Questions an admin archived or deleted since are left out; each kept one is worth as much as before
-        const usable = await this.prisma.question.findMany({
+        const usable = await tx.question.findMany({
           where: { id: { in: all.map((r) => r.questionId) }, ...SHADOW_USABLE },
           select: { id: true },
         });

@@ -100,7 +100,9 @@ export default function DuelScreen({ initial, socketOrigin }: { initial: DuelVie
     const t = setTimeout(() => {
       void fetch(`/api/duels/${duel.id}`)
         .then((r) => (r.ok ? (r.json() as Promise<DuelView>) : null))
-        .then((v) => v && accept(v));
+        .then((v) => v && accept(v))
+        // Offline: the socket brings the state when it reconnects
+        .catch(() => {});
     }, wait);
     return () => clearTimeout(t);
   }, [accept, deadline, duel.id, offset, stage]);
@@ -399,9 +401,12 @@ function Scoreboard({
   label: string;
   remaining: number;
 }) {
-  const answered = duel.revealed.length;
-  const myCorrect = duel.revealed.filter((r) => r.you?.isCorrect).length;
-  const rivalCorrect = duel.revealed.filter((r) => r.opponent?.isCorrect).length;
+  // While a release goes out the older API may still answer: it sends every revealed question instead
+  const { answered, you: myCorrect, opponent: rivalCorrect } = duel.tally ?? {
+    answered: duel.revealed.length,
+    you: duel.revealed.filter((r) => r.you?.isCorrect).length,
+    opponent: duel.revealed.filter((r) => r.opponent?.isCorrect).length,
+  };
   return (
     <section className={styles.score}>
       <div className={styles.player}>

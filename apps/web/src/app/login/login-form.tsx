@@ -170,6 +170,7 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
   async function poll() {
     try {
       const res = await fetch('/api/auth/telegram/check', { method: 'POST' });
+      if (!timer.current) return; // The page was left meanwhile
       if (isConfirmed(res.status)) return signedIn();
       // 202: not confirmed yet; 429: too many checks from this address, try again later (D112)
       if (res.status !== 202 && res.status !== 429) {
@@ -182,6 +183,7 @@ export default function LoginForm({ devLogin }: { devLogin: boolean }) {
       }
     } catch {
       // Network hiccup: keep waiting.
+      if (!timer.current) return;
     }
     timer.current = setTimeout(poll, POLL_MS);
   }

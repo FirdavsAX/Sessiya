@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { QuestionType } from '../../generated/prisma/client.js';
+import type { Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
 import { shuffle } from './answer-check.js';
@@ -53,14 +53,14 @@ export class ExamService {
     await this.access.forMode(userId, subjectId, 'EXAM_SIMULATION');
     return this.attempts.startOnce(
       { userId, subjectId, mode: 'EXAM_SIMULATION' },
-      () => this.findOpen(userId, subjectId),
-      async () => {
-        const subject = await this.prisma.subject.findUnique({
+      (tx) => this.findOpen(userId, subjectId, tx),
+      async (tx) => {
+        const subject = await tx.subject.findUnique({
           where: { id: subjectId },
           select: { examQuestionCount: true, examTimeLimitMinutes: true, examTotalPoints: true, examPassPercent: true, examMaxMultipleChoice: true },
         });
         if (!subject) throw new NotFoundException('Subject not found');
-        const pool = await this.prisma.question.findMany({
+        const pool = await tx.question.findMany({
           where: { subjectId, status: 'PUBLISHED' },
           select: { id: true, type: true },
         });
@@ -122,19 +122,23 @@ export class ExamService {
    * The student's unfinished exam. One whose time ran out (plus grace) while the
    * student was away is closed as EXPIRED, with no score (D80), and is not open.
    */
-  private async findOpen(userId: string, subjectId: string): Promise<{ id: string; deadlineAt: Date | null } | null> {
-    const open = await this.prisma.testAttempt.findFirst({
+  private async findOpen(
+    userId: string,
+    subjectId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<{ id: string; deadlineAt: Date | null } | null> {
+    const open = await db.testAttempt.findFirst({
       where: { userId, subjectId, mode: 'EXAM_SIMULATION', status: 'IN_PROGRESS' },
       orderBy: { startedAt: 'desc' },
       select: { id: true, deadlineAt: true },
     });
     if (!open) return null;
     if (open.deadlineAt && Date.now() > open.deadlineAt.getTime() + GRACE_SECONDS * 1000) {
-      await this.prisma.testAttempt.updateMany({
+      await db.testAttempt.updateMany({
         where: { id: open.id, status: 'IN_PROGRESS' },
         data: { status: 'EXPIRED', finishedAt: new Date() },
       });
-      return this.findOpen(userId, subjectId);
+      return this.findOpen(userId, subjectId, db);
     }
     return open;
   }

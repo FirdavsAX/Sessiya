@@ -3,6 +3,8 @@ import { DuelService } from './duel.service.js';
 
 /** A little after the deadline, so the tick never runs a hair too early. */
 const SLACK_MS = 50;
+/** After a failed tick (the database was away) the timer tries again this much later. */
+const RETRY_MS = 5_000;
 
 /**
  * One in-memory timeout per open Duel, set to its next deadline (invitation,
@@ -16,16 +18,23 @@ const SLACK_MS = 50;
 export class DuelTimers implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(DuelTimers.name);
   private readonly timers = new Map<string, NodeJS.Timeout>();
+  /** Set at shutdown: a schedule still waiting for the database sets no new timer. */
+  private stopped = false;
 
   constructor(private readonly duels: DuelService) {
-    duels.onChange((duelId) => void this.schedule(duelId));
+    duels.onChange((duelId, changes) => {
+      // These two move no deadline
+      if (this.timers.has(duelId) && changes.every((c) => c === 'answer-accepted' || c === 'ready-updated')) return;
+      void this.schedule(duelId);
+    });
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    for (const id of await this.duels.openDuelIds()) await this.schedule(id);
+    await Promise.all((await this.duels.openDuelIds()).map((id) => this.schedule(id)));
   }
 
   onModuleDestroy(): void {
+    this.stopped = true;
     for (const t of this.timers.values()) clearTimeout(t);
     this.timers.clear();
   }
@@ -33,25 +42,35 @@ export class DuelTimers implements OnApplicationBootstrap, OnModuleDestroy {
   async schedule(duelId: string): Promise<void> {
     try {
       const at = await this.duels.nextDeadline(duelId);
-      clearTimeout(this.timers.get(duelId));
-      this.timers.delete(duelId);
-      if (!at) return;
-      const timer = setTimeout(() => void this.fire(duelId), Math.max(0, at.getTime() - Date.now()) + SLACK_MS);
-      timer.unref();
-      this.timers.set(duelId, timer);
+      if (at) this.set(duelId, Math.max(0, at.getTime() - Date.now()) + SLACK_MS);
+      else this.clear(duelId);
     } catch (e) {
       this.logger.error(`Could not schedule duel ${duelId}`, e as Error);
+      if (!this.timers.has(duelId)) this.set(duelId, RETRY_MS);
     }
+  }
+
+  private clear(duelId: string): void {
+    clearTimeout(this.timers.get(duelId));
+    this.timers.delete(duelId);
+  }
+
+  private set(duelId: string, delayMs: number): void {
+    this.clear(duelId);
+    if (this.stopped) return;
+    const timer = setTimeout(() => void this.fire(duelId), delayMs);
+    timer.unref();
+    this.timers.set(duelId, timer);
   }
 
   private async fire(duelId: string): Promise<void> {
     this.timers.delete(duelId);
     try {
-      // A change re-schedules through onChange; schedule anyway in case nothing was due yet.
-      await this.duels.tick(duelId);
-      if (!this.timers.has(duelId)) await this.schedule(duelId);
+      // A change re-schedules through onChange; without one, nothing was due yet.
+      if (!(await this.duels.tick(duelId))) await this.schedule(duelId);
     } catch (e) {
       this.logger.error(`Duel ${duelId} tick failed`, e as Error);
+      this.set(duelId, RETRY_MS);
     }
   }
 }

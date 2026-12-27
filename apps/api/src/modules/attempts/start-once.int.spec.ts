@@ -63,6 +63,29 @@ describe.skipIf(!url)('parallel starts (database)', () => {
     expect(await open(user.id, subject.id, 'SHADOW')).toBe(1);
   });
 
+  /**
+   * More students at once than the API has database connections (10): each
+   * start holds one connection and must not need a second, or all of them wait
+   * for each other until they time out.
+   */
+  it('lets a whole class start at the same moment', async () => {
+    const { subject } = await setup();
+    const students = await Promise.all(Array.from({ length: 25 }, () => db.user()));
+    await db.prisma.subjectAccess.createMany({
+      data: students.map((u) => ({ userId: u.id, subjectId: subject.id, source: 'ADMIN_GRANT' as const })),
+    });
+    const started = async (start: (userId: string) => Promise<{ id: string }>) =>
+      new Set((await Promise.all(students.map((u) => start(u.id)))).map((r) => r.id)).size;
+
+    expect(await started((id) => exam.start(id, subject.id))).toBe(25);
+    expect(await started((id) => endless.start(id, subject.id))).toBe(25);
+    for (const u of students) {
+      const p = await practice.start(u.id, subject.id, { count: 10, random: false, instantFeedback: true });
+      await attempts.finish(u.id, p.id, { answers: [] });
+    }
+    expect(await started((id) => shadow.start(id, subject.id))).toBe(25);
+  }, 15_000);
+
   it('does not hold different students back from each other', async () => {
     const { user, subject } = await setup();
     const other = await db.user();

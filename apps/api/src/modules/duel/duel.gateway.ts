@@ -35,6 +35,8 @@ const room = (duelId: string) => `duel:${duelId}`;
 @WebSocketGateway({ namespace: '/duel' })
 export class DuelGateway implements OnGatewayInit {
   private readonly logger = new Logger(DuelGateway.name);
+  /** Changes not sent yet, by Duel; an entry exists while its broadcast runs. */
+  private readonly unsent = new Map<string, DuelChange[]>();
   @WebSocketServer() private server!: Namespace;
 
   constructor(
@@ -98,18 +100,40 @@ export class DuelGateway implements OnGatewayInit {
     return false;
   }
 
+  /**
+   * One broadcast at a time per Duel, so states leave in the order they were
+   * read. Changes that come meanwhile go out together with the next state.
+   */
   private async broadcast(duelId: string, changes: DuelChange[]): Promise<void> {
+    if (changes.every((c) => c === 'created')) return;
+    const running = this.unsent.get(duelId);
+    if (running) {
+      running.push(...changes);
+      return;
+    }
+    const queue = [...changes];
+    this.unsent.set(duelId, queue);
+    try {
+      while (queue.length) await this.send(duelId, queue.splice(0));
+    } finally {
+      this.unsent.delete(duelId);
+    }
+  }
+
+  private async send(duelId: string, changes: DuelChange[]): Promise<void> {
     // An accepted answer reaches the opponent only as `current.opponentAnswered`
     // in their own state, never the answer itself.
-    if (changes.every((c) => c === 'created')) return;
     try {
       const sockets = await this.server.in(room(duelId)).fetchSockets();
       if (!sockets.length) return;
-      const views = await this.duels.viewsForPlayers(duelId);
-      for (const s of sockets) {
+      const [views, signedIn] = await Promise.all([
+        this.duels.viewsForPlayers(duelId),
+        Promise.all(sockets.map((s) => this.stillSignedIn(s))),
+      ]);
+      sockets.forEach((s, i) => {
         const state = views.get(s.data.userId as string);
-        if (state && (await this.stillSignedIn(s))) s.emit('duel:state', { changes, state } satisfies DuelStateEvent);
-      }
+        if (state && signedIn[i]) s.emit('duel:state', { changes, state } satisfies DuelStateEvent);
+      });
     } catch (e) {
       this.logger.error(`Broadcast for duel ${duelId} failed`, e as Error);
     }
