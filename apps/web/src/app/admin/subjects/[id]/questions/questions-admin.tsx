@@ -7,6 +7,7 @@ import {
   formatDate,
   type AdminQuestion,
   type QuestionPage,
+  type QuestionRef,
   type QuestionStatus,
   type SubjectDetail,
 } from "@/lib/admin";
@@ -15,6 +16,7 @@ import { isPlacement } from "@/lib/placement";
 import { MarkedPicture, QuestionPicture } from "../../../../question-picture";
 import { QuestionText } from "../../../../question-text";
 import { questionLine } from "@/lib/question-text";
+import { BulkBar, type Selection } from "./bulk-bar";
 import { HotspotForm } from "./hotspot-form";
 import { Field } from "../../../universities/universities-admin";
 import styles from "../../../admin.module.css";
@@ -47,6 +49,9 @@ export default function QuestionsAdmin({
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [adding, setAdding] = useState(false);
+  // Ticked questions, on any page and across searches; another status clears them
+  const [selected, setSelected] = useState<Selection>(new Map());
+  const [selecting, setSelecting] = useState(false);
 
   useEffect(() => {
     void adminApi<SubjectDetail>(`/subjects/${id}`).then((r) => {
@@ -85,6 +90,39 @@ export default function QuestionsAdmin({
       setPage(1);
     };
 
+  const query = () => {
+    const p = new URLSearchParams();
+    if (q.trim()) p.set("q", q.trim());
+    if (status) p.set("status", status);
+    return p;
+  };
+  const changeStatus = (v: "" | QuestionStatus) => {
+    filter(setStatus)(v);
+    setSelected(new Map());
+  };
+  const toggle = (x: QuestionRef, on: boolean) =>
+    setSelected((old) => {
+      const next = new Map(old);
+      if (on) next.set(x.id, x.status);
+      else next.delete(x.id);
+      return next;
+    });
+
+  /** Ticks everything the filter matches, on every page. */
+  async function selectAll() {
+    setSelecting(true);
+    const r = await adminApi<QuestionRef[]>(
+      `/subjects/${id}/questions/ids?${query().toString()}`,
+    );
+    setSelecting(false);
+    if (!r.ok) return setError(r.error);
+    setSelected((old) => new Map([...old, ...r.data.map((x) => [x.id, x.status] as const)]));
+  }
+
+  const onPage = data?.items.filter((x) => selected.has(x.id)).length ?? 0;
+  const allSelected =
+    !!data && data.total > 0 && onPage === data.items.length && selected.size >= data.total;
+
   return (
     <>
       <div className={styles.header}>
@@ -118,7 +156,7 @@ export default function QuestionsAdmin({
             className={styles.input}
             value={status}
             onChange={(e) =>
-              filter(setStatus)(e.target.value as "" | QuestionStatus)
+              changeStatus(e.target.value as "" | QuestionStatus)
             }
           >
             <option value="PUBLISHED">Nashr qilingan</option>
@@ -127,8 +165,6 @@ export default function QuestionsAdmin({
           </select>
         </Field>
       </div>
-
-      <ArchiveAll subjectId={id} onDone={() => filter(setReload)(reload + 1)} />
 
       {adding ? (
         <section className={styles.card}>
@@ -166,11 +202,33 @@ export default function QuestionsAdmin({
               </>
             )}
           </p>
+          {data.total > 0 && (
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                className={styles.selectBox}
+                checked={allSelected}
+                disabled={selecting}
+                ref={(el) => {
+                  if (el) el.indeterminate = selected.size > 0 && !allSelected;
+                }}
+                onChange={() =>
+                  allSelected ? setSelected(new Map()) : void selectAll()
+                }
+              />
+              Hammasini tanlash ({data.total})
+            </label>
+          )}
           {data.items.map((item) => (
             <QuestionItem
               key={item.id}
               question={item}
-              onChange={() => setReload((n) => n + 1)}
+              selected={selected.has(item.id)}
+              onSelect={(on) => toggle(item, on)}
+              onChange={() => {
+                toggle(item, false);
+                setReload((n) => n + 1);
+              }}
             />
           ))}
           {pages > 1 && (
@@ -196,104 +254,30 @@ export default function QuestionsAdmin({
           )}
         </section>
       )}
-    </>
-  );
-}
-
-/** Archives every published question of the subject, whatever the search shows. */
-function ArchiveAll({
-  subjectId,
-  onDone,
-}: {
-  subjectId: string;
-  onDone: () => void;
-}) {
-  // Published questions in the whole subject, read when the confirm opens
-  const [count, setCount] = useState<number | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  async function ask() {
-    setBusy(true);
-    setMessage(null);
-    setError(null);
-    const r = await adminApi<QuestionPage>(
-      `/subjects/${subjectId}/questions?status=PUBLISHED`,
-    );
-    setBusy(false);
-    if (!r.ok) return setError(r.error);
-    if (r.data.total === 0) return setMessage("Nashr qilingan savol yo'q");
-    setCount(r.data.total);
-  }
-
-  async function archiveAll() {
-    setBusy(true);
-    setError(null);
-    const r = await adminApi<{ archived: number }>(
-      `/subjects/${subjectId}/questions/archive-all`,
-      "POST",
-    );
-    setBusy(false);
-    if (!r.ok)
-      return setError(
-        r.status === 409 ? "Fan arxivda, savollari o'zgarmaydi" : r.error,
-      );
-    setCount(null);
-    setMessage(`${r.data.archived} ta savol arxivga o'tkazildi`);
-    onDone();
-  }
-
-  return (
-    <>
-      {count !== null && (
-        <p className={styles.error}>
-          Fandagi barcha {count} ta savol arxivga o&apos;tkazilsinmi?
-          Talabalarga boshqa chiqmaydi. Tiklash faqat bittalab.
-        </p>
-      )}
-      {message && <p className={styles.muted}>{message}</p>}
-      {error && <p className={styles.error}>{error}</p>}
-      <div className={styles.actions}>
-        {count === null ? (
-          <button
-            type="button"
-            className={styles.dangerText}
-            disabled={busy}
-            onClick={() => void ask()}
-          >
-            Barchasini arxivlash
-          </button>
-        ) : (
-          <>
-            <button
-              type="button"
-              className={styles.buttonDanger}
-              disabled={busy}
-              onClick={() => void archiveAll()}
-            >
-              Ha, barchasini arxivga
-            </button>
-            <button
-              type="button"
-              className={styles.ghost}
-              disabled={busy}
-              onClick={() => setCount(null)}
-            >
-              Yo&apos;q
-            </button>
-          </>
-        )}
-      </div>
+      <BulkBar
+        subjectId={id}
+        selected={selected}
+        onClear={() => setSelected(new Map())}
+        onDone={() => {
+          setSelected(new Map());
+          setPage(1);
+          setReload((n) => n + 1);
+        }}
+        onOpenArchive={() => changeStatus("ARCHIVED")}
+      />
     </>
   );
 }
 
 function QuestionItem({
   question: x,
+  selected,
+  onSelect,
   onChange,
 }: {
   question: AdminQuestion;
+  selected: boolean;
+  onSelect: (on: boolean) => void;
   onChange: () => void;
 }) {
   const [mode, setMode] = useState<"view" | "fix" | "archive" | "delete">(
@@ -329,6 +313,13 @@ function QuestionItem({
   return (
     <div className={styles.question}>
       <div className={styles.questionHead}>
+        <input
+          type="checkbox"
+          className={styles.selectBox}
+          aria-label={`#${x.position} savolni tanlash`}
+          checked={selected}
+          onChange={(e) => onSelect(e.target.checked)}
+        />
         <span className={styles.number}>#{x.position}</span>
         <p className={styles.questionText}>{questionLine(x.text)}</p>
         {x.type !== "SINGLE_CHOICE" && (

@@ -1157,3 +1157,52 @@ a.menuItem:hover,
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Ticked questions: the bar stays in view while the list scrolls */
+.selectBox {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  align-self: center;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.bulkBar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.bulkActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.bulkActions .button,
+.bulkActions .buttonDanger {
+  height: 34px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+.bulkActions .dangerText {
+  padding: 0 8px;
+  font-size: 13px;
+}

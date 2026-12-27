@@ -7,6 +7,7 @@ import { SHADOW_USABLE } from '../attempts/attempts.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
 import { QuestionImportService } from '../questions/question-import.service.js';
 import { QuestionsAdminService } from '../questions/questions-admin.service.js';
+import { QuestionsBulkService } from '../questions/questions-bulk.service.js';
 import { AcademicAdminService } from './academic-admin.service.js';
 import { SubjectsAdminService } from './subjects-admin.service.js';
 
@@ -16,6 +17,7 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
   let db: DbFixture;
   let subjects: SubjectsAdminService;
   let questions: QuestionsAdminService;
+  let bulk: QuestionsBulkService;
   let access: AccessService;
   let catalog: CatalogService;
   let codes: CodesService;
@@ -25,6 +27,7 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
     db = new DbFixture(url!);
     subjects = new SubjectsAdminService(db.prisma);
     questions = new QuestionsAdminService(db.prisma, testImages(db.prisma), new QuestionImportService(db.prisma, testImages(db.prisma)));
+    bulk = new QuestionsBulkService(db.prisma);
     access = new AccessService(db.prisma);
     catalog = new CatalogService(db.prisma, access);
     codes = new CodesService(db.prisma);
@@ -165,31 +168,57 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
     );
   });
 
-  it('archives all live questions of one subject at once, each in the journal', async () => {
-    const admin = await db.user('ADMIN', 'Admin');
+  it('many selected questions: archive, restore and delete, skipping what does not apply', async () => {
+    const [admin, student] = await Promise.all([db.user('ADMIN', 'Admin'), db.user()]);
     const [subject, other] = [await db.subject('Anatomiya'), await db.subject('Boshqa')];
-    const live = [await db.question(subject.id, 1, [true, false]), await db.question(subject.id, 2, [true, false])];
-    await db.prisma.question.update({ where: { id: live[0].id }, data: { isSample: true } });
-    const old = await db.question(subject.id, 3, [true, false]);
-    await questions.archive(old.id, admin.id);
-    const untouched = await db.question(other.id, 1, [true, false]);
+    const [q1, q2, q3] = [
+      await db.question(subject.id, 1, [true, false]),
+      await db.question(subject.id, 2, [true, false]),
+      await db.question(subject.id, 3, [true, false]),
+    ];
+    const foreign = await db.question(other.id, 1, [true, false]);
+    const attempt = await attemptWith(student.id, subject.id, q2.id, q2.options.map((o) => o.id));
+    const ids = [q1.id, q2.id, q3.id, foreign.id];
+    const run = (action: 'ARCHIVE' | 'RESTORE' | 'DELETE', list = ids) => bulk.run(subject.id, { action, ids: list }, admin.id);
 
-    expect(await questions.archiveAll(subject.id, admin.id)).toEqual({ archived: 2 });
-    const rows = await db.prisma.question.findMany({ where: { subjectId: subject.id } });
-    expect(rows.map((r) => [r.status, r.isSample, r.deletedAt])).toEqual(Array(3).fill(['ARCHIVED', false, null]));
-    expect(await questions.get(untouched.id)).toMatchObject({ status: 'PUBLISHED' });
-    const log = await db.prisma.adminAction.findMany({ where: { adminId: admin.id, action: 'ARCHIVE_QUESTION' } });
-    expect(log.map((l) => l.targetId).sort()).toEqual([...live, old].map((q) => q.id).sort());
+    expect((await questions.listIds(subject.id, { status: 'PUBLISHED' })).map((q) => q.id).sort()).toEqual([q1.id, q2.id, q3.id].sort());
+    // Delete is only for archived ones; another subject's question is never touched
+    expect(await run('DELETE')).toEqual({ done: 0, skipped: 4 });
+    expect(await run('ARCHIVE')).toEqual({ done: 3, skipped: 1 });
+    expect(await run('ARCHIVE')).toEqual({ done: 0, skipped: 4 });
+    expect(await questions.get(foreign.id)).toMatchObject({ status: 'PUBLISHED' });
+    expect(await questions.listIds(subject.id, { status: 'PUBLISHED' })).toEqual([]);
 
-    // Nothing left: no error, no journal rows. Each one can still be restored
-    expect(await questions.archiveAll(subject.id, admin.id)).toEqual({ archived: 0 });
-    expect(await db.prisma.adminAction.count({ where: { adminId: admin.id } })).toBe(3);
-    expect(await questions.restore(live[0].id, admin.id)).toMatchObject({ status: 'PUBLISHED' });
+    // Number 1 is taken by a new live question; of two archived with number 3 one comes back
+    await db.question(subject.id, 1, [true, false]);
+    const twin = await db.question(subject.id, 3, [true, false]);
+    await questions.archive(twin.id, admin.id);
+    expect(await run('RESTORE', [...ids, twin.id])).toEqual({ done: 2, skipped: 3 });
+    expect(await questions.get(twin.id)).toMatchObject({ status: 'PUBLISHED' });
+    expect(await questions.get(q3.id)).toMatchObject({ status: 'ARCHIVED' });
+
+    // The unused ones are removed, the one in an attempt is only hidden; the collection closes its gap
+    const collection = await db.prisma.collection.create({
+      data: { subjectId: subject.id, title: 'T', purposes: ['PREPARATION'], createdById: admin.id },
+    });
+    await db.prisma.collectionQuestion.createMany({
+      data: [q1.id, q2.id, twin.id].map((questionId, i) => ({ collectionId: collection.id, questionId, position: i + 1, addedById: admin.id })),
+    });
+    await run('ARCHIVE', [q2.id]);
+    expect(await run('DELETE', [q1.id, q2.id, q3.id, twin.id])).toEqual({ done: 3, skipped: 1 });
+    expect(await db.prisma.question.count({ where: { id: { in: [q1.id, q3.id] } } })).toBe(0);
+    expect((await db.prisma.question.findUniqueOrThrow({ where: { id: q2.id } })).deletedAt).not.toBeNull();
+    expect(await db.prisma.attemptQuestion.count({ where: { attemptId: attempt.id, questionId: q2.id } })).toBe(1);
+    expect(await db.prisma.collectionQuestion.findMany({ where: { collectionId: collection.id }, select: { questionId: true, position: true } })).toEqual([
+      { questionId: twin.id, position: 1 },
+    ]);
+    const journal = await db.prisma.adminAction.groupBy({ by: ['action'], where: { adminId: admin.id }, _count: true, orderBy: { action: 'asc' } });
+    expect(Object.fromEntries(journal.map((j) => [j.action, j._count]))).toEqual({ ARCHIVE_QUESTION: 5, RESTORE_QUESTION: 2, DELETE_QUESTION: 3 });
 
     // An archived subject is read-only; a missing one is 404
     await subjects.archive(subject.id, admin.id);
-    await expect(questions.archiveAll(subject.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
-    await expect(questions.archiveAll(admin.id, admin.id)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(run('ARCHIVE')).rejects.toBeInstanceOf(ConflictException);
+    await expect(bulk.run(admin.id, { action: 'DELETE', ids }, admin.id)).rejects.toBeInstanceOf(NotFoundException);
   });
 
   it('does not restore a question a fix replaced, nor over a live one with its number', async () => {
