@@ -1,4 +1,6 @@
 // Duel rules that need no database (#63, docs/10). Times are server times.
+import type { QuestionType } from '../../generated/prisma/client.js';
+
 
 export const DUEL_QUESTION_COUNT = 25;
 export const INVITE_TTL_MS = 10 * 60 * 1000;
@@ -41,7 +43,7 @@ export function tally(answers: { isCorrect: boolean; responseMs: number }[]): Pl
  * (`required`; 1 for a single-choice question). Both players see `required`
  * as the question's `correctCount`, so the rule is the same for both.
  */
-export function selectionError(selected: string[], shown: string[], type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE', required: number): string | null {
+export function selectionError(selected: string[], shown: string[], type: QuestionType, required: number): string | null {
   if (selected.length === 0) return 'Choose an answer';
   if (new Set(selected).size !== selected.length) return 'An option is repeated';
   const allowed = new Set(shown);

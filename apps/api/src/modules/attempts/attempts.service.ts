@@ -1,12 +1,12 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
 import { z } from 'zod';
-import type { Prisma } from '../../generated/prisma/client.js';
+import type { Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
 import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
-import { checkSelection } from './answer-check.js';
+import { asAreas, asPoint, checkAnswer, correctCountOf, isAnswered, pointSchema, type AnswerKey, type Area, type Point } from './hotspot.js';
 
 /**
  * Questions a Shadow may repeat: live ones, and ones a fix replaced since
@@ -30,6 +30,8 @@ export const finishSchema = z.object({
       z.object({
         questionId: z.uuid(),
         selectedOptionIds: z.array(z.uuid()).max(10),
+        /** HOTSPOT only: where the marker is (D141) */
+        point: pointSchema.nullish(),
       }),
     )
     // Endless sends every answer in order, repeats included (D99)
@@ -66,17 +68,21 @@ export interface AttemptQuestionView {
   questionId: string;
   /** The question's permanent number in the subject (D70) */
   number: number;
-  type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
+  type: QuestionType;
   text: string;
   image: ImageView | null;
   /** How many options to pick */
   correctCount: number;
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
+  /** HOTSPOT only: where the marker was put (D141) */
+  selectedPoint: Point | null;
   /** Shadow only: what the student chose in the attempt it repeats; a reminder, never preselected (D100) */
-  original?: { selectedOptionIds: string[] };
+  original?: { selectedOptionIds: string[]; selectedPoint: Point | null };
   /** Practice with instant feedback only: the answer key, checked in the browser (D96, D98). Never in an exam or a Shadow (D100) */
   correctOptionIds?: string[];
+  /** HOTSPOT: the areas, under the same rule as correctOptionIds (D141) */
+  correctAreas?: Area[] | null;
   explanation?: string | null;
 }
 
@@ -117,6 +123,8 @@ export interface AttemptResult {
     number: number;
     selectedOptionIds: string[];
     correctOptionIds: string[];
+    selectedPoint: Point | null;
+    correctAreas: Area[] | null;
     score: number | null;
     isFullyCorrect: boolean | null;
     explanation: string | null;
@@ -299,14 +307,15 @@ export class AttemptsService {
           type: aq.question.type,
           text: aq.question.text,
           image: this.images.view(aq.question.image),
-          correctCount: aq.question.options.filter((o) => o.isCorrect).length,
+          correctCount: correctCountOf(keyOf(aq)),
           options: aq.optionOrder.map((id) => ({ id, text: options.get(id)!.text })),
           // A Shadow starts with nothing chosen, like a Practice (D100)
           selectedOptionIds: aq.selectedOptionIds,
+          selectedPoint: asPoint(aq.selectedPoint),
           ...(withKey
-            ? { correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id), explanation: aq.question.explanation }
+            ? { correctOptionIds: keyOf(aq).correctOptionIds, correctAreas: asAreas(aq.question.hotspotAreas), explanation: aq.question.explanation }
             : {}),
-          ...(source ? { original: { selectedOptionIds: source.get(aq.questionId) ?? [] } } : {}),
+          ...(source ? { original: source.get(aq.questionId) ?? { selectedOptionIds: [], selectedPoint: null } } : {}),
         };
       }),
     };
@@ -399,22 +408,17 @@ export class AttemptsService {
    */
   private async finishEndless(a: AttemptRow, input: Finish): Promise<void> {
     // Only questions served in this run can be answered (D116)
-    const byId = new Map(a.questions.map((aq) => [aq.questionId, aq.question]));
+    const byId = new Map(a.questions.map((aq) => [aq.questionId, aq]));
     const solved = new Set<string>();
     const results: boolean[] = [];
     for (const ans of input.answers) {
-      const q = byId.get(ans.questionId);
-      if (!q) throw new BadRequestException('Question was not served in this Endless');
-      if (solved.has(q.id)) throw new BadRequestException('A correctly answered question came again');
-      const shown = new Set(q.options.map((o) => o.id));
-      const correct = new Set(q.options.filter((o) => o.isCorrect).map((o) => o.id));
-      const sel = ans.selectedOptionIds;
-      if (sel.length === 0 || new Set(sel).size !== sel.length || sel.some((id) => !shown.has(id))) {
-        throw new BadRequestException('Invalid options');
-      }
-      if (sel.length > correct.size) throw new BadRequestException('Too many options selected');
-      const ok = sel.length === correct.size && sel.every((id) => correct.has(id));
-      if (ok) solved.add(q.id);
+      const aq = byId.get(ans.questionId);
+      if (!aq) throw new BadRequestException('Question was not served in this Endless');
+      if (solved.has(aq.questionId)) throw new BadRequestException('A correctly answered question came again');
+      if (!isAnswered(ans)) throw new BadRequestException('Invalid options');
+      const key = keyOf(aq);
+      const ok = checkAnswer(key, ans) === correctCountOf(key);
+      if (ok) solved.add(aq.questionId);
       results.push(ok);
     }
     await this.prisma.$transaction([
@@ -434,20 +438,14 @@ export class AttemptsService {
   }
 
   /** Shadow: what was chosen in the attempt it repeats, by question. Only read; no times (D100). */
-  private async sourceAnswers(a: AttemptRow): Promise<Map<string, string[]> | null> {
+  private async sourceAnswers(a: AttemptRow): Promise<Map<string, NonNullable<AttemptQuestionView['original']>> | null> {
     if (a.mode !== 'SHADOW') return null;
     if (!a.sourceAttemptId) return new Map();
     const rows = await this.prisma.attemptQuestion.findMany({
       where: { attemptId: a.sourceAttemptId },
-      select: { questionId: true, selectedOptionIds: true },
+      select: { questionId: true, selectedOptionIds: true, selectedPoint: true },
     });
-    return new Map(rows.map((r) => [r.questionId, r.selectedOptionIds]));
-  }
-
-  /** Number of correct options picked. Rejects foreign options, duplicates and picks above the correct count (D27). */
-  private validate(aq: Pick<AttemptRow['questions'][number], 'optionOrder' | 'question'>, selected: string[]): number {
-    const correct = aq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
-    return checkSelection(aq.optionOrder, correct, selected);
+    return new Map(rows.map((r) => [r.questionId, { selectedOptionIds: r.selectedOptionIds, selectedPoint: asPoint(r.selectedPoint) }]));
   }
 
   /**
@@ -481,10 +479,8 @@ export class AttemptsService {
       : scoreSession(
       a.questions.map((aq) => {
         const ans = given.get(aq.questionId);
-        return {
-          correctCount: aq.question.options.filter((o) => o.isCorrect).length,
-          foundCorrect: ans ? this.validate(aq, ans.selectedOptionIds) : 0,
-        };
+        const key = keyOf(aq);
+        return { correctCount: correctCountOf(key), foundCorrect: ans ? checkAnswer(key, ans) : 0 };
       }),
       {
         totalPoints: config.totalPoints,
@@ -512,6 +508,7 @@ export class AttemptsService {
         return {
           id: aq.id,
           sel: ans?.selectedOptionIds ?? [],
+          point: ans?.point ?? null,
           score: scored?.questions[i]!.score ?? null,
           ok: scored?.questions[i]!.isFullyCorrect ?? null,
         };
@@ -519,9 +516,10 @@ export class AttemptsService {
       await tx.$executeRaw`
         UPDATE attempt_questions aq SET
           selected_option_ids = ARRAY(SELECT jsonb_array_elements_text(r.sel))::uuid[],
+          selected_point = r.point,
           score = r.score,
           is_fully_correct = r.ok
-        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, sel jsonb, score numeric, ok boolean)
+        FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(id uuid, sel jsonb, point jsonb, score numeric, ok boolean)
         WHERE aq.id = r.id AND aq.attempt_id = ${a.id}::uuid`;
     }, { timeout: 15_000 });
     return this.result(await this.load(userId, attemptId));
@@ -575,7 +573,9 @@ export class AttemptsService {
         questionId: aq.questionId,
         number: aq.question.position,
         selectedOptionIds: aq.selectedOptionIds,
-        correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
+        correctOptionIds: keyOf(aq).correctOptionIds,
+        selectedPoint: asPoint(aq.selectedPoint),
+        correctAreas: asAreas(aq.question.hotspotAreas),
         score: aq.score === null ? null : Number(aq.score),
         isFullyCorrect: aq.isFullyCorrect,
         explanation: aq.question.explanation,
@@ -600,6 +600,15 @@ export class AttemptsService {
   }
 }
 
+/** The live key of a question in an attempt; a published question never changes (D53). */
+function keyOf(aq: Pick<AttemptRow['questions'][number], 'optionOrder' | 'question'>): AnswerKey & { correctOptionIds: string[] } {
+  return {
+    optionIds: aq.optionOrder,
+    correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
+    areas: asAreas(aq.question.hotspotAreas),
+  };
+}
+
 /** An Endless question as the browser gets it: options in the served order, with the key (D99, D116). */
 function endlessQuestionView(aq: AttemptRow['questions'][number], images: ImagesService): AttemptQuestionView {
   const options = new Map(aq.question.options.map((o) => [o.id, o]));
@@ -610,13 +619,15 @@ function endlessQuestionView(aq: AttemptRow['questions'][number], images: Images
     type: aq.question.type,
     text: aq.question.text,
     image: images.view(aq.question.image),
-    correctCount: aq.question.options.filter((o) => o.isCorrect).length,
+    correctCount: correctCountOf(keyOf(aq)),
     options: aq.optionOrder.flatMap((id) => {
       const o = options.get(id);
       return o ? [{ id, text: o.text }] : [];
     }),
     selectedOptionIds: [],
-    correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
+    selectedPoint: null,
+    correctOptionIds: keyOf(aq).correctOptionIds,
+    correctAreas: asAreas(aq.question.hotspotAreas),
     explanation: aq.question.explanation,
   };
 }

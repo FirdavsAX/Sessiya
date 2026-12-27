@@ -24,10 +24,12 @@ import {
   type UploadedImport,
 } from "./question-import.service.js";
 import {
+  createHotspotSchema,
   fixQuestionSchema,
   listQuestionsSchema,
   QuestionsAdminService,
   type AdminQuestion,
+  type CreateHotspot,
   type DeletedQuestion,
   type FixQuestion,
   type ListQuestions,
@@ -131,6 +133,16 @@ export class QuestionsAdminController {
     @Query({ schema: listQuestionsSchema }) query: ListQuestions,
   ): Promise<QuestionPage> {
     return this.questions.list(subjectId, query);
+  }
+
+  /** One question answered on its picture (D141); the picture is uploaded first. */
+  @Post("subjects/:id/questions/hotspot")
+  createHotspot(
+    @CurrentAuth() auth: AuthContext,
+    @Param("id", ParseUUIDPipe) subjectId: string,
+    @Body({ schema: createHotspotSchema }) body: CreateHotspot,
+  ): Promise<AdminQuestion> {
+    return this.questions.createHotspot(subjectId, body, auth.user.id);
   }
 
   @Get("questions/:id")

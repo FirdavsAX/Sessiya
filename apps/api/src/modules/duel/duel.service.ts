@@ -216,7 +216,8 @@ export class DuelService {
     if (!where || !(await this.prisma.subject.count({ where: { AND: [where, { id: subjectId }] } }))) {
       throw new ForbiddenException('Duel faqat o‘z universitetingiz yoki maktabingizdagi olingan fandan ochiladi');
     }
-    const published = await this.prisma.question.count({ where: { subjectId, status: 'PUBLISHED' } });
+    // Dragging a marker is not an equal race on a phone and a computer, so a Duel has no HOTSPOT questions (D141)
+    const published = await this.prisma.question.count({ where: { subjectId, status: 'PUBLISHED', type: { not: 'HOTSPOT' } } });
     if (published < DUEL_QUESTION_COUNT) throw new BadRequestException('Duel uchun fanda kamida 25 ta savol kerak');
     const duel = await this.prisma.duel.create({
       data: {
@@ -551,7 +552,7 @@ export class DuelService {
   /** Fixes 25 random published questions with one option order for both players and starts question 1. */
   private async start(tx: Tx, duelId: string, subjectId: string, now: Date): Promise<DuelChange[]> {
     const picked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM questions WHERE subject_id = ${subjectId}::uuid AND status = 'PUBLISHED'
+      SELECT id FROM questions WHERE subject_id = ${subjectId}::uuid AND status = 'PUBLISHED' AND type <> 'HOTSPOT'
       ORDER BY random() LIMIT ${DUEL_QUESTION_COUNT}`;
     if (picked.length < DUEL_QUESTION_COUNT) {
       await this.cancel(tx, duelId, 'NOT_ENOUGH_QUESTIONS', now);

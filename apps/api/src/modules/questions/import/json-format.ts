@@ -8,6 +8,7 @@ import {
   type ParsedQuestion,
 } from "./parsed-question.js";
 
+import { areasSchema } from "../../attempts/hotspot.js";
 import { fromExport } from "./export-format.js";
 
 export const JSON_FORMAT = "sessiya.questions.v1";
@@ -15,12 +16,14 @@ export const JSON_FORMAT = "sessiya.questions.v1";
 const questionSchema = z.object({
   id: z.string().trim().max(100).nullish(),
   topic: z.string().nullish(),
-  type: z.enum(["SINGLE_CHOICE", "MULTIPLE_CHOICE"]).nullish(),
+  type: z.enum(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "HOTSPOT"]).nullish(),
   text: z.string(),
   /** Name of the image inside the file's set, e.g. images/img_001.jpg (D140) */
   image: z.string().nullish(),
   explanation: z.string().nullish(),
-  options: z.array(z.object({ text: z.string(), correct: z.boolean() })),
+  options: z.array(z.object({ text: z.string(), correct: z.boolean() })).default([]),
+  /** The right places on the image, in percent of it (D141) */
+  hotspot: z.object({ areas: areasSchema }).nullish(),
 });
 
 /** Fields of the v1 format that are not stored yet (D69). */
@@ -106,6 +109,7 @@ function readItems(
       text: q.text,
       explanation: q.explanation ?? null,
       options: q.options,
+      areas: q.hotspot?.areas,
       image,
       sourceId: q.id || null,
     });
@@ -113,7 +117,7 @@ function readItems(
     if (q.type && q.type !== r.question.type) {
       return errors.push({
         at,
-        message: `"type" ${q.type}, lekin to'g'ri javoblar soni boshqa turni bildiradi`,
+        message: `"type" ${q.type}, lekin savolning javobi boshqa turni bildiradi`,
       });
     }
     questions.push(r.question);

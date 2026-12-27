@@ -1,3 +1,4 @@
+import { correctCountOf, hits, type Area, type Point } from '../attempts/hotspot.js';
 import { scoreSession } from '../attempts/scoring.js';
 import { judge, type GradingPolicy } from './grading-policy.js';
 
@@ -18,6 +19,9 @@ export interface GradableQuestion {
   correctOptionIds: readonly string[];
   /** The saved answer; empty when unanswered */
   selectedOptionIds: readonly string[];
+  /** HOTSPOT only (D141): the frozen areas, and where the marker was put */
+  correctAreas?: readonly Area[] | null;
+  selectedPoint?: Point | null;
 }
 
 export interface GradedQuestion {
@@ -50,6 +54,7 @@ export interface AssessmentGrade {
  * here they can only come from bad data, and grading must still finish).
  */
 function foundCorrect(q: GradableQuestion): { found: number; answered: boolean } {
+  if (q.correctAreas) return { found: q.selectedPoint && hits(q.selectedPoint, q.correctAreas) ? 1 : 0, answered: !!q.selectedPoint };
   const shown = new Set(q.optionIds);
   const picked = [...new Set(q.selectedOptionIds)].filter((id) => shown.has(id));
   if (picked.length === 0) return { found: 0, answered: false };
@@ -61,7 +66,10 @@ function foundCorrect(q: GradableQuestion): { found: number; answered: boolean }
 export function gradeAssessment(questions: readonly GradableQuestion[], policy: GradingPolicy): AssessmentGrade {
   const picks = questions.map(foundCorrect);
   const session = scoreSession(
-    questions.map((q, i) => ({ correctCount: q.correctOptionIds.length, foundCorrect: picks[i]!.found })),
+    questions.map((q, i) => ({
+      correctCount: correctCountOf({ correctOptionIds: q.correctOptionIds, areas: q.correctAreas ?? null }),
+      foundCorrect: picks[i]!.found,
+    })),
     { totalPoints: policy.totalPoints, questionCount: questions.length },
   );
   const graded = questions.map((q, i) => ({

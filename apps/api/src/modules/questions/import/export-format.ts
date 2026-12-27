@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { areasSchema } from "../../attempts/hotspot.js";
 import type { ImportIssue } from "./parsed-question.js";
 
 const imageRef = z.object({ path: z.string().min(1) });
@@ -14,6 +15,8 @@ const exportedSchema = z.object({
       images: z.array(imageRef).default([]),
     }),
   ),
+  /** Questions answered on the picture (D141) */
+  hotspot: z.object({ areas: areasSchema }).nullish(),
 });
 
 /** The page's own mark on the right answer, copied with its text: it would give the answer away. */
@@ -22,7 +25,7 @@ const MENTIONS_TABLE = /\b(table|jadval)/i;
 
 /**
  * A list of questions exported from a web page (docs/07 §2.3), turned into
- * items of the JSON format. Only choice questions are taken: matching and
+ * items of the JSON format. Only choice and hotspot questions are taken: matching and
  * ordering ones mark every row as correct, so they would read as wrong
  * multiple-choice questions.
  */
@@ -45,7 +48,7 @@ export function fromExport(list: readonly unknown[]): {
         `Maydonlar noto'g'ri: ${parsed.error.issues[0]?.path.join(".") || "savol"}`,
       );
     const q = parsed.data;
-    if (q.answers.length === 0) return fail("Javob variantlari yo'q");
+    if (q.answers.length === 0 && !q.hotspot) return fail("Javob variantlari yo'q");
     // Choices are lettered (A, B); numbered rows are pairs or a sequence
     if (q.answers.some((a) => /^\s*\d/.test(a.key)))
       return fail("Moslashtirish yoki ketma-ketlik savoli hozircha qo'llanmaydi");
@@ -58,6 +61,7 @@ export function fromExport(list: readonly unknown[]): {
       id: q.id,
       text: q.question,
       image: q.images[0]?.path,
+      hotspot: q.hotspot,
       options: q.answers.map((a) => ({
         text: a.text.replace(TICK, ""),
         correct: a.isCorrect,

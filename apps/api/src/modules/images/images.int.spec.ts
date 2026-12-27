@@ -33,7 +33,7 @@ describe.skipIf(!url)("Question images (database)", () => {
     db = new DbFixture(url!);
     images = testImages(db.prisma);
     importer = new QuestionImportService(db.prisma, images);
-    questions = new QuestionsAdminService(db.prisma, images);
+    questions = new QuestionsAdminService(db.prisma, images, importer);
   });
   beforeEach(() => {
     stored.mockClear();

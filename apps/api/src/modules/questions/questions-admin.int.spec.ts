@@ -49,7 +49,7 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
       loadEnv({ NODE_ENV: "test", DATABASE_URL: url }),
     );
     importer = new QuestionImportService(prisma, testImages(prisma));
-    questions = new QuestionsAdminService(prisma, testImages(prisma));
+    questions = new QuestionsAdminService(prisma, testImages(prisma), importer);
     subjects = new SubjectsAdminService(prisma);
     const tag = `q${Date.now()}`;
     adminId = (

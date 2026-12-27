@@ -54,8 +54,8 @@ describe.skipIf(!url)('ShadowService (database)', () => {
     expect(view.questions.map((q) => q.questionId)).toEqual(original.questions.map((q) => q.questionId));
     expect(view.questions.map((q) => q.options.map((o) => o.id))).toEqual(original.questions.map((q) => q.options.map((o) => o.id)));
     expect(view.questions.every((q) => q.selectedOptionIds.length === 0)).toBe(true);
-    expect(view.questions[0]!.original).toEqual({ selectedOptionIds: [p.right] });
-    expect(view.questions[1]!.original).toEqual({ selectedOptionIds: [] });
+    expect(view.questions[0]!.original).toEqual({ selectedOptionIds: [p.right], selectedPoint: null });
+    expect(view.questions[1]!.original).toEqual({ selectedOptionIds: [], selectedPoint: null });
     // starting again continues the same unfinished Shadow
     expect((await shadow.start(user.id, subject.id)).id).toBe(s.id);
   });
@@ -92,7 +92,7 @@ describe.skipIf(!url)('ShadowService (database)', () => {
     expect((await practice.summary(user.id, subject.id)).last?.id).toBe(first.id);
     const view = await attempts.view(user.id, second.id);
     expect(view.questions.map((q) => q.questionId)).toEqual(ids);
-    expect(view.questions[0]!.original).toEqual({ selectedOptionIds: [] });
+    expect(view.questions[0]!.original).toEqual({ selectedOptionIds: [], selectedPoint: null });
     await attempts.finish(user.id, second.id, { answers: [] });
     expect(await db.prisma.testAttempt.count({ where: { id: { in: [p.id, first.id] } } })).toBe(0);
     expect(await practice.summary(user.id, subject.id)).toMatchObject({ attempts: 3, last: { id: second.id } });

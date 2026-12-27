@@ -13,6 +13,8 @@ import {
   imageSelect,
   type ImageView,
 } from "../images/images.service.js";
+import { areasSchema, asAreas, type Area } from "../attempts/hotspot.js";
+import { QuestionImportService } from "./question-import.service.js";
 import { finishQuestion } from "./import/parsed-question.js";
 import { syncSamples } from "./question-samples.js";
 import {
@@ -35,12 +37,23 @@ export const fixQuestionSchema = z.object({
   imageId: z.uuid().nullish(),
   options: z
     .array(z.object({ text: z.string().max(1000), correct: z.boolean() }))
-    .min(2)
-    .max(20),
+    .max(20)
+    .default([]),
+  /** HOTSPOT: the new areas; left out, they stay (D141) */
+  areas: areasSchema.nullish(),
+});
+
+/** A HOTSPOT question made in the admin panel (D141). */
+export const createHotspotSchema = z.object({
+  text: z.string().max(5000),
+  explanation: z.string().max(5000).nullish(),
+  imageId: z.uuid(),
+  areas: areasSchema,
 });
 
 export type ListQuestions = z.infer<typeof listQuestionsSchema>;
 export type FixQuestion = z.infer<typeof fixQuestionSchema>;
+export type CreateHotspot = z.infer<typeof createHotspotSchema>;
 
 const questionSelect = {
   id: true,
@@ -49,6 +62,7 @@ const questionSelect = {
   status: true,
   text: true,
   image: { select: imageSelect },
+  hotspotAreas: true,
   sourceId: true,
   explanation: true,
   isSample: true,
@@ -64,7 +78,9 @@ const questionSelect = {
 } satisfies Prisma.QuestionSelect;
 
 type QuestionRow = Prisma.QuestionGetPayload<{ select: typeof questionSelect }>;
-export type AdminQuestion = Omit<QuestionRow, "image"> & {
+export type AdminQuestion = Omit<QuestionRow, "image" | "hotspotAreas"> & {
+  /** HOTSPOT only (D141) */
+  areas: Area[] | null;
   image: (ImageView & { id: string }) | null;
 };
 
@@ -97,11 +113,13 @@ export class QuestionsAdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly images: ImagesService,
+    private readonly importer: QuestionImportService,
   ) {}
 
-  private view(q: QuestionRow): AdminQuestion {
+  private view({ hotspotAreas, ...q }: QuestionRow): AdminQuestion {
     return {
       ...q,
+      areas: asAreas(hotspotAreas),
       image: q.image && { id: q.image.id, ...this.images.view(q.image) },
     };
   }
@@ -321,6 +339,38 @@ export class QuestionsAdminService {
   }
 
   /**
+   * Publishes one HOTSPOT question at once, through the import: the same
+   * checks, the next free number, the samples (D69, D141). The same question
+   * again is refused.
+   */
+  async createHotspot(subjectId: string, input: CreateHotspot, adminId: string): Promise<AdminQuestion> {
+    await this.prisma.subject
+      .findUniqueOrThrow({ where: { id: subjectId, deletedAt: null }, select: { id: true } })
+      .catch(notFound);
+    const image = await this.prisma.questionImage.findUnique({
+      where: { id: input.imageId },
+      select: { id: true, sha256: true },
+    });
+    if (!image) throw new BadRequestException("Unknown image");
+    const checked = finishQuestion({
+      at: 1,
+      topic: null,
+      text: input.text,
+      explanation: input.explanation ?? null,
+      options: [],
+      areas: input.areas,
+      image,
+    });
+    if ("error" in checked) throw new BadRequestException(checked.error);
+    const { items } = await this.prisma.$transaction((tx) =>
+      this.importer.publishParsed(tx, subjectId, { questions: [checked.question], errors: [], warnings: [] }, { createdById: adminId }),
+    );
+    const id = items[0]?.questionId;
+    if (!id) throw new ConflictException("The subject already has this question");
+    return this.get(id);
+  }
+
+  /**
    * Copy-and-fix (D53): the new question takes the old one's number; the old
    * one is archived. The new version records who made it (D108).
    */
@@ -336,6 +386,7 @@ export class QuestionsAdminService {
             position: true,
             isSample: true,
             sourceId: true,
+            hotspotAreas: true,
             image: { select: { id: true, sha256: true } },
           },
         })
@@ -358,6 +409,7 @@ export class QuestionsAdminService {
         text: input.text,
         explanation: input.explanation ?? null,
         options: input.options,
+        areas: input.areas ?? (input.options.length ? null : asAreas(old.hotspotAreas)),
         image: image || null,
         sourceId: old.sourceId,
       });
@@ -380,6 +432,7 @@ export class QuestionsAdminService {
           status: "PUBLISHED",
           text: q.text,
           imageId: q.imageId,
+          hotspotAreas: q.areas ?? undefined,
           sourceId: q.sourceId,
           explanation: q.explanation,
           contentHash: q.contentHash,

@@ -4,7 +4,7 @@ import { Prisma, type AssessmentAttemptStatus, type AssessmentStatus, type Quest
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { ImagesService, imageSelect, type ImageView } from "../images/images.service.js";
 import { effectiveAssessmentStatus } from "../assessments/assessment-codes.js";
-import { checkSelection } from "../attempts/answer-check.js";
+import { asAreas, asPoint, checkAnswer, correctCountOf, isAnswered, pointSchema, type Point } from "../attempts/hotspot.js";
 import { GRACE_SECONDS, shuffle } from "../attempts/attempts.service.js";
 import { withCode } from "../questions/coded-error.js";
 import { finalizeAttempt } from "../assessment-results/finalize.js";
@@ -15,6 +15,8 @@ export type StartAttemptInput = z.infer<typeof startAttemptSchema>;
 export const saveAnswerSchema = z.strictObject({
   /** The options chosen now; an empty list clears the answer */
   selectedOptionIds: z.array(z.uuid()).max(10),
+  /** HOTSPOT only: where the marker is; null clears it (D141) */
+  point: pointSchema.nullish(),
 });
 export type SaveAnswerInput = z.infer<typeof saveAnswerSchema>;
 
@@ -36,6 +38,7 @@ export interface AttemptQuestionView {
   correctCount: number;
   options: { id: string; text: string }[];
   selectedOptionIds: string[];
+  selectedPoint: Point | null;
   answeredAt: Date | null;
 }
 
@@ -59,6 +62,7 @@ export interface AssessmentAttemptView {
 export interface SavedAnswer {
   questionId: string;
   selectedOptionIds: string[];
+  selectedPoint: Point | null;
   answeredAt: Date;
   serverTime: Date;
   remainingSeconds: number;
@@ -155,7 +159,7 @@ export class AssessmentAttemptsService {
           // The pool frozen at publish (D132); a question deleted since is left out
           const pool = await tx.assessmentQuestion.findMany({
             where: { assessmentId, question: { deletedAt: null } },
-            select: { question: { select: { id: true, options: { select: { id: true, isCorrect: true } } } } },
+            select: { question: { select: { id: true, hotspotAreas: true, options: { select: { id: true, isCorrect: true } } } } },
           });
           const picked = shuffle(pool.map((p) => p.question)).slice(0, locked.question_count);
           if (picked.length === 0) throw withCode(ConflictException, "This assessment has no questions", "NO_QUESTIONS");
@@ -178,6 +182,7 @@ export class AssessmentAttemptsService {
               questionId: q.id,
               optionOrder: shuffle(q.options.map((o) => o.id)),
               correctOptionIds: q.options.filter((o) => o.isCorrect).map((o) => o.id),
+              correctAreas: q.hotspotAreas ?? undefined,
             })),
           });
           return { id: attempt.id, created: true };
@@ -210,16 +215,17 @@ export class AssessmentAttemptsService {
     assertOpen(a);
     const row = a.questions.find((q) => q.questionId === questionId);
     if (!row) throw withCode(NotFoundException, "Question is not in this attempt", "QUESTION_NOT_IN_ATTEMPT");
-    checkSelection(row.optionOrder, row.correctOptionIds, input.selectedOptionIds);
+    checkAnswer({ optionIds: row.optionOrder, correctOptionIds: row.correctOptionIds, areas: asAreas(row.correctAreas) }, input);
     try {
       const saved = await this.prisma.assessmentAttemptQuestion.update({
         where: { attemptId_questionId: { attemptId, questionId } },
-        data: { selectedOptionIds: input.selectedOptionIds, answeredAt: now },
-        select: { selectedOptionIds: true, answeredAt: true },
+        data: { selectedOptionIds: input.selectedOptionIds, selectedPoint: input.point ?? Prisma.DbNull, answeredAt: now },
+        select: { selectedOptionIds: true, selectedPoint: true, answeredAt: true },
       });
       return {
         questionId,
         selectedOptionIds: saved.selectedOptionIds,
+        selectedPoint: asPoint(saved.selectedPoint),
         answeredAt: saved.answeredAt!,
         serverTime: now,
         remainingSeconds: remaining(a.deadlineAt, now),
@@ -312,7 +318,7 @@ function toView(a: AttemptRow, now: Date, images: ImagesService): AssessmentAtte
     serverTime: now,
     remainingSeconds: a.status === "IN_PROGRESS" ? remaining(a.deadlineAt, now) : 0,
     questionCount: a.questionCount,
-    answeredCount: a.questions.filter((q) => q.selectedOptionIds.length > 0).length,
+    answeredCount: a.questions.filter((q) => isAnswered({ selectedOptionIds: q.selectedOptionIds, point: asPoint(q.selectedPoint) })).length,
     questions: a.questions.map((q) => {
       const text = new Map(q.question.options.map((o) => [o.id, o.text]));
       return {
@@ -322,9 +328,10 @@ function toView(a: AttemptRow, now: Date, images: ImagesService): AssessmentAtte
         type: q.question.type,
         text: q.question.text,
         image: images.view(q.question.image),
-        correctCount: q.correctOptionIds.length,
+        correctCount: correctCountOf({ correctOptionIds: q.correctOptionIds, areas: asAreas(q.correctAreas) }),
         options: q.optionOrder.map((id) => ({ id, text: text.get(id)! })),
         selectedOptionIds: q.selectedOptionIds,
+        selectedPoint: asPoint(q.selectedPoint),
         answeredAt: q.answeredAt,
       };
     }),

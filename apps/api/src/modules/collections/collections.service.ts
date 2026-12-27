@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from "@nestjs/common";
 import { z } from "zod";
-import type { CollectionStatus, Prisma } from "../../generated/prisma/client.js";
+import type { CollectionStatus, Prisma, QuestionType } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { ImagesService, imageSelect, type ImageView } from "../images/images.service.js";
 import { withCode } from "../questions/coded-error.js";
@@ -101,7 +101,7 @@ export interface CollectionQuestionView {
     id: string;
     /** The question's permanent number in its subject (D70) */
     number: number;
-    type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+    type: QuestionType;
     /** ARCHIVED when an admin archived it after it was added */
     status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
     text: string;
@@ -130,7 +130,7 @@ export interface CollectionSubject {
 export interface AddableQuestion {
   id: string;
   number: number;
-  type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
+  type: QuestionType;
   text: string;
   image: ImageView | null;
   options: { id: string; text: string }[];
