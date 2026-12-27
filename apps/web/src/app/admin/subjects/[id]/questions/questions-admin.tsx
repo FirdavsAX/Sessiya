@@ -128,6 +128,8 @@ export default function QuestionsAdmin({
         </Field>
       </div>
 
+      <ArchiveAll subjectId={id} onDone={() => filter(setReload)(reload + 1)} />
+
       {adding ? (
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>Yangi nuqtali savol</h2>
@@ -145,7 +147,6 @@ export default function QuestionsAdmin({
           <button type="button" className={styles.ghost} onClick={() => setAdding(true)}>
             + Nuqtali savol
           </button>
-          <ArchiveAll subjectId={id} onDone={() => filter(setReload)(reload + 1)} />
         </div>
       )}
 
@@ -245,41 +246,45 @@ function ArchiveAll({
 
   return (
     <>
-      {count === null ? (
-        <button
-          type="button"
-          className={styles.dangerText}
-          disabled={busy}
-          onClick={() => void ask()}
-        >
-          Barchasini arxivlash
-        </button>
-      ) : (
-        <>
-          <span className={styles.error}>
-            Fandagi barcha {count} ta savol arxivga o&apos;tkazilsinmi?
-            Talabalarga boshqa chiqmaydi. Tiklash faqat bittalab.
-          </span>
-          <button
-            type="button"
-            className={styles.buttonDanger}
-            disabled={busy}
-            onClick={() => void archiveAll()}
-          >
-            Ha, barchasini arxivga
-          </button>
-          <button
-            type="button"
-            className={styles.ghost}
-            disabled={busy}
-            onClick={() => setCount(null)}
-          >
-            Yo&apos;q
-          </button>
-        </>
+      {count !== null && (
+        <p className={styles.error}>
+          Fandagi barcha {count} ta savol arxivga o&apos;tkazilsinmi?
+          Talabalarga boshqa chiqmaydi. Tiklash faqat bittalab.
+        </p>
       )}
-      {message && <span className={styles.muted}>{message}</span>}
-      {error && <span className={styles.error}>{error}</span>}
+      {message && <p className={styles.muted}>{message}</p>}
+      {error && <p className={styles.error}>{error}</p>}
+      <div className={styles.actions}>
+        {count === null ? (
+          <button
+            type="button"
+            className={styles.dangerText}
+            disabled={busy}
+            onClick={() => void ask()}
+          >
+            Barchasini arxivlash
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={styles.buttonDanger}
+              disabled={busy}
+              onClick={() => void archiveAll()}
+            >
+              Ha, barchasini arxivga
+            </button>
+            <button
+              type="button"
+              className={styles.ghost}
+              disabled={busy}
+              onClick={() => setCount(null)}
+            >
+              Yo&apos;q
+            </button>
+          </>
+        )}
+      </div>
     </>
   );
 }
