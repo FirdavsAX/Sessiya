@@ -9,7 +9,16 @@ export interface ParsedQuestion {
   text: string;
   explanation: string | null;
   options: { text: string; correct: boolean }[];
+  imageId: string | null;
+  /** The question's id in the file (D140) */
+  sourceId: string | null;
   contentHash: string;
+}
+
+/** An uploaded image a question may point at (D140). */
+export interface ImportImage {
+  id: string;
+  sha256: string;
 }
 
 /** A problem that keeps one question (or the whole file) out of the import. */
@@ -45,14 +54,19 @@ export function normalize(text: string): string {
     .trim();
 }
 
-/** Same text and the same options in any order give the same hash; correctness is not part of it. */
+/**
+ * Same text, image and options in any order give the same hash; correctness is
+ * not part of it. Without an image the hash is what it was before D140.
+ */
 export function contentHash(
   text: string,
   options: readonly { text: string }[],
+  imageSha256?: string,
 ): string {
   const parts = [
     normalize(text),
     ...options.map((o) => normalize(o.text)).sort(),
+    ...(imageSha256 ? [`image:${imageSha256}`] : []),
   ];
   return createHash("sha256").update(parts.join("\n")).digest("hex");
 }
@@ -67,13 +81,15 @@ export function finishQuestion(draft: {
   text: string;
   explanation: string | null;
   options: { text: string; correct: boolean }[];
+  image?: ImportImage | null;
+  sourceId?: string | null;
 }): { question: ParsedQuestion } | { error: string } {
   const text = draft.text.trim();
   const options = draft.options.map((o) => ({
     text: o.text.trim(),
     correct: o.correct,
   }));
-  if (!text) return { error: "Savol matni bo'sh" };
+  if (!text && !draft.image) return { error: "Savol matni bo'sh" };
   if (text.length > MAX_QUESTION_TEXT)
     return { error: `Savol matni ${MAX_QUESTION_TEXT} belgidan uzun` };
   if (options.some((o) => !o.text)) return { error: "Bo'sh variant bor" };
@@ -99,7 +115,9 @@ export function finishQuestion(draft: {
       text,
       explanation,
       options,
-      contentHash: contentHash(text, options),
+      imageId: draft.image?.id ?? null,
+      sourceId: draft.sourceId ?? null,
+      contentHash: contentHash(text, options, draft.image?.sha256),
     },
   };
 }

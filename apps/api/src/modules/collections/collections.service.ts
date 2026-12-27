@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { z } from "zod";
 import type { CollectionStatus, Prisma } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { ImagesService, imageSelect, type ImageView } from "../images/images.service.js";
 import { withCode } from "../questions/coded-error.js";
 import { grantedSubjects, isAdmin, loadSubjectScope, type Actor } from "../permissions/academic-scope.js";
 import { canChangeCollection, canCreateCollection, canReadCollection } from "../permissions/collection-policy.js";
@@ -131,6 +132,7 @@ export interface AddableQuestion {
   number: number;
   type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE";
   text: string;
+  image: ImageView | null;
   options: { id: string; text: string }[];
 }
 
@@ -170,7 +172,10 @@ const view = ({ _count, ...c }: CollectionRow): CollectionView => ({ ...c, quest
  */
 @Injectable()
 export class CollectionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
 
   async list(actor: Actor, query: ListCollections): Promise<CollectionPage> {
     const where: Prisma.CollectionWhereInput = {
@@ -222,7 +227,7 @@ export class CollectionsService {
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.question.findMany({
         where,
-        select: { id: true, position: true, type: true, text: true, options: { select: { id: true, text: true }, orderBy: { position: "asc" } } },
+        select: { id: true, position: true, type: true, text: true, image: { select: imageSelect }, options: { select: { id: true, text: true }, orderBy: { position: "asc" } } },
         orderBy: [{ position: "asc" }, { id: "asc" }],
         skip: (query.page - 1) * QUESTION_PAGE_SIZE,
         take: QUESTION_PAGE_SIZE,
@@ -230,7 +235,7 @@ export class CollectionsService {
       this.prisma.question.count({ where }),
     ]);
     return {
-      items: rows.map(({ position, ...r }) => ({ ...r, number: position })),
+      items: rows.map(({ position, ...r }) => ({ ...r, image: this.images.view(r.image), number: position })),
       total,
       page: query.page,
       pageSize: QUESTION_PAGE_SIZE,
@@ -466,7 +471,7 @@ export class CollectionsService {
           select: {
             position: true,
             addedAt: true,
-            question: { select: { id: true, position: true, type: true, status: true, text: true } },
+            question: { select: { id: true, position: true, type: true, status: true, text: true, image: { select: imageSelect } } },
           },
         },
       },
@@ -477,7 +482,7 @@ export class CollectionsService {
       questions: questions.map(({ position, addedAt, question: { position: number, ...q } }) => ({
         position,
         addedAt,
-        question: { ...q, number },
+        question: { ...q, image: this.images.view(q.image), number },
       })),
     };
   }

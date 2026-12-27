@@ -2,6 +2,7 @@ import { ConflictException, GoneException, Injectable, NotFoundException } from 
 import { z } from "zod";
 import { Prisma, type AssessmentAttemptStatus, type AssessmentStatus, type QuestionType } from "../../generated/prisma/client.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
+import { ImagesService, imageSelect, type ImageView } from "../images/images.service.js";
 import { effectiveAssessmentStatus } from "../assessments/assessment-codes.js";
 import { checkSelection } from "../attempts/answer-check.js";
 import { GRACE_SECONDS, shuffle } from "../attempts/attempts.service.js";
@@ -30,6 +31,7 @@ export interface AttemptQuestionView {
   number: number;
   type: QuestionType;
   text: string;
+  image: ImageView | null;
   /** How many options to pick (as Exam Simulation shows it, D27): not which */
   correctCount: number;
   options: { id: string; text: string }[];
@@ -68,7 +70,7 @@ const attemptInclude = {
   },
   questions: {
     orderBy: { position: "asc" },
-    include: { question: { select: { position: true, type: true, text: true, options: { select: { id: true, text: true } } } } },
+    include: { question: { select: { position: true, type: true, text: true, image: { select: imageSelect }, options: { select: { id: true, text: true } } } } },
   },
 } satisfies Prisma.AssessmentAttemptInclude;
 type AttemptRow = Prisma.AssessmentAttemptGetPayload<{ include: typeof attemptInclude }>;
@@ -91,7 +93,10 @@ export const isOverdue = (deadlineAt: Date, now: Date): boolean => now.getTime()
  */
 @Injectable()
 export class AssessmentAttemptsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
 
   /**
    * Starts the caller's attempt, or returns the one they have (also after it
@@ -192,7 +197,7 @@ export class AssessmentAttemptsService {
 
   /** The caller's attempt: questions in their order, options in theirs, their answers, never the key. */
   async view(userId: string, attemptId: string, now = new Date()): Promise<AssessmentAttemptView> {
-    return toView(await this.load(userId, attemptId, now), now);
+    return toView(await this.load(userId, attemptId, now), now, this.images);
   }
 
   /**
@@ -232,7 +237,7 @@ export class AssessmentAttemptsService {
    */
   async submit(userId: string, attemptId: string, now = new Date()): Promise<AssessmentAttemptView> {
     const a = await this.load(userId, attemptId, now);
-    if (a.status !== "IN_PROGRESS") return toView(a, now);
+    if (a.status !== "IN_PROGRESS") return toView(a, now, this.images);
     if (a.assessment.status === "CANCELLED") throw cancelled();
     await this.prisma.$transaction(async (tx) => {
       const done = await tx.assessmentAttempt.updateMany({
@@ -296,7 +301,7 @@ function assertOpen(a: AttemptRow): void {
 
 const remaining = (deadlineAt: Date, now: Date): number => Math.max(0, Math.floor((deadlineAt.getTime() - now.getTime()) / 1000));
 
-function toView(a: AttemptRow, now: Date): AssessmentAttemptView {
+function toView(a: AttemptRow, now: Date, images: ImagesService): AssessmentAttemptView {
   return {
     id: a.id,
     assessment: { id: a.assessment.id, title: a.assessment.title, subjectName: a.assessment.subject.name },
@@ -316,6 +321,7 @@ function toView(a: AttemptRow, now: Date): AssessmentAttemptView {
         number: q.question.position,
         type: q.question.type,
         text: q.question.text,
+        image: images.view(q.question.image),
         correctCount: q.correctOptionIds.length,
         options: q.optionOrder.map((id) => ({ id, text: text.get(id)! })),
         selectedOptionIds: q.selectedOptionIds,

@@ -76,7 +76,16 @@ Qoidalar:
 
 - Majburiy maydonlar: `text`, `options` (har birida `text`, `correct`).
 - Ixtiyoriy: `topic`, `type` (berilmasa avtomatik aniqlanadi; berilsa to'g'ri javoblar soniga mos bo'lishi kerak), `explanation`. `difficulty` va `keywords` hozircha saqlanmaydi: import ogohlantiradi, savol baribir yuklanadi (D69).
+- Ixtiyoriy: `id` (savolning fayldagi raqami, `source_id` ga yoziladi) va `image` (rasm fayli nomi, masalan `"images/img_001.jpg"`). Rasm bo'lsa `text` bo'sh bo'lishi mumkin. Rasmlar qanday yuklanishi: §7.
 - `format` maydoni kelajakda formatni o'zgartirsak eski fayllarni ajratish uchun.
+
+### 2.3. Veb-sahifadan olingan JSON
+
+Ildizi massiv bo'lgan fayl ham qabul qilinadi: `[{ "id", "question", "images": [{ "path" }], "answers": [{ "key", "text", "isCorrect" }] }]`.
+
+- Faqat tanlovli savollar olinadi. Javobsiz, moslashtirish va ketma-ketlik savollari sababi bilan xatolar ro'yxatiga tushadi.
+- Variant oxiridagi `✓` belgisi olib tashlanadi.
+- Matnda jadval tilga olinib, o'zi (`| … |` qatorlari) bo'lmasa, import ogohlantiradi.
 
 ## 3. Savol turlari
 
@@ -140,9 +149,10 @@ DRAFT → PUBLISHED → ARCHIVED
 
 Word/PDF/rasmlardan avtomatik ajratib olish, AI yordamida tahlil. Keyinroq alohida qaror bilan.
 
-## 7. Rasmlar (kelajak uchun tayyorgarlik) ✅ (Q16)
+## 7. Rasmlar ✅ (D140)
 
-Hozircha savollarda rasm bo'lmaydi. Keyin qo'shish oson bo'lishi uchun:
-- 💡 Rasm kerak bo'lganda savol va variantga ixtiyoriy `imageUrl` ustuni o'sha vazifada qo'shiladi.
-- 💡 JSON formatida ixtiyoriy `"image"` maydoni zaxiralanadi; hozir u berilsa, import "hali qo'llab-quvvatlanmaydi" deb ogohlantiradi.
-- 💡 Rasm kerak bo'lganda fayl xotirasi alohida qaror bilan tanlanadi (rasmlar Neon bazasida saqlanmaydi, 1 GB chegara tufayli).
+1. Har rasm `POST /api/admin/images` ga yuklanadi (`file`: JPG, PNG yoki WebP, ko'pi bilan 10 MB). Javob: `{ id, url, width, height }`. Bir xil fayl qayta yuklansa, eski `id` qaytadi.
+2. Import (`preview` va `commit`) so'roviga savollar fayli bilan birga `images` maydoni qo'shiladi: `{ "images/img_001.jpg": "<rasm id>" }`.
+3. Rasm savolga faqat fayldagi nomi bo'yicha ulanadi, tartib bo'yicha emas. Nomi `images` da bo'lmagan savol "Rasm yuklanmagan" xatosi bilan qoladi, boshqalari yuklanadi.
+
+Dublikat tekshiruvida rasm ham hisobga olinadi: matni bir xil, rasmi boshqa savollar dublikat emas. Tuzatishda (`fix`) `imageId` berilmasa rasm qoladi, `null` bo'lsa olib tashlanadi.

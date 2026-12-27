@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { DuelCancelReason, DuelResult, DuelStatus, Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
 import { AccessService, OPEN_SUBJECT } from '../access/access.service.js';
 import { shuffle } from '../attempts/attempts.service.js';
 import {
@@ -77,6 +78,7 @@ export interface DuelQuestionView {
   position: number;
   type: QuestionType;
   text: string;
+  image: ImageView | null;
   /** In the Duel's fixed order, the same for both players. */
   options: { id: string; text: string }[];
   /**
@@ -159,7 +161,7 @@ const viewInclude = {
   opponent: { select: { displayName: true, avatarUrl: true } },
   questions: {
     orderBy: { position: 'asc' },
-    include: { question: { select: { type: true, text: true, explanation: true, options: { select: { id: true, text: true, isCorrect: true } } } } },
+    include: { question: { select: { type: true, text: true, image: { select: imageSelect }, explanation: true, options: { select: { id: true, text: true, isCorrect: true } } } } },
   },
   answers: true,
 } satisfies Prisma.DuelInclude;
@@ -183,6 +185,7 @@ export class DuelService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: AccessService,
+    private readonly images: ImagesService,
   ) {}
 
   /** The gateway and the timers subscribe; called after the transaction commits. */
@@ -668,6 +671,7 @@ export class DuelService {
         position: q.position,
         type: q.question.type,
         text: q.question.text,
+        image: this.images.view(q.question.image),
         options: q.optionOrder.map((id) => ({ id, text: text.get(id) ?? '' })),
         correctCount: q.question.options.filter((o) => o.isCorrect).length,
       };

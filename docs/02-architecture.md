@@ -98,6 +98,7 @@ Socket.IO (Duel, keyinroq) Vercel rewrite orqali o'tmaydi. U to'g'ridan-to'g'ri 
 | `TELEGRAM_WEBHOOK_SECRET` | api | Tasodifiy satr; Telegram webhook so'rovlarini tekshirish uchun |
 | `WEB_URL` | api | Sayt manzili (ixtiyoriy). Kirish tasdiqlangach bot "Saytga qaytish" tugmasini shu manzilning `/login` sahifasiga ochadi; https bo'lsa bot Mini App'ni shu manzilning `/tg` sahifasida ochadi (D137) |
 | `WEB_EXTRA_ORIGINS` | api | Saytning boshqa manzillari, vergul bilan (ixtiyoriy). Duel Socket.IO `WEB_URL` dan tashqari shu manzillardan ham ulanishga ruxsat beradi (masalan `asosan.uz` ga o'tish davrida eski `*.vercel.app`). D118 |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | api | Savol rasmlari xotirasi (D140), to'rttasi birga. Bo'lmasa rasm yuklash 503 qaytaradi, qolgan hamma narsa ishlaydi. `docs/deploy.md` |
 | `API_ORIGIN` | web | Render manzili (rewrite uchun) |
 | `CLICK_*` | api | Bosqich 4 da |
 
@@ -110,4 +111,4 @@ Socket.IO (Duel, keyinroq) Vercel rewrite orqali o'tmaydi. U to'g'ridan-to'g'ri 
 
 ## 6. Hozircha qo'shilmaydigan narsalar
 
-Redis, navbatlar (queue), fon ishchilari, fayl xotirasi (S3), mikroservislar, Kubernetes, Kafka, Elasticsearch. Har biri aniq ehtiyoj paydo bo'lganda alohida qaror sifatida qo'shiladi (P7).
+Redis, navbatlar (queue), fon ishchilari, mikroservislar, Kubernetes, Kafka, Elasticsearch. Har biri aniq ehtiyoj paydo bo'lganda alohida qaror sifatida qo'shiladi (P7).

@@ -8,6 +8,7 @@ import type {
   Prisma,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
 import { AssessmentAttemptsService } from '../assessment-attempts/assessment-attempts.service.js';
 import { effectiveAssessmentStatus, syncAssessmentStatuses } from '../assessments/assessment-codes.js';
 import { loadSubjectScope, type Actor } from '../permissions/academic-scope.js';
@@ -65,6 +66,7 @@ export interface ResultQuestion {
   position: number;
   questionId: string;
   text: string;
+  image: ImageView | null;
   explanation: string | null;
   /** In the order the participant saw them */
   options: { id: string; text: string; isCorrect: boolean }[];
@@ -103,6 +105,7 @@ export interface QuestionPerformance {
   /** Position in the assessment's frozen pool, when the question is in it */
   poolPosition: number | null;
   text: string;
+  image: ImageView | null;
   /** Participants (graded attempts) who got the question */
   served: number;
   answered: number;
@@ -237,6 +240,7 @@ export class AssessmentResultsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly attempts: AssessmentAttemptsService,
+    private readonly images: ImagesService,
   ) {}
 
   /** Lazy expiry (no background job, D132) and the grading safety net. */
@@ -358,7 +362,7 @@ export class AssessmentResultsService {
 
     const questionRows = await this.prisma.question.findMany({
       where: { id: { in: perQuestion.map((q) => q.question_id) } },
-      select: { id: true, text: true, options: { orderBy: { position: 'asc' }, select: { id: true, text: true, isCorrect: true } } },
+      select: { id: true, text: true, image: { select: imageSelect }, options: { orderBy: { position: 'asc' }, select: { id: true, text: true, isCorrect: true } } },
     });
     const questionById = new Map(questionRows.map((q) => [q.id, q]));
     const pickedBy = new Map(picks.map((p) => [p.option_id, p.picked]));
@@ -371,6 +375,7 @@ export class AssessmentResultsService {
           questionId: q.question_id,
           poolPosition: poolPosition.get(q.question_id) ?? null,
           text: question.text,
+          image: this.images.view(question.image),
           served: q.served,
           answered: q.answered,
           correct: q.correct,
@@ -468,7 +473,7 @@ export class AssessmentResultsService {
         optionOrder: true,
         correctOptionIds: true,
         selectedOptionIds: true,
-        question: { select: { text: true, explanation: true, options: { select: { id: true, text: true } } } },
+        question: { select: { text: true, image: { select: imageSelect }, explanation: true, options: { select: { id: true, text: true } } } },
       },
     });
     const graded = await db.assessmentResultQuestion.findMany({
@@ -484,6 +489,7 @@ export class AssessmentResultsService {
         position: r.position,
         questionId: r.questionId,
         text: r.question.text,
+        image: this.images.view(r.question.image),
         explanation: r.question.explanation,
         options: r.optionOrder.map((id) => ({ id, text: text.get(id) ?? '', isCorrect: correct.has(id) })),
         selectedOptionIds: r.selectedOptionIds,

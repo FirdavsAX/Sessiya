@@ -3,6 +3,7 @@ import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
 import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
 import { checkSelection } from './answer-check.js';
@@ -67,6 +68,7 @@ export interface AttemptQuestionView {
   number: number;
   type: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE';
   text: string;
+  image: ImageView | null;
   /** How many options to pick */
   correctCount: number;
   options: { id: string; text: string }[];
@@ -133,7 +135,7 @@ export const shuffle = <T>(items: T[]): T[] => {
 const attemptInclude = {
   questions: {
     orderBy: { position: 'asc' },
-    include: { question: { include: { options: true } } },
+    include: { question: { include: { options: true, image: { select: imageSelect } } } },
   },
   subject: { select: { name: true } },
 } satisfies Prisma.TestAttemptInclude;
@@ -148,7 +150,10 @@ function feedbackAllowed(a: { mode: StartAttempt['mode']; configSnapshot: unknow
 
 @Injectable()
 export class AttemptsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
 
   /**
    * Creates the attempt: fixes the questions, shuffles each question's options
@@ -293,6 +298,7 @@ export class AttemptsService {
           number: aq.question.position,
           type: aq.question.type,
           text: aq.question.text,
+          image: this.images.view(aq.question.image),
           correctCount: aq.question.options.filter((o) => o.isCorrect).length,
           options: aq.optionOrder.map((id) => ({ id, text: options.get(id)!.text })),
           // A Shadow starts with nothing chosen, like a Practice (D100)
@@ -326,7 +332,7 @@ export class AttemptsService {
       serverTime: new Date(),
       totalQuestions: total,
       instantFeedback: true,
-      questions: open ? a.questions.map(endlessQuestionView) : [],
+      questions: open ? a.questions.map((aq) => endlessQuestionView(aq, this.images)) : [],
     };
   }
 
@@ -377,9 +383,9 @@ export class AttemptsService {
         const rows = await tx.attemptQuestion.findMany({
           where: { attemptId: a.id, position: { gte: start } },
           orderBy: { position: 'asc' },
-          include: { question: { include: { options: true } } },
+          include: { question: { include: { options: true, image: { select: imageSelect } } } },
         });
-        return { questions: rows.map(endlessQuestionView), total };
+        return { questions: rows.map((aq) => endlessQuestionView(aq, this.images)), total };
       },
       { maxWait: 10_000, timeout: 20_000 },
     );
@@ -595,7 +601,7 @@ export class AttemptsService {
 }
 
 /** An Endless question as the browser gets it: options in the served order, with the key (D99, D116). */
-function endlessQuestionView(aq: AttemptRow['questions'][number]): AttemptQuestionView {
+function endlessQuestionView(aq: AttemptRow['questions'][number], images: ImagesService): AttemptQuestionView {
   const options = new Map(aq.question.options.map((o) => [o.id, o]));
   return {
     position: aq.position,
@@ -603,6 +609,7 @@ function endlessQuestionView(aq: AttemptRow['questions'][number]): AttemptQuesti
     number: aq.question.position,
     type: aq.question.type,
     text: aq.question.text,
+    image: images.view(aq.question.image),
     correctCount: aq.question.options.filter((o) => o.isCorrect).length,
     options: aq.optionOrder.flatMap((id) => {
       const o = options.get(id);

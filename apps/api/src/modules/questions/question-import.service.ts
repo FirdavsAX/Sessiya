@@ -5,7 +5,9 @@ import { notFound } from "../../prisma/prisma-errors.js";
 import { PrismaService } from "../../prisma/prisma.service.js";
 import { findDuplicates, type Duplicate } from "./import/duplicates.js";
 import { parseJsonFormat } from "./import/json-format.js";
+import { ImagesService, imageSelect, type ImageView } from "../images/images.service.js";
 import type {
+  ImportImage,
   ImportIssue,
   ParseResult,
   ParsedQuestion,
@@ -16,6 +18,8 @@ import { syncSamples } from "./question-samples.js";
 export interface UploadedImport {
   originalname: string;
   buffer: Buffer;
+  /** Uploaded image ids by the name the JSON file uses for them (D140) */
+  images?: Readonly<Record<string, string>>;
 }
 
 export interface ImportPreview {
@@ -30,6 +34,8 @@ export interface ImportPreview {
     type: ParsedQuestion["type"];
     text: string;
     options: number;
+    image: ImageView | null;
+    sourceId: string | null;
     duplicate: boolean;
   }[];
 }
@@ -85,7 +91,10 @@ const PREVIEW_TEXT = 200;
  */
 @Injectable()
 export class QuestionImportService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly images: ImagesService,
+  ) {}
 
   async preview(
     subjectId: string,
@@ -93,6 +102,7 @@ export class QuestionImportService {
   ): Promise<ImportPreview> {
     const { format, result, duplicates } = await this.read(subjectId, file);
     const duplicateAt = new Set(duplicates.map((d) => d.at));
+    const image = await this.imageViews(result);
     return {
       format,
       valid: result.questions.length,
@@ -107,6 +117,8 @@ export class QuestionImportService {
             ? `${q.text.slice(0, PREVIEW_TEXT)}…`
             : q.text,
         options: q.options.length,
+        image: image(q.imageId),
+        sourceId: q.sourceId,
         duplicate: duplicateAt.has(q.at),
       })),
     };
@@ -188,6 +200,8 @@ export class QuestionImportService {
           type: q.type,
           status: "PUBLISHED" as const,
           text: q.text,
+          imageId: q.imageId,
+          sourceId: q.sourceId,
           explanation: q.explanation,
           contentHash: q.contentHash,
           createdById: opts.createdById,
@@ -260,13 +274,16 @@ export class QuestionImportService {
   }
 
   /** Reads a file without the database: format from the name (`.json` → JSON). */
-  parse(file: UploadedImport): { format: "text" | "json"; result: ParseResult } {
+  parse(
+    file: UploadedImport,
+    images?: ReadonlyMap<string, ImportImage>,
+  ): { format: "text" | "json"; result: ParseResult } {
     const content = decodeUtf8(file.buffer);
     const format: "text" | "json" = /\.json$/i.test(file.originalname)
       ? "json"
       : "text";
     const result: ParseResult =
-      format === "json" ? parseJsonFormat(content) : parseTextFormat(content);
+      format === "json" ? parseJsonFormat(content, images) : parseTextFormat(content);
     return { format, result };
   }
 
@@ -274,9 +291,42 @@ export class QuestionImportService {
     await this.prisma.subject
       .findUniqueOrThrow({ where: { id: subjectId, deletedAt: null }, select: { id: true } })
       .catch(notFound);
-    const { format, result } = this.parse(file);
+    const { format, result } = this.parse(
+      file,
+      await this.uploadedImages(file.images ?? {}),
+    );
     const duplicates = await findBankDuplicates(this.prisma, subjectId, result);
     return { format, result, duplicates };
+  }
+
+  /** The named images from the database; an id that was never uploaded is refused. */
+  private async uploadedImages(
+    names: Readonly<Record<string, string>>,
+  ): Promise<Map<string, ImportImage>> {
+    const rows = await this.prisma.questionImage.findMany({
+      where: { id: { in: Object.values(names) } },
+      select: { id: true, sha256: true },
+    });
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return new Map(
+      Object.entries(names).map(([name, id]) => {
+        const image = byId.get(id);
+        if (!image) throw new BadRequestException(`Unknown image: ${name}`);
+        return [name, image];
+      }),
+    );
+  }
+
+  private async imageViews(
+    result: ParseResult,
+  ): Promise<(id: string | null) => ImageView | null> {
+    const ids = result.questions.flatMap((q) => q.imageId ?? []);
+    const rows = await this.prisma.questionImage.findMany({
+      where: { id: { in: ids } },
+      select: imageSelect,
+    });
+    const views = new Map(rows.map((r) => [r.id, this.images.view(r)]));
+    return (id) => (id && views.get(id)) || null;
   }
 }
 

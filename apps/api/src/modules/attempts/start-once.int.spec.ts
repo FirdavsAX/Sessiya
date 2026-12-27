@@ -1,5 +1,5 @@
 // Runs against a real database: set TEST_DATABASE_URL (CI does). Skipped otherwise.
-import { DbFixture } from '../../test/db-fixtures.js';
+import { DbFixture, testImages } from '../../test/db-fixtures.js';
 import { AccessService } from '../access/access.service.js';
 import { AttemptsService } from './attempts.service.js';
 import { EndlessService } from './endless.service.js';
@@ -21,7 +21,7 @@ describe.skipIf(!url)('parallel starts (database)', () => {
   beforeAll(() => {
     db = new DbFixture(url!);
     const access = new AccessService(db.prisma);
-    attempts = new AttemptsService(db.prisma);
+    attempts = new AttemptsService(db.prisma, testImages(db.prisma));
     exam = new ExamService(db.prisma, access, attempts);
     endless = new EndlessService(db.prisma, access, attempts);
     shadow = new ShadowService(db.prisma, access, attempts);
