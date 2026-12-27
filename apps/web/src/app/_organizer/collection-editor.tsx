@@ -14,6 +14,8 @@ import {
 } from '@/lib/organizer';
 import { TYPE_LABEL } from '@/lib/hotspot';
 import { QuestionPicture } from '../question-picture';
+import { QuestionText } from '../question-text';
+import { questionLine } from '@/lib/question-text';
 import { Sheet } from '../admin/sheet';
 import { Field } from '../admin/universities/universities-admin';
 import { PageHeader, Pill } from '../admin/ui';
@@ -159,7 +161,7 @@ export default function CollectionEditor({ base, id }: { base: string; id: strin
             {c.questions.map((x, i) => (
               <div key={x.question.id} className={styles.row} data-inactive={x.question.status !== 'PUBLISHED' || undefined}>
                 <span className={`${styles.rowTitle} ${styles.grow}`}>
-                  <span className={styles.number}>{x.position}.</span> {x.question.text}
+                  <span className={styles.number}>{x.position}.</span> {questionLine(x.question.text)}
                   <span className={`${styles.listMeta} ${own.meta}`}>
                     {[
                       `№ ${x.question.number}`,
@@ -405,7 +407,7 @@ function QuestionPicker({
                 >
                   <input type="checkbox" checked={inside || on} disabled={inside} onChange={() => toggle(x.id)} style={{ marginTop: 3 }} />
                   <span>
-                    <span className={styles.number}>№ {x.number}.</span> {x.text}
+                    <span className={styles.number}>№ {x.number}.</span> {questionLine(x.text)}
                     <span className={`${styles.listMeta} ${own.meta}`}>
                       {inside ? "To'plamda bor" : TYPE_LABEL[x.type]}
                       {on && ` · ${picked.indexOf(x.id) + 1}-bo'lib qo'shiladi`}
@@ -415,6 +417,7 @@ function QuestionPicker({
                 <button type="button" className={styles.ghost} onClick={() => setOpen(open === x.id ? null : x.id)}>
                   {open === x.id ? 'Yopish' : x.type === 'HOTSPOT' ? 'Rasm' : 'Variantlar'}
                 </button>
+                {open === x.id && <QuestionText text={x.text} tablesOnly />}
                 {open === x.id && x.image && (
                   <div style={{ flexBasis: '100%' }}>
                     <QuestionPicture image={x.image} />

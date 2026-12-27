@@ -2,6 +2,8 @@ import { percent, score, verdict, type ResultQuestion, type ResultSummary } from
 import { isPlacement } from '@/lib/placement';
 import { PlacementAnswer } from '../placement-answer';
 import { HotspotPicture, QuestionPicture } from '../question-picture';
+import { QuestionText } from '../question-text';
+import { questionLine } from '@/lib/question-text';
 import own from './organizer.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
@@ -22,7 +24,7 @@ export function AnswerList({ questions }: { questions: ResultQuestion[] }) {
         <article key={q.questionId} className={own.answer}>
           <div className={own.answerHead}>
             <span>
-              {q.position}. {q.text}
+              {q.position}. {questionLine(q.text)}
             </span>
             <span
               style={{
@@ -33,6 +35,7 @@ export function AnswerList({ questions }: { questions: ResultQuestion[] }) {
               {q.isCorrect ? "To'g'ri" : q.answered ? (q.score > 0 ? `Qisman · ${score(q.score)}` : "Noto'g'ri") : 'Javobsiz'}
             </span>
           </div>
+          <QuestionText text={q.text} tablesOnly />
           {q.image &&
             (q.correctAreas ? (
               <HotspotPicture image={q.image} point={q.selectedPoint} areas={q.correctAreas} correct={q.isCorrect} />

@@ -12,6 +12,7 @@ import {
 import { TYPE_LABEL } from "@/lib/hotspot";
 import { isPlacement } from "@/lib/placement";
 import { QuestionPicture } from "../../../../question-picture";
+import { questionLine } from "@/lib/question-text";
 import styles from "../../../admin.module.css";
 import { imageNames, matchImages, uploadImages } from "./import-images";
 
@@ -346,7 +347,7 @@ export default function ImportAdmin({
                     <span className={styles.muted}>
                       {q.at}-{where}:
                     </span>{" "}
-                    {q.text}{" "}
+                    {questionLine(q.text)}{" "}
                     <span className={styles.muted}>
                       {q.type !== "HOTSPOT" &&
                         `· ${q.options} ${isPlacement(q.type) ? "qator" : "variant"}`}

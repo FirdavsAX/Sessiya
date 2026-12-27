@@ -1,0 +1,38 @@
+/* A table in a question's text; a wide one scrolls inside its own frame. */
+
+.scroll {
+  flex-basis: 100%;
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 18px;
+  text-align: left;
+}
+
+.table th,
+.table td {
+  padding: 9px 12px;
+  vertical-align: top;
+}
+
+.table th {
+  background: var(--color-surface-disabled);
+  font-weight: 600;
+}
+
+.table tr + tr td,
+.table tbody tr:first-child td {
+  border-top: 1px solid var(--color-border);
+}
+
+.table th + th,
+.table td + td {
+  border-left: 1px solid var(--color-border);
+}

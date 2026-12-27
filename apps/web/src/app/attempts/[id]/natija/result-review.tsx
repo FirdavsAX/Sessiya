@@ -6,6 +6,8 @@ import type { AttemptQuestion, AttemptResult } from '@/lib/attempts';
 import { countRight, isPlacement } from '@/lib/placement';
 import { PlacementAnswer } from '../../../placement-answer';
 import { HotspotPicture, QuestionPicture } from '../../../question-picture';
+import { QuestionText } from '../../../question-text';
+import { questionLine } from '@/lib/question-text';
 import styles from '../../../fanlar/[id]/practice/practice.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
@@ -35,7 +37,7 @@ export default function ResultReview({ questions, result }: { questions: Attempt
             <button type="button" className={styles.reviewRow} aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : r.questionId)}>
               <span className={`${styles.num} ${tone}`}>{i + 1}</span>
               <span className={styles.reviewText}>
-                <b>{q.text}</b>
+                <b>{questionLine(q.text)}</b>
                 <small className={tone} style={{ background: 'none' }}>{label}</small>
               </span>
               <span className={styles.val}>{(r.score ?? 0).toFixed(2)}</span>
@@ -43,6 +45,7 @@ export default function ResultReview({ questions, result }: { questions: Attempt
             </button>
             {isOpen && (
               <div className={styles.detail}>
+                <QuestionText text={q.text} tablesOnly />
                 {q.image &&
                   (q.type === 'HOTSPOT' ? (
                     <HotspotPicture image={q.image} point={r.selectedPoint} areas={r.correctAreas} correct={r.isFullyCorrect ?? false} />
