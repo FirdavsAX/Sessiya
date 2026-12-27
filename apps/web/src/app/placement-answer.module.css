@@ -1,0 +1,60 @@
+/* Matching and ordering answers (D142): the places on top, the options left to place below. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+}
+
+.places {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.pair .note {
+  grid-column: 2;
+}
+
+.prompt {
+  font-size: 14px;
+  line-height: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.place {
+  overflow-wrap: anywhere;
+}
+
+.place:disabled {
+  cursor: default;
+}
+
+.empty,
+.next {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+.next {
+  border-color: var(--color-primary);
+}
+
+.note {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-text-muted);
+}

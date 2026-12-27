@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { MODE_LABEL, answerBody, answersKey, isAnswered, isRight, mmss, practiceKey, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
+import { MODE_LABEL, answerBody, answersKey, isAnswered, isRight, mmss, needsCheck, practiceKey, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
 import type { Point } from '@/lib/hotspot';
+import { filledCount, isPlacement, placementHint } from '@/lib/placement';
 import { useRunningTest } from '@/lib/telegram';
 import { HotspotPicture, QuestionPicture, usePreload } from '../../question-picture';
+import { PlacementAnswer } from '../../placement-answer';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from './icons';
 import styles from './question-screen.module.css';
 
@@ -131,12 +133,12 @@ function Screen({ attempt, original }: Props) {
 
   // Practice feedback (D78, D79, D98): once a question has all its answers it is checked against the
   // key that came with the questions (D96), in the browser, and locked. Nothing is sent.
-  // A HOTSPOT is checked when the student says so (D141).
+  // Hotspot, matching and ordering are checked when the student says so (D141, D142).
   const checks = useMemo(() => {
     const out: Record<string, Checked> = {};
     for (const x of questions) {
       const a = answers[x.questionId];
-      if (!x.correctOptionIds || !a || !(x.type === 'HOTSPOT' ? a.checked && a.point : a.selected.length === x.correctCount)) continue;
+      if (!x.correctOptionIds || !a || !(needsCheck(x.type) ? a.checked && isAnswered(a) : a.selected.length === x.correctCount)) continue;
       out[x.questionId] = {
         correctOptionIds: x.correctOptionIds,
         isFullyCorrect: isRight(x, a),
@@ -153,6 +155,8 @@ function Screen({ attempt, original }: Props) {
   const answered = questions.filter((x) => isAnswered(answers[x.questionId])).length;
   const unanswered = questions.length - answered;
   const hotspot = q.type === 'HOTSPOT';
+  const placement = isPlacement(q.type);
+  const filled = placement ? filledCount(picked) : 0;
   const point = answers[q.questionId]?.point ?? null;
   const before = original?.[q.questionId]?.selectedOptionIds ?? [];
   const pointBefore = original?.[q.questionId]?.selectedPoint ?? null;
@@ -162,7 +166,8 @@ function Screen({ attempt, original }: Props) {
   usePreload(questions.slice(index + 1, index + 3).map((x) => x.image));
 
   const putPoint = (next: Point | null) => setAnswers((prev) => ({ ...prev, [q.questionId]: { selected: [], point: next } }));
-  const checkPoint = () => setAnswers((prev) => ({ ...prev, [q.questionId]: { selected: [], point, checked: true } }));
+  const putPlaces = (selected: string[]) => setAnswers((prev) => ({ ...prev, [q.questionId]: { selected } }));
+  const check = () => setAnswers((prev) => ({ ...prev, [q.questionId]: { ...prev[q.questionId]!, checked: true } }));
 
   function toggle(optionId: string) {
     if (checked) return;
@@ -225,6 +230,10 @@ function Screen({ attempt, original }: Props) {
                 {q.correctCount} ta javobni tanlang · {picked.length} / {q.correctCount}
               </p>
             </div>
+          ) : placement ? (
+            <p className={styles.hint}>
+              {placementHint(q.type)} · {filled}&nbsp;/&nbsp;{q.correctCount}
+            </p>
           ) : hotspot ? null : (
             <p className={styles.hint}>Bitta javobni tanlang.</p>
           )}
@@ -245,9 +254,21 @@ function Screen({ attempt, original }: Props) {
             <QuestionPicture key={q.questionId} image={q.image} />
           ))}
 
-        {hotspot && q.correctOptionIds && !checked && (
+        {placement && (
+          <PlacementAnswer
+            key={q.questionId}
+            prompts={q.prompts}
+            options={q.options}
+            value={picked}
+            onChange={checked ? undefined : putPlaces}
+            correctIds={checked?.correctOptionIds}
+            before={before}
+          />
+        )}
+
+        {needsCheck(q.type) && q.correctOptionIds && !checked && (
           <div className={styles.nav}>
-            <button type="button" className={styles.primary} disabled={!point} onClick={checkPoint}>
+            <button type="button" className={styles.primary} disabled={hotspot ? !point : filled < q.correctCount} onClick={check}>
               Tekshirish
             </button>
           </div>
@@ -255,13 +276,13 @@ function Screen({ attempt, original }: Props) {
 
         {pointBefore && <p className={styles.original}>Oldingi urinishdagi joyingiz rasmda uzuq chiziqli doira bilan ko&apos;rsatilgan.</p>}
 
-        {before.length > 0 && (
+        {!placement && before.length > 0 && (
           <p className={styles.original}>
             Oldingi urinishda siz {before.map(letterOf).join(', ')} {before.length > 1 ? 'variantlarini' : 'variantini'} tanlagansiz.
           </p>
         )}
 
-        {!hotspot && <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
+        {!hotspot && !placement && <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
           {q.options.map((o, i) => {
             const on = picked.includes(o.id);
             const right = checked?.correctOptionIds.includes(o.id) ?? false;
@@ -297,6 +318,13 @@ function Screen({ attempt, original }: Props) {
           <div className={`${styles.feedback} ${checked.isFullyCorrect ? styles.feedbackOk : styles.feedbackBad}`}>
             <b>{checked.isFullyCorrect ? "To'g'ri!" : "Noto'g'ri."}</b>
             {checked.explanation && <p>{checked.explanation}</p>}
+          </div>
+        )}
+
+        {!checked && !q.correctOptionIds && placement && filled > 0 && filled < q.correctCount && (
+          <div className={`${styles.notice} ${styles.noticeAccent}`}>
+            <Warn />
+            <p>Yana {q.correctCount - filled} ta o&apos;rin bo&apos;sh. Shunday qoldirsangiz, ball qisman bo&apos;ladi.</p>
           </div>
         )}
 

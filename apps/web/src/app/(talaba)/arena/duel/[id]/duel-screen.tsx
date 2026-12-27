@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { io, type Socket } from 'socket.io-client';
 import { CANCEL_LABEL, OUTCOME_LABEL, type DuelView } from '@/lib/duel';
+import { filledCount, isPlacement, placementHint } from '@/lib/placement';
 import { inTelegram, shareInTelegram, useRunningTest } from '@/lib/telegram';
 import { QuestionPicture } from '../../../../question-picture';
+import { PlacementAnswer } from '../../../../placement-answer';
 import { Check, Close, Radio } from '../../../../attempts/[id]/icons';
 import q from '../../../../attempts/[id]/question-screen.module.css';
 import s from '../../../../student.module.css';
@@ -304,7 +306,9 @@ function Playing({
   const [error, setError] = useState<string | null>(null);
   const multi = cur.type === 'MULTIPLE_CHOICE';
   // The server takes only exactly this many options (the question's correct count).
-  const need = multi ? cur.correctCount : 1;
+  const placement = isPlacement(cur.type);
+  const need = multi || placement ? cur.correctCount : 1;
+  const count = placement ? filledCount(picked) : picked.length;
   const locked = !!submitted || remaining === 0;
 
   function toggle(id: string) {
@@ -334,9 +338,10 @@ function Playing({
             Ko&apos;p javobli: <b>{need} ta</b> javobni tanlang · {picked.length} / {need}
           </p>
         ) : (
-          <p className={s.note}>Bitta javobni tanlang.</p>
+          <p className={s.note}>{placement ? `${placementHint(cur.type)} · ${count} / ${need}` : 'Bitta javobni tanlang.'}</p>
         )}
-        <div className={`${q.options} ${styles.optionsGrid}`} role={multi ? 'group' : 'radiogroup'}>
+        {placement && <PlacementAnswer prompts={cur.prompts} options={cur.options} value={picked} onChange={locked ? undefined : setPicked} />}
+        {!placement && <div className={`${q.options} ${styles.optionsGrid}`} role={multi ? 'group' : 'radiogroup'}>
           {cur.options.map((o, i) => {
             const on = picked.includes(o.id);
             return (
@@ -355,16 +360,18 @@ function Playing({
               </button>
             );
           })}
-        </div>
+        </div>}
         <div className={styles.foot}>
           {cur.opponentAnswered ? <span className={styles.pill}>{rival?.displayName ?? 'Raqib'} javob tanladi</span> : <span />}
-          <button type="button" className={`${s.primaryButton} ${styles.confirm}`} disabled={busy || locked || picked.length !== need} onClick={confirm}>
+          <button type="button" className={`${s.primaryButton} ${styles.confirm}`} disabled={busy || locked || count !== need} onClick={confirm}>
             {submitted
               ? 'Javob yuborildi · raqib kutilmoqda'
               : remaining === 0
                 ? 'Vaqt tugadi'
-                : picked.length > 0 && picked.length < need
-                  ? `Yana ${need - picked.length} ta javob tanlang`
+                : count > 0 && count < need
+                  ? placement
+                    ? `Yana ${need - count} ta o'rin bo'sh`
+                    : `Yana ${need - count} ta javob tanlang`
                   : 'Javobni tasdiqlash'}
           </button>
         </div>
@@ -460,7 +467,10 @@ function Revealing({
             <span className={r.opponent?.isCorrect ? styles.ok : styles.bad}>{verdict(r.opponent)}</span>
           </p>
         </div>
-        <div className={`${q.options} ${styles.optionsGrid}`} role={multi ? 'group' : 'radiogroup'}>
+        {isPlacement(r.type) && (
+          <PlacementAnswer prompts={r.prompts} options={r.options} value={r.you?.optionIds ?? []} correctIds={r.correctOptionIds} />
+        )}
+        {!isPlacement(r.type) && <div className={`${q.options} ${styles.optionsGrid}`} role={multi ? 'group' : 'radiogroup'}>
           {r.options.map((o, i) => {
             const right = r.correctOptionIds.includes(o.id);
             const mine = !!r.you?.optionIds.includes(o.id);
@@ -478,7 +488,7 @@ function Revealing({
               </div>
             );
           })}
-        </div>
+        </div>}
         {r.explanation && <p className={s.note}>{r.explanation}</p>}
         <p className={s.note}>{last ? 'Natija' : `${r.position + 1}-savol`} {remaining} soniyadan keyin.</p>
       </section>

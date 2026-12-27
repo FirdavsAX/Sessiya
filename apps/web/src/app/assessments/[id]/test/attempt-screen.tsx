@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { call, clock, participantError, pendingKey, type AssessmentAttempt, type SavedAnswer } from '@/lib/assessment';
 import type { Point } from '@/lib/hotspot';
+import { filledCount, isPlacement, placementHint } from '@/lib/placement';
 import { useRunningTest } from '@/lib/telegram';
 import { HotspotPicture, QuestionPicture, usePreload } from '../../../question-picture';
+import { PlacementAnswer } from '../../../placement-answer';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from '../../../attempts/[id]/icons';
 import { Loading } from '../../../spinner';
 import styles from '../../../attempts/[id]/question-screen.module.css';
@@ -275,6 +277,8 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
   const q = questions[index]!;
   const picked = answers[q.questionId]?.selected ?? [];
   const hotspot = q.type === 'HOTSPOT';
+  const placement = isPlacement(q.type);
+  const filled = placement ? filledCount(picked) : 0;
   const multi = q.type === 'MULTIPLE_CHOICE';
   const answered = questions.filter((x) => given(answers[x.questionId])).length;
   const unanswered = questions.length - answered;
@@ -355,6 +359,10 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
                 {q.correctCount} ta javobni tanlang · {picked.length} / {q.correctCount}
               </p>
             </div>
+          ) : placement ? (
+            <p className={styles.hint}>
+              {placementHint(q.type)} · {filled}&nbsp;/&nbsp;{q.correctCount}
+            </p>
           ) : hotspot ? null : (
             <p className={styles.hint}>Bitta javobni tanlang.</p>
           )}
@@ -372,7 +380,17 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
             <QuestionPicture key={q.questionId} image={q.image} />
           ))}
 
-        {!hotspot && <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
+        {placement && (
+          <PlacementAnswer
+            key={q.questionId}
+            prompts={q.prompts}
+            options={q.options}
+            value={picked}
+            onChange={remaining > 0 ? (selected) => save({ selected, point: null }) : undefined}
+          />
+        )}
+
+        {!hotspot && !placement && <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
           {q.options.map((o, i) => {
             const on = picked.includes(o.id);
             return (
@@ -393,6 +411,12 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
           })}
         </div>}
 
+        {placement && filled > 0 && filled < q.correctCount && (
+          <div className={`${styles.notice} ${styles.noticeAccent}`}>
+            <Warn />
+            <p>Yana {q.correctCount - filled} ta o&apos;rin bo&apos;sh. Shunday qoldirsangiz, ball qisman bo&apos;ladi.</p>
+          </div>
+        )}
         {multi && picked.length > 0 && picked.length < q.correctCount && (
           <div className={`${styles.notice} ${styles.noticeAccent}`}>
             <Warn />
