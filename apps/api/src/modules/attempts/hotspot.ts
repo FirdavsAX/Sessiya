@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
+import type { QuestionType } from '../../generated/prisma/client.js';
 import { checkSelection } from './answer-check.js';
 
 // HOTSPOT questions (D141): the student puts a marker on the picture; it is
@@ -43,6 +44,7 @@ export const asPoint = (value: unknown): Point | null => (value as Point | null)
 
 /** What a question's answer is checked against: its options, or its areas (HOTSPOT). */
 export interface AnswerKey {
+  type: QuestionType;
   optionIds: readonly string[];
   correctOptionIds: readonly string[];
   areas: readonly Area[] | null;
@@ -62,7 +64,7 @@ export const isAnswered = (a: GivenAnswer): boolean => a.selectedOptionIds.lengt
 export function checkAnswer(key: AnswerKey, given: GivenAnswer): number {
   if (!key.areas) {
     if (given.point) throw new BadRequestException('This question takes options, not a point');
-    return checkSelection(key.optionIds, key.correctOptionIds, given.selectedOptionIds);
+    return checkSelection(key.type, key.optionIds, key.correctOptionIds, given.selectedOptionIds);
   }
   if (given.selectedOptionIds.length > 0) throw new BadRequestException('This question takes a point, not options');
   return given.point && hits(given.point, key.areas) ? 1 : 0;

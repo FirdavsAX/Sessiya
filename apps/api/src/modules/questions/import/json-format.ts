@@ -4,6 +4,7 @@ import {
   finishQuestion,
   type ImportImage,
   type ImportIssue,
+  type ParsedOption,
   type ParseResult,
   type ParsedQuestion,
 } from "./parsed-question.js";
@@ -16,15 +17,33 @@ export const JSON_FORMAT = "sessiya.questions.v1";
 const questionSchema = z.object({
   id: z.string().trim().max(100).nullish(),
   topic: z.string().nullish(),
-  type: z.enum(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "HOTSPOT"]).nullish(),
+  type: z.enum(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "MATCHING", "ORDERING", "HOTSPOT"]).nullish(),
   text: z.string(),
   /** Name of the image inside the file's set, e.g. images/img_001.jpg (D140) */
   image: z.string().nullish(),
   explanation: z.string().nullish(),
-  options: z.array(z.object({ text: z.string(), correct: z.boolean() })).default([]),
+  options: z.array(z.object({ text: z.string(), correct: z.boolean() })).nullish(),
+  /** MATCHING: the right pairs (D142) */
+  pairs: z.array(z.object({ left: z.string(), right: z.string() })).nullish(),
+  /** ORDERING: the rows in the right order (D142) */
+  items: z.array(z.string()).nullish(),
   /** The right places on the image, in percent of it (D141) */
   hotspot: z.object({ areas: areasSchema }).nullish(),
 });
+
+type JsonQuestion = z.infer<typeof questionSchema>;
+
+/** The one list its type uses; null when it is missing or another type's list is there. */
+function readOptions(q: JsonQuestion): ParsedOption[] | null {
+  const given = [q.options, q.pairs, q.items].filter((list) => list != null);
+  if (q.hotspot && given.length === 0) return [];
+  if (given.length !== 1) return null;
+  if (q.type === "MATCHING")
+    return q.pairs?.map((p) => ({ prompt: p.left, text: p.right, correct: true })) ?? null;
+  if (q.type === "ORDERING")
+    return q.items?.map((text) => ({ text, correct: true })) ?? null;
+  return q.options ?? null;
+}
 
 /** Fields of the v1 format that are not stored yet (D69). */
 const IGNORED = ["difficulty", "keywords"] as const;
@@ -99,6 +118,12 @@ function readItems(
       });
 
     const q = parsed.data;
+    const options = readOptions(q);
+    if (!options)
+      return errors.push({
+        at,
+        message: 'Javoblar turga mos emas: tanlovda "options", MATCHING da "pairs", ORDERING da "items", HOTSPOT da "hotspot" bo\'ladi',
+      });
     const image = q.image ? images.get(q.image) : null;
     // Never published without the picture it asks about
     if (image === undefined)
@@ -106,9 +131,10 @@ function readItems(
     const r = finishQuestion({
       at,
       topic: q.topic ?? null,
+      type: q.type,
       text: q.text,
       explanation: q.explanation ?? null,
-      options: q.options,
+      options,
       areas: q.hotspot?.areas,
       image,
       sourceId: q.id || null,

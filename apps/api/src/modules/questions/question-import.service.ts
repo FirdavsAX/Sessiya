@@ -9,6 +9,7 @@ import { ImagesService, imageSelect, type ImageView } from "../images/images.ser
 import type {
   ImportImage,
   ImportIssue,
+  ParsedOption,
   ParseResult,
   ParsedQuestion,
 } from "./import/parsed-question.js";
@@ -74,7 +75,7 @@ export interface ImportReview extends Omit<ImportPreview, "questions"> {
     type: ParsedQuestion["type"];
     text: string;
     explanation: string | null;
-    options: { text: string; correct: boolean }[];
+    options: ParsedOption[];
     duplicate: boolean;
     /** Earlier copy in the same file; null when not a duplicate or already in the subject */
     firstAt: number | null;
@@ -214,6 +215,7 @@ export class QuestionImportService {
             questionId: id,
             position: j + 1,
             text: o.text,
+            prompt: o.prompt ?? null,
             isCorrect: o.correct,
           })),
         ),

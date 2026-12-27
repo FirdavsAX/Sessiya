@@ -22,7 +22,7 @@ ALTER TABLE "questions" ADD CONSTRAINT "questions_hotspot_check"
          AND ("hotspot_areas" IS NULL
               OR ("image_id" IS NOT NULL AND jsonb_typeof("hotspot_areas") = 'array' AND "hotspot_areas" <> '[]'::jsonb)));
 
--- As before for choice questions; a hotspot has areas and a point in place of options
+-- As before for questions with options; a hotspot has areas and a point in place of options
 ALTER TABLE "assessment_attempt_questions" DROP CONSTRAINT "assessment_attempt_questions_check";
 ALTER TABLE "assessment_attempt_questions" ADD CONSTRAINT "assessment_attempt_questions_check"
   CHECK ("position" >= 1
@@ -31,7 +31,7 @@ ALTER TABLE "assessment_attempt_questions" ADD CONSTRAINT "assessment_attempt_qu
              THEN cardinality("option_order") >= 1
                   AND cardinality("correct_option_ids") >= 1
                   AND "correct_option_ids" <@ "option_order"
-                  AND "selected_option_ids" <@ "option_order"
+                  AND array_remove("selected_option_ids", '00000000-0000-0000-0000-000000000000'::uuid) <@ "option_order"
                   AND cardinality("selected_option_ids") <= cardinality("correct_option_ids")
                   AND "selected_point" IS NULL
              ELSE cardinality("option_order") = 0

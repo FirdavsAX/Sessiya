@@ -324,6 +324,10 @@ enum QuestionType {
   MULTIPLE_CHOICE
   /// Put a marker on the picture (D141): `hotspotAreas` in place of options
   HOTSPOT
+  /// Pairs: each option belongs to its own `prompt` (D142)
+  MATCHING
+  /// Options to put in order (D142)
+  ORDERING
 }
 
 /// DRAFT → PUBLISHED → ARCHIVED. Imports publish at once (D69). A published
@@ -405,8 +409,12 @@ model QuestionImage {
 model QuestionOption {
   id         String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   questionId String  @map("question_id") @db.Uuid
+  /// Matching and ordering: also the option's right place (D142)
   position   Int
   text       String
+  /// Matching only: the left side of the pair
+  prompt     String?
+  /// Always true in matching and ordering questions
   isCorrect  Boolean @map("is_correct")
 
   question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)

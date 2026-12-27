@@ -33,8 +33,8 @@ describe('areasSchema', () => {
 });
 
 describe('checkAnswer', () => {
-  const hotspot = { optionIds: [], correctOptionIds: [], areas: [rect] };
-  const choice = { optionIds: ['a', 'b'], correctOptionIds: ['a'], areas: null };
+  const hotspot = { type: 'HOTSPOT' as const, optionIds: [], correctOptionIds: [], areas: [rect] };
+  const choice = { type: 'SINGLE_CHOICE' as const, optionIds: ['a', 'b'], correctOptionIds: ['a'], areas: null };
 
   it('counts a hotspot as one right thing', () => {
     expect(correctCountOf(hotspot)).toBe(1);

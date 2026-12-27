@@ -41,8 +41,8 @@ describe('duel rules', () => {
   });
 
   it('a multiple-choice answer is correct only with exactly the correct set', () => {
-    expect(isExactlyCorrect(['a', 'b'], ['b', 'a'])).toBe(true);
-    expect(isExactlyCorrect(['a'], ['a', 'b'])).toBe(false);
-    expect(isExactlyCorrect(['a', 'b', 'c'], ['a', 'b'])).toBe(false);
+    expect(isExactlyCorrect('MULTIPLE_CHOICE', ['a', 'b'], ['b', 'a'])).toBe(true);
+    expect(isExactlyCorrect('MULTIPLE_CHOICE', ['a'], ['a', 'b'])).toBe(false);
+    expect(isExactlyCorrect('MULTIPLE_CHOICE', ['a', 'b', 'c'], ['a', 'b'])).toBe(false);
   });
 });

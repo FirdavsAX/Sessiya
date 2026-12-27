@@ -1,7 +1,7 @@
 // Pictures of questions (D140) and questions answered on them (HOTSPOT, D141).
 // Points and areas are in percent of the picture; types follow the API.
 
-export type QuestionType = 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'HOTSPOT';
+export type QuestionType = 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'MATCHING' | 'ORDERING' | 'HOTSPOT';
 /** A temporary link to a question's picture */
 export type ImageView = { url: string; width: number; height: number };
 export type Point = { x: number; y: number };
@@ -11,6 +11,8 @@ export type Area = { shape: 'rect' | 'ellipse'; left: number; top: number; width
 export const TYPE_LABEL: Record<QuestionType, string> = {
   SINGLE_CHOICE: 'Bitta javobli',
   MULTIPLE_CHOICE: "Ko'p javobli",
+  MATCHING: 'Moslashtirish',
+  ORDERING: 'Ketma-ketlik',
   HOTSPOT: 'Nuqtali',
 };
 

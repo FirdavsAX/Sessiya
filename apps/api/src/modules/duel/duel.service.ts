@@ -12,7 +12,7 @@ import type { DuelCancelReason, DuelResult, DuelStatus, Prisma, QuestionType } f
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
 import { AccessService, OPEN_SUBJECT } from '../access/access.service.js';
-import { shuffle } from '../attempts/attempts.service.js';
+import { correctIds, promptsOf, shuffleOptions } from '../attempts/answer-check.js';
 import {
   DUEL_QUESTION_COUNT,
   INVITE_TTL_MS,
@@ -79,6 +79,8 @@ export interface DuelQuestionView {
   type: QuestionType;
   text: string;
   image: ImageView | null;
+  /** Matching only: the left sides, one for each place (D142) */
+  prompts?: string[];
   /** In the Duel's fixed order, the same for both players. */
   options: { id: string; text: string }[];
   /**
@@ -161,7 +163,7 @@ const viewInclude = {
   opponent: { select: { displayName: true, avatarUrl: true } },
   questions: {
     orderBy: { position: 'asc' },
-    include: { question: { select: { type: true, text: true, image: { select: imageSelect }, explanation: true, options: { select: { id: true, text: true, isCorrect: true } } } } },
+    include: { question: { select: { type: true, text: true, image: { select: imageSelect }, explanation: true, options: { select: { id: true, text: true, position: true, prompt: true, isCorrect: true } } } } },
   },
   answers: true,
 } satisfies Prisma.DuelInclude;
@@ -314,10 +316,10 @@ export class DuelService {
       if (input.position !== duel.currentPosition) throw new ConflictException('Bu savolning vaqti tugagan');
       const dq = await tx.duelQuestion.findUniqueOrThrow({
         where: { duelId_position: { duelId, position: input.position } },
-        include: { question: { select: { type: true, options: { select: { id: true, isCorrect: true } } } } },
+        include: { question: { select: { type: true, options: { select: { id: true, position: true, isCorrect: true } } } } },
       });
       if (!dq.startedAt || !dq.deadlineAt || dq.revealedAt || now >= dq.deadlineAt) throw new ConflictException('Bu savolning vaqti tugagan');
-      const correct = dq.question.options.filter((o) => o.isCorrect).map((o) => o.id);
+      const correct = correctIds(dq.question.options);
       const invalid = selectionError(input.optionIds, dq.optionOrder, dq.question.type, correct.length);
       if (invalid) throw new BadRequestException(invalid);
       const existing = await tx.duelAnswer.findUnique({
@@ -331,7 +333,7 @@ export class DuelService {
           position: input.position,
           userId,
           selectedOptionIds: input.optionIds,
-          isCorrect: isExactlyCorrect(input.optionIds, correct),
+          isCorrect: isExactlyCorrect(dq.question.type, input.optionIds, correct),
           responseMs: now.getTime() - dq.startedAt.getTime(),
           submittedAt: now,
         },
@@ -551,8 +553,8 @@ export class DuelService {
 
   /** Fixes 25 random published questions with one option order for both players and starts question 1. */
   private async start(tx: Tx, duelId: string, subjectId: string, now: Date): Promise<DuelChange[]> {
-    const picked = await tx.$queryRaw<{ id: string }[]>`
-      SELECT id FROM questions WHERE subject_id = ${subjectId}::uuid AND status = 'PUBLISHED' AND type <> 'HOTSPOT'
+    const picked = await tx.$queryRaw<{ id: string; type: QuestionType }[]>`
+      SELECT id, type FROM questions WHERE subject_id = ${subjectId}::uuid AND status = 'PUBLISHED' AND type <> 'HOTSPOT'
       ORDER BY random() LIMIT ${DUEL_QUESTION_COUNT}`;
     if (picked.length < DUEL_QUESTION_COUNT) {
       await this.cancel(tx, duelId, 'NOT_ENOUGH_QUESTIONS', now);
@@ -560,17 +562,15 @@ export class DuelService {
     }
     const options = await tx.questionOption.findMany({
       where: { questionId: { in: picked.map((q) => q.id) } },
-      select: { id: true, questionId: true },
+      select: { id: true, questionId: true, position: true, isCorrect: true },
     });
-    const byQuestion = new Map<string, string[]>();
-    for (const o of options) byQuestion.set(o.questionId, [...(byQuestion.get(o.questionId) ?? []), o.id]);
     const deadlineAt = new Date(now.getTime() + QUESTION_TIME_MS);
     await tx.duelQuestion.createMany({
       data: picked.map((q, i) => ({
         duelId,
         position: i + 1,
         questionId: q.id,
-        optionOrder: shuffle(byQuestion.get(q.id) ?? []),
+        optionOrder: shuffleOptions({ type: q.type, options: options.filter((o) => o.questionId === q.id) }),
         ...(i === 0 ? { startedAt: now, deadlineAt } : {}),
       })),
     });
@@ -673,8 +673,9 @@ export class DuelService {
         type: q.question.type,
         text: q.question.text,
         image: this.images.view(q.question.image),
+        prompts: promptsOf(q.question.type, q.question.options),
         options: q.optionOrder.map((id) => ({ id, text: text.get(id) ?? '' })),
-        correctCount: q.question.options.filter((o) => o.isCorrect).length,
+        correctCount: correctIds(q.question.options).length,
       };
     };
 
@@ -697,7 +698,7 @@ export class DuelService {
       .filter((q) => q.revealedAt)
       .map((q) => ({
         ...questionView(q),
-        correctOptionIds: q.optionOrder.filter((id) => q.question.options.find((o) => o.id === id)?.isCorrect),
+        correctOptionIds: correctIds(q.question.options),
         explanation: q.question.explanation,
         you: answerOf(q.position, userId),
         opponent: answerOf(q.position, opponentId),

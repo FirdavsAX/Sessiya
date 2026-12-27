@@ -1,3 +1,5 @@
+import type { QuestionType } from '../../generated/prisma/client.js';
+import { countCorrect, isPlacement } from '../attempts/answer-check.js';
 import { correctCountOf, hits, type Area, type Point } from '../attempts/hotspot.js';
 import { scoreSession } from '../attempts/scoring.js';
 import { judge, type GradingPolicy } from './grading-policy.js';
@@ -13,9 +15,10 @@ import { judge, type GradingPolicy } from './grading-policy.js';
 export interface GradableQuestion {
   /** The question version frozen in the attempt (published questions never change, D53) */
   questionId: string;
+  type: QuestionType;
   /** Option ids shown to the student (the frozen option order) */
   optionIds: readonly string[];
-  /** Correct option ids of that same question version */
+  /** Correct option ids of that same question version, by place for matching and ordering (D142) */
   correctOptionIds: readonly string[];
   /** The saved answer; empty when unanswered */
   selectedOptionIds: readonly string[];
@@ -59,8 +62,9 @@ function foundCorrect(q: GradableQuestion): { found: number; answered: boolean }
   const picked = [...new Set(q.selectedOptionIds)].filter((id) => shown.has(id));
   if (picked.length === 0) return { found: 0, answered: false };
   if (picked.length > q.correctOptionIds.length) return { found: 0, answered: true };
-  const correct = new Set(q.correctOptionIds);
-  return { found: picked.filter((id) => correct.has(id)).length, answered: true };
+  // Places count from the raw answer: dropping an empty one would shift the rest
+  const answer = isPlacement(q.type) ? q.selectedOptionIds : picked;
+  return { found: countCorrect(q.type, q.correctOptionIds, answer), answered: true };
 }
 
 export function gradeAssessment(questions: readonly GradableQuestion[], policy: GradingPolicy): AssessmentGrade {

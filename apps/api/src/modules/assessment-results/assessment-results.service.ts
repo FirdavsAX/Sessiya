@@ -6,9 +6,11 @@ import type {
   AssessmentResultVisibility,
   AssessmentStatus,
   Prisma,
+  QuestionType,
 } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
+import { promptsOf } from '../attempts/answer-check.js';
 import { asAreas, asPoint, type Area, type Point } from '../attempts/hotspot.js';
 import { AssessmentAttemptsService } from '../assessment-attempts/assessment-attempts.service.js';
 import { effectiveAssessmentStatus, syncAssessmentStatuses } from '../assessments/assessment-codes.js';
@@ -66,9 +68,12 @@ export interface ResultAssessment extends GradingPolicy {
 export interface ResultQuestion {
   position: number;
   questionId: string;
+  type: QuestionType;
   text: string;
   image: ImageView | null;
   explanation: string | null;
+  /** Matching only: the left sides, one for each place (D142) */
+  prompts?: string[];
   /** In the order the participant saw them */
   options: { id: string; text: string; isCorrect: boolean }[];
   selectedOptionIds: string[];
@@ -108,6 +113,7 @@ export interface QuestionPerformance {
   questionId: string;
   /** Position in the assessment's frozen pool, when the question is in it */
   poolPosition: number | null;
+  type: QuestionType;
   text: string;
   image: ImageView | null;
   /** Participants (graded attempts) who got the question */
@@ -121,7 +127,8 @@ export interface QuestionPerformance {
   averageScore: number;
   /** Fully correct ÷ served, percent, 2 decimals */
   correctPercent: number;
-  options: { id: string; text: string; isCorrect: boolean; picked: number }[];
+  /** For matching and ordering `picked` counts how often the option was put in its right place (D142) */
+  options: { id: string; text: string; prompt: string | null; isCorrect: boolean; picked: number }[];
   /** HOTSPOT only: the areas and every marker put (D141) */
   correctAreas: Area[] | null;
   points: Point[];
@@ -355,8 +362,11 @@ export class AssessmentResultsService {
         SELECT o.option_id::text AS option_id, count(*)::int AS picked
         FROM assessment_attempt_questions aq
         JOIN assessment_results r ON r.attempt_id = aq.attempt_id
-        CROSS JOIN LATERAL unnest(aq.selected_option_ids) AS o(option_id)
+        JOIN questions q ON q.id = aq.question_id
+        CROSS JOIN LATERAL unnest(aq.selected_option_ids) WITH ORDINALITY AS o(option_id, place)
         WHERE r.assessment_id = ${assessmentId}::uuid
+          -- Matching and ordering list every option: only one in its right place says something (D142)
+          AND (q.type NOT IN ('MATCHING', 'ORDERING') OR aq.correct_option_ids[o.place] = o.option_id)
         GROUP BY o.option_id`,
       this.prisma.$queryRaw<{ question_id: string; point: Point }[]>`
         SELECT aq.question_id::text AS question_id, aq.selected_point AS point
@@ -374,7 +384,7 @@ export class AssessmentResultsService {
 
     const questionRows = await this.prisma.question.findMany({
       where: { id: { in: perQuestion.map((q) => q.question_id) } },
-      select: { id: true, text: true, hotspotAreas: true, image: { select: imageSelect }, options: { orderBy: { position: 'asc' }, select: { id: true, text: true, isCorrect: true } } },
+      select: { id: true, type: true, text: true, hotspotAreas: true, image: { select: imageSelect }, options: { orderBy: { position: 'asc' }, select: { id: true, text: true, prompt: true, isCorrect: true } } },
     });
     const questionById = new Map(questionRows.map((q) => [q.id, q]));
     const pickedBy = new Map(picks.map((p) => [p.option_id, p.picked]));
@@ -386,6 +396,7 @@ export class AssessmentResultsService {
         return {
           questionId: q.question_id,
           poolPosition: poolPosition.get(q.question_id) ?? null,
+          type: question.type,
           text: question.text,
           image: this.images.view(question.image),
           served: q.served,
@@ -489,7 +500,7 @@ export class AssessmentResultsService {
         selectedOptionIds: true,
         correctAreas: true,
         selectedPoint: true,
-        question: { select: { text: true, image: { select: imageSelect }, explanation: true, options: { select: { id: true, text: true } } } },
+        question: { select: { type: true, text: true, image: { select: imageSelect }, explanation: true, options: { select: { id: true, text: true, position: true, prompt: true } } } },
       },
     });
     const graded = await db.assessmentResultQuestion.findMany({
@@ -504,9 +515,11 @@ export class AssessmentResultsService {
       return {
         position: r.position,
         questionId: r.questionId,
+        type: r.question.type,
         text: r.question.text,
         image: this.images.view(r.question.image),
         explanation: r.question.explanation,
+        prompts: promptsOf(r.question.type, r.question.options),
         options: r.optionOrder.map((id) => ({ id, text: text.get(id) ?? '', isCorrect: correct.has(id) })),
         selectedOptionIds: r.selectedOptionIds,
         correctOptionIds: r.correctOptionIds,

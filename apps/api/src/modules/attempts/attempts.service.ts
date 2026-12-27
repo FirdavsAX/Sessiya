@@ -1,11 +1,11 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { randomInt } from 'node:crypto';
 import { z } from 'zod';
 import type { Prisma, QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ImagesService, imageSelect, type ImageView } from '../images/images.service.js';
 import { isActive } from '../access/access.service.js';
 import { bestStreak, scoreSession } from './scoring.js';
+import { answerSchema, correctIds, promptsOf, shuffle, shuffleOptions } from './answer-check.js';
 import { asAreas, asPoint, checkAnswer, correctCountOf, isAnswered, pointSchema, type AnswerKey, type Area, type Point } from './hotspot.js';
 
 /**
@@ -29,7 +29,7 @@ export const finishSchema = z.object({
     .array(
       z.object({
         questionId: z.uuid(),
-        selectedOptionIds: z.array(z.uuid()).max(10),
+        selectedOptionIds: answerSchema,
         /** HOTSPOT only: where the marker is (D141) */
         point: pointSchema.nullish(),
       }),
@@ -71,9 +71,12 @@ export interface AttemptQuestionView {
   type: QuestionType;
   text: string;
   image: ImageView | null;
-  /** How many options to pick */
+  /** How many options to pick; for matching and ordering, how many places to fill */
   correctCount: number;
+  /** Matching only: the left sides; `selectedOptionIds[i]` is the option put next to `prompts[i]` (D142) */
+  prompts?: string[];
   options: { id: string; text: string }[];
+  /** For matching and ordering: by place, an empty one is EMPTY_PLACE (D142) */
   selectedOptionIds: string[];
   /** HOTSPOT only: where the marker was put (D141) */
   selectedPoint: Point | null;
@@ -130,15 +133,6 @@ export interface AttemptResult {
     explanation: string | null;
   }[];
 }
-
-export const shuffle = <T>(items: T[]): T[] => {
-  const a = [...items];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
-};
 
 const attemptInclude = {
   questions: {
@@ -218,7 +212,7 @@ export class AttemptsService {
         subjectId: input.subjectId,
         ...(input.mode === 'SHADOW' ? SHADOW_USABLE : { status: 'PUBLISHED' }),
       },
-      select: { id: true, options: { select: { id: true } } },
+      select: { id: true, type: true, options: { select: { id: true, position: true, isCorrect: true } } },
     });
     const byId = new Map(questions.map((q) => [q.id, q]));
     if (input.questionIds.some((id) => !byId.has(id))) throw new BadRequestException('Question is not available');
@@ -242,7 +236,7 @@ export class AttemptsService {
             data: input.questionIds.map((questionId, i) => ({
               position: i + 1,
               questionId,
-              optionOrder: input.optionOrders?.get(questionId) ?? shuffle(byId.get(questionId)!.options.map((o) => o.id)),
+              optionOrder: input.optionOrders?.get(questionId) ?? shuffleOptions(byId.get(questionId)!),
             })),
           },
         },
@@ -308,6 +302,7 @@ export class AttemptsService {
           text: aq.question.text,
           image: this.images.view(aq.question.image),
           correctCount: correctCountOf(keyOf(aq)),
+          prompts: promptsOf(aq.question.type, aq.question.options),
           options: aq.optionOrder.map((id) => ({ id, text: options.get(id)!.text })),
           // A Shadow starts with nothing chosen, like a Practice (D100)
           selectedOptionIds: aq.selectedOptionIds,
@@ -374,7 +369,7 @@ export class AttemptsService {
         }
         const pool = await tx.question.findMany({
           where: { subjectId: a.subjectId, status: 'PUBLISHED', id: { notIn: served.map((s) => s.questionId) } },
-          select: { id: true, options: { select: { id: true } } },
+          select: { id: true, type: true, options: { select: { id: true, position: true, isCorrect: true } } },
         });
         const total = served.length + pool.length;
         const picked = shuffle(pool).slice(0, ENDLESS_BATCH);
@@ -385,7 +380,7 @@ export class AttemptsService {
             attemptId: a.id,
             position: start + i,
             questionId: q.id,
-            optionOrder: shuffle(q.options.map((o) => o.id)),
+            optionOrder: shuffleOptions(q),
             servedAt: now,
           })),
         });
@@ -603,8 +598,9 @@ export class AttemptsService {
 /** The live key of a question in an attempt; a published question never changes (D53). */
 function keyOf(aq: Pick<AttemptRow['questions'][number], 'optionOrder' | 'question'>): AnswerKey & { correctOptionIds: string[] } {
   return {
+    type: aq.question.type,
     optionIds: aq.optionOrder,
-    correctOptionIds: aq.question.options.filter((o) => o.isCorrect).map((o) => o.id),
+    correctOptionIds: correctIds(aq.question.options),
     areas: asAreas(aq.question.hotspotAreas),
   };
 }
@@ -620,6 +616,7 @@ function endlessQuestionView(aq: AttemptRow['questions'][number], images: Images
     text: aq.question.text,
     image: images.view(aq.question.image),
     correctCount: correctCountOf(keyOf(aq)),
+    prompts: promptsOf(aq.question.type, aq.question.options),
     options: aq.optionOrder.flatMap((id) => {
       const o = options.get(id);
       return o ? [{ id, text: o.text }] : [];

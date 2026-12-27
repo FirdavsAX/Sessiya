@@ -21,13 +21,14 @@ const exportedSchema = z.object({
 
 /** The page's own mark on the right answer, copied with its text: it would give the answer away. */
 const TICK = /\s*✓\s*$/u;
+const PAIR = /\s*↔\s*/;
 const MENTIONS_TABLE = /\b(table|jadval)/i;
 
 /**
  * A list of questions exported from a web page (docs/07 §2.3), turned into
- * items of the JSON format. Only choice and hotspot questions are taken: matching and
- * ordering ones mark every row as correct, so they would read as wrong
- * multiple-choice questions.
+ * items of the JSON format. Lettered answers are choices; numbered rows are
+ * the answer itself: pairs ("left ↔ right") or a sequence in the right order
+ * (D142). A hotspot has areas in place of answers (D141).
  */
 export function fromExport(list: readonly unknown[]): {
   items: unknown[];
@@ -49,24 +50,23 @@ export function fromExport(list: readonly unknown[]): {
       );
     const q = parsed.data;
     if (q.answers.length === 0 && !q.hotspot) return fail("Javob variantlari yo'q");
-    // Choices are lettered (A, B); numbered rows are pairs or a sequence
-    if (q.answers.some((a) => /^\s*\d/.test(a.key)))
-      return fail("Moslashtirish yoki ketma-ketlik savoli hozircha qo'llanmaydi");
+    const numbered = q.answers.filter((a) => /^\s*\d/.test(a.key)).length;
+    if (numbered > 0 && numbered < q.answers.length)
+      return fail("Harfli va raqamli javoblar aralash");
     if (q.images.length > 1) return fail("Bitta savolda bitta rasm bo'lishi mumkin");
     if (q.answers.some((a) => a.images.length > 0))
       return fail("Variantdagi rasm hozircha qo'llanmaydi");
     if (MENTIONS_TABLE.test(q.question) && !q.question.includes("|"))
       warnings.push({ at, message: "Savolda jadval tilga olingan, lekin faylda jadval yo'q" });
-    return {
-      id: q.id,
-      text: q.question,
-      image: q.images[0]?.path,
-      hotspot: q.hotspot,
-      options: q.answers.map((a) => ({
-        text: a.text.replace(TICK, ""),
-        correct: a.isCorrect,
-      })),
-    };
+    const question = { id: q.id, text: q.question, image: q.images[0]?.path };
+    if (q.hotspot) return { ...question, hotspot: q.hotspot, options: q.answers.map((a) => ({ text: a.text, correct: a.isCorrect })) };
+    const rows = q.answers.map((a) => a.text.replace(TICK, ""));
+    if (numbered === 0)
+      return { ...question, options: q.answers.map((a, j) => ({ text: rows[j], correct: a.isCorrect })) };
+    const pairs = rows.map((row) => row.split(PAIR));
+    if (pairs.every((p) => p.length === 1)) return { ...question, type: "ORDERING", items: rows };
+    if (pairs.some((p) => p.length !== 2)) return fail('Juftlik "chap ↔ o\'ng" ko\'rinishida emas');
+    return { ...question, type: "MATCHING", pairs: pairs.map(([left, right]) => ({ left, right })) };
   });
   return { items, errors, warnings };
 }

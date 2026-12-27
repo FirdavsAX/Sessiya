@@ -8,7 +8,7 @@
 - **Taklif:** talaba fan bo'yicha duel yaratadi va havola (taklif kodi) oladi. Kod 10 daqiqa amal qiladi, faqat bitta raqib qo'shila oladi. Raqib istalgan universitetdan bo'lishi mumkin. Tasodifiy raqib topish yo'q.
 - **Kirish huquqi:** ikkala talabada ham shu fan ochiq bo'lishi shart (`subject_access`; faqat bepul namuna yetmaydi). Fan katalogda ko'rinadigan bo'lishi kerak. Fanda kamida 25 ta nashr qilingan savol bo'lmasa, duel yaratilmaydi.
 - **Tayyorlik:** raqib qo'shilgach holat `READY` bo'ladi. Ikkalasi "Tayyor"ni bosishi kerak, muddat 2 daqiqa. Muddat o'tsa duel bekor qilinadi (natija va ball yo'q).
-- **Savollar:** start paytida server 25 ta tasodifiy nashr qilingan savolni tanlaydi va saqlaydi. Ikkalasiga bir xil savollar, bir xil tartibda, variantlar ham bir xil tartibda. Keyingi duellarda savollar takrorlanishi mumkin.
+- **Savollar:** start paytida server 25 ta tasodifiy nashr qilingan savolni tanlaydi va saqlaydi. Nuqtali savollar (`HOTSPOT`, D141) olinmaydi va 25 taga ham hisoblanmaydi. Ikkalasiga bir xil savollar, bir xil tartibda, variantlar ham bir xil tartibda. Keyingi duellarda savollar takrorlanishi mumkin.
 - **Vaqt:** har savolga alohida 30 soniya. Umumiy vaqt chegarasi yo'q. Muddat serverda absolyut vaqt sifatida saqlanadi.
 - **Javob:** tanlash va yuborish alohida amal. Server qabul qilgan javob yakuniy, o'zgartirib yoki qayta yuborib bo'lmaydi. Har savolga bitta javob.
 - **Tanlash soni (D105):** har savolda nechta variant tanlash kerakligi ko'rsatiladi (`correctCount` — to'g'ri variantlar soni, qaysilari emas; bittalik savolda 1). Javob aynan shuncha variantdan iborat bo'lishi kerak: ko'p ham, kam ham server tomonidan rad etiladi (400). Ikkala o'yinchiga bir xil qoida.

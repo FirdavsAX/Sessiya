@@ -1,5 +1,7 @@
-// Duel rules that need no database (#63, docs/10). Times are server times.
 import type { QuestionType } from '../../generated/prisma/client.js';
+import { countCorrect } from '../attempts/answer-check.js';
+
+// Duel rules that need no database (#63, docs/10). Times are server times.
 
 
 export const DUEL_QUESTION_COUNT = 25;
@@ -41,7 +43,8 @@ export function tally(answers: { isCorrect: boolean; responseMs: number }[]): Pl
  * null when the selection is valid: no repeats, every id one of the question's
  * shown options, and exactly as many options as the question has correct ones
  * (`required`; 1 for a single-choice question). Both players see `required`
- * as the question's `correctCount`, so the rule is the same for both.
+ * as the question's `correctCount`, so the rule is the same for both. Matching
+ * and ordering answers must fill every place (D142).
  */
 export function selectionError(selected: string[], shown: string[], type: QuestionType, required: number): string | null {
   if (selected.length === 0) return 'Choose an answer';
@@ -53,9 +56,7 @@ export function selectionError(selected: string[], shown: string[], type: Questi
   return null;
 }
 
-/** Fully correct: exactly the set of correct options, nothing more, nothing less. */
-export function isExactlyCorrect(selected: string[], correct: string[]): boolean {
-  if (selected.length !== correct.length) return false;
-  const want = new Set(correct);
-  return selected.every((id) => want.has(id));
+/** Fully correct: exactly the correct options, each in its place for matching and ordering (D142). */
+export function isExactlyCorrect(type: QuestionType, selected: string[], correct: string[]): boolean {
+  return selected.length === correct.length && countCorrect(type, correct, selected) === correct.length;
 }

@@ -2,7 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import type { QuestionType } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AccessService } from '../access/access.service.js';
-import { AttemptsService, GRACE_SECONDS, shuffle } from './attempts.service.js';
+import { shuffle } from './answer-check.js';
+import { AttemptsService, GRACE_SECONDS } from './attempts.service.js';
 
 export interface ExamHistoryItem {
   id: string;

@@ -30,10 +30,22 @@ describe("web export", () => {
     });
   });
 
-  it("leaves out what is not a choice question and keeps the rest", () => {
+  it("reads numbered rows as pairs or as the right order (D142)", () => {
+    const { questions, errors } = read(
+      question({ images: [], answers: [answer("1.", "Forebrain ↔ Telencephalon", true), answer("2.", "Midbrain ↔ Mesencephalon", true)] }),
+      question({ images: [], answers: [answer("1.", "Dura mater", true), answer("2.", "Pia mater", true)] }),
+    );
+    expect(errors).toEqual([]);
+    expect(questions).toMatchObject([
+      { type: "MATCHING", options: [{ prompt: "Forebrain", text: "Telencephalon" }, { prompt: "Midbrain", text: "Mesencephalon" }] },
+      { type: "ORDERING", options: [{ text: "Dura mater", correct: true }, { text: "Pia mater", correct: true }] },
+    ]);
+  });
+
+  it("leaves out what it cannot read and keeps the rest", () => {
     const { questions, errors, warnings } = read(
       question({ answers: [] }),
-      question({ answers: [answer("1.", "Forebrain ↔ Telencephalon", true), answer("2.", "Midbrain ↔ Mesencephalon", true)] }),
+      question({ answers: [answer("1.", "Forebrain ↔ Telencephalon", true), answer("2.", "Midbrain", true)] }),
       question({ images: [{ path: "images/other.jpg" }] }),
       question({ question: "The table shows the mass. Which row is right?" }),
       { id: 5 },
@@ -62,5 +74,24 @@ describe("images in the JSON format", () => {
 
   it("tells apart the same question about different images", () => {
     expect(doc({ image: "images/img_001.jpg" }).questions[0]!.contentHash).not.toBe(doc({}).questions[0]!.contentHash);
+  });
+});
+
+describe("matching and ordering in the JSON format (D142)", () => {
+  const doc = (q: object) =>
+    parseJsonFormat(JSON.stringify({ format: "sessiya.questions.v1", questions: [{ text: "Nima?", ...q }] }));
+  const error = (q: object) => doc(q).errors[0]?.message;
+
+  it("needs the list of its type", () => {
+    expect(error({ type: "ORDERING", options: [{ text: "x", correct: true }] })).toContain("turga mos emas");
+    expect(error({ items: ["x", "y"] })).toContain("turga mos emas");
+  });
+
+  it("refuses rows whose place would be unclear, and more than an answer can hold", () => {
+    const pairs = (...rows: [string, string][]) => ({ type: "MATCHING", pairs: rows.map(([left, right]) => ({ left, right })) });
+    expect(error(pairs(["a", "1"], ["a", "2"]))).toBe("Juftlikning chap tomoni takrorlangan");
+    expect(error(pairs(["a", "1"], ["b", "1"]))).toContain("Variant takrorlangan");
+    expect(error(pairs(["a", "1"], ["", "2"]))).toBe("Juftlikning chap tomoni bo'sh");
+    expect(error({ type: "ORDERING", items: Array.from({ length: 11 }, (_, i) => `q${i}`) })).toContain("ko'pi bilan 10");
   });
 });

@@ -4,6 +4,7 @@ import { gradeAssessment, type GradableQuestion } from './grading.js';
 
 const q = (id: string, correct: string[], selected: string[], options = ['a', 'b', 'c', 'd']): GradableQuestion => ({
   questionId: id,
+  type: correct.length > 1 ? 'MULTIPLE_CHOICE' : 'SINGLE_CHOICE',
   optionIds: options,
   correctOptionIds: correct,
   selectedOptionIds: selected,

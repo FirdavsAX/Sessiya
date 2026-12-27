@@ -31,7 +31,7 @@ export async function finalizeAttempt(tx: Tx, attemptId: string): Promise<boolea
       assessment: { select: { totalPoints: true, passPoints: true, gradeScale: true } },
       questions: {
         orderBy: { position: 'asc' },
-        select: { position: true, questionId: true, optionOrder: true, correctOptionIds: true, selectedOptionIds: true, correctAreas: true, selectedPoint: true },
+        select: { position: true, questionId: true, optionOrder: true, correctOptionIds: true, selectedOptionIds: true, correctAreas: true, selectedPoint: true, question: { select: { type: true } } },
       },
     },
   });
@@ -40,6 +40,7 @@ export async function finalizeAttempt(tx: Tx, attemptId: string): Promise<boolea
   const grade = gradeAssessment(
     attempt.questions.map((q) => ({
       questionId: q.questionId,
+      type: q.question.type,
       optionIds: q.optionOrder,
       correctOptionIds: q.correctOptionIds,
       selectedOptionIds: q.selectedOptionIds,
