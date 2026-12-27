@@ -19,6 +19,7 @@ import TeacherSubjects from "../../savolchi/teacher-subjects";
 import DesktopAccessBlock from "./desktop-access";
 import { Field } from "../../universities/universities-admin";
 import { Sheet } from "../../sheet";
+import { Select } from "../../select";
 import { initials, Pill } from "../../ui";
 import styles from "../../admin.module.css";
 import { Loading } from "../../../spinner";
@@ -458,14 +459,13 @@ function GrantForm({ userId, preset, onDone }: { userId: string; preset?: string
   return (
     <form className={styles.sheetForm} onSubmit={submit}>
       <Field label="Fan">
-        <select className={styles.input} value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
-          <option value="">{subjects ? "Tanlang" : "Yuklanmoqda…"}</option>
-          {subjects?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} — {s.place}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={subjectId}
+          onChange={setSubjectId}
+          placeholder={subjects ? "Tanlang" : "Yuklanmoqda…"}
+          disabled={!subjects}
+          options={(subjects ?? []).map((s) => ({ value: s.id, label: s.name, hint: s.place }))}
+        />
       </Field>
       <Field label="Summa, so'm">
         <input

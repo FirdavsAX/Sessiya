@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { adminApi, adminUpload, type AdminQuestion, type UploadedImage } from "@/lib/admin";
 import type { Area } from "@/lib/hotspot";
 import { Field } from "../../../universities/universities-admin";
+import { FileButton } from "../../../select";
 import styles from "../../../admin.module.css";
 import own from "../../../../question-picture.module.css";
 import { AreaEditor } from "./area-editor";
@@ -76,18 +77,13 @@ export function HotspotForm({
       <Field label="Savol matni">
         <textarea className={styles.textarea} value={text} maxLength={5000} required onChange={(e) => setText(e.target.value)} />
       </Field>
-      <Field label={image ? "Boshqa rasm" : "Rasm"}>
-        <input
-          className={styles.input}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          disabled={busy}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void upload(file);
-          }}
-        />
-      </Field>
+      <FileButton
+        accept="image/jpeg,image/png,image/webp"
+        disabled={busy}
+        onFiles={([file]) => file && void upload(file)}
+      >
+        {image ? "Boshqa rasm tanlash" : "Rasm tanlash"}
+      </FileButton>
       {image && <AreaEditor image={image} areas={areas} onChange={setAreas} />}
       <Field label="Izoh (ixtiyoriy)">
         <textarea className={styles.textarea} value={explanation} maxLength={5000} onChange={(e) => setExplanation(e.target.value)} />

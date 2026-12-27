@@ -14,6 +14,7 @@ import {
 } from "@/lib/admin";
 import { Field } from "../universities/universities-admin";
 import { Sheet } from "../sheet";
+import { Select } from "../select";
 import { Chips, ListRow, PageHeader, Pill, PriceField, priceReady } from "../ui";
 import styles from "../admin.module.css";
 import { Loading } from "../../spinner";
@@ -188,59 +189,47 @@ export default function SubjectsAdmin({
             )}
             <div className={styles.pickerRow}>
               <Field label="Muassasa">
-                <select
-                  className={styles.input}
+                <Select
                   value={query.university ?? ""}
-                  onChange={(e) => go({ university: e.target.value })}
-                >
-                  <option value="">Tanlang…</option>
-                  {(["UNIVERSITY", "SCHOOL"] as const)
+                  onChange={(university) => go({ university })}
+                  options={(["UNIVERSITY", "SCHOOL"] as const)
                     .filter((k) => !kind || k === kind)
-                    .map((k) => {
-                      const group = universities.filter((u) => u.kind === k);
-                      return group.length === 0 ? null : (
-                        <optgroup key={k} label={k === "SCHOOL" ? "Maktablar" : "Universitetlar"}>
-                          {group.map((u) => (
-                            <option key={u.id} value={u.id}>
-                              {u.name} · {u.city}
-                            </option>
-                          ))}
-                        </optgroup>
-                      );
-                    })}
-                </select>
+                    .flatMap((k) =>
+                      universities
+                        .filter((u) => u.kind === k)
+                        .map((u) => ({
+                          value: u.id,
+                          label: u.name,
+                          hint: u.city,
+                          group: k === "SCHOOL" ? "Maktablar" : "Universitetlar",
+                        })),
+                    )}
+                />
               </Field>
               <Field label={isSchool ? "Sinf" : "Yo'nalish"}>
-                <select
-                  className={styles.input}
+                <Select
                   value={program?.id ?? ""}
                   disabled={!programList || programList.length === 0}
-                  onChange={(e) => go({ university: query.university, program: e.target.value })}
-                >
-                  <option value="">Tanlang…</option>
-                  {programList?.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                      {isSchool ? ` (${p.terms[0]?.subjectCount ?? 0} fan)` : ""}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(id) => go({ university: query.university, program: id })}
+                  options={(programList ?? []).map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    hint: isSchool ? `${p.terms[0]?.subjectCount ?? 0} fan` : undefined,
+                  }))}
+                />
               </Field>
               {!isSchool && (
                 <Field label="Kurs va semestr">
-                  <select
-                    className={styles.input}
+                  <Select
                     value={term?.id ?? ""}
                     disabled={!program || program.terms.length === 0}
-                    onChange={(e) => go({ ...query, term: e.target.value })}
-                  >
-                    <option value="">Tanlang…</option>
-                    {program?.terms.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {termLabel(t)} ({t.subjectCount} fan)
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(id) => go({ ...query, term: id })}
+                    options={(program?.terms ?? []).map((t) => ({
+                      value: t.id,
+                      label: termLabel(t),
+                      hint: `${t.subjectCount} fan`,
+                    }))}
+                  />
                 </Field>
               )}
             </div>

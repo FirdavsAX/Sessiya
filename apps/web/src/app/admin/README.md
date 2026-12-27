@@ -19,6 +19,13 @@ stays on the left, content is at most 880px wide. Read this instead of Figma.
 - **Facts card**: grey background, label left / value right, orange switch (A·03).
 - **Accordion card**: section in a bordered card with child rows and an orange
   "+ ... qo'shish" text link at the bottom (A·03).
+- **Select** (`select.tsx`): every dropdown. Never a plain `<select>`. More than 8 options get a
+  search box; `hint` is a grey second line (where a subject belongs), `group` a heading.
+- **RowMenu** (`select.tsx`): "⋯" at the end of a list row. A row shows at most two buttons;
+  its other actions, the red ones last, go in this menu.
+- **FileButton** (`select.tsx`): choosing files, instead of the browser's file input.
+- **Button sizes**: 44px for main buttons and anything beside a field or a main button, 36px for
+  small ones in rows and card headings. Red outlined (`dangerText`) opens a dangerous action.
 - **Sheet** (A·04, A·13, A·14): forms for adding/granting/refunding open over the
   page; bottom sheet on a phone, centred dialog on desktop; full-width orange button.
 

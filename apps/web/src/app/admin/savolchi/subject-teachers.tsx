@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { adminApi, type SavolchiTeacherRow, type SubjectTeacherRow } from "@/lib/admin";
+import { Select } from "../select";
 import styles from "../admin.module.css";
 import { Loading } from "../../spinner";
 
@@ -98,15 +99,13 @@ export default function SubjectTeachers({
         </div>
       )}
       <div className={styles.searchRow}>
-        <select className={styles.input} value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="">O&apos;qituvchi tanlang</option>
-          {free.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.displayName}
-              {t.university ? ` — ${t.university.name}` : ""}
-            </option>
-          ))}
-        </select>
+        <Select
+            value={pick}
+            onChange={setPick}
+            placeholder="O'qituvchi tanlang"
+            aria-label="O'qituvchi tanlang"
+            options={free.map((t) => ({ value: t.id, label: t.displayName, hint: t.university?.name }))}
+          />
         <button
           type="button"
           className={styles.button}
@@ -115,12 +114,12 @@ export default function SubjectTeachers({
         >
           Biriktirish
         </button>
-        {universityId && (
-          <label className={styles.muted}>
-            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Barcha o&apos;qituvchilar
-          </label>
-        )}
       </div>
+      {universityId && (
+        <label className={styles.check}>
+          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Barcha o&apos;qituvchilar
+        </label>
+      )}
       {error && <p className={styles.error}>{error}</p>}
     </section>
   );

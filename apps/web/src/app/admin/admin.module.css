@@ -15,6 +15,7 @@
   padding: 16px 16px 20px;
   border-right: 1px solid var(--color-border);
   background: #fff;
+  overflow-y: auto;
 }
 
 .topBar {
@@ -268,8 +269,8 @@ a.menuItem:hover,
 .form {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 12px;
 }
 
 .field {
@@ -281,7 +282,7 @@ a.menuItem:hover,
 }
 
 .field.small {
-  flex: 0 0 110px;
+  flex: 1 1 140px;
 }
 
 /* A field stacked in a column: its 180px basis is a width, never a height */
@@ -307,9 +308,19 @@ a.menuItem:hover,
   font-size: 14px;
 }
 
+.input:hover:not(:disabled, :focus) {
+  border-color: #cfcfcc;
+}
+
 .input:focus {
   border-color: var(--color-primary);
   outline: none;
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+.input:disabled {
+  background: var(--color-surface-disabled);
+  color: var(--color-text-subtle);
 }
 
 .button {
@@ -331,20 +342,39 @@ a.menuItem:hover,
   cursor: default;
 }
 
+.button:hover:not(:disabled) {
+  background: #e67f1a;
+}
+
 .ghost {
-  height: 34px;
-  padding: 0 12px;
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
   border: 1px solid var(--color-border);
   border-radius: 10px;
   background: #fff;
   color: var(--color-text);
   font-size: 13px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
 }
 
+.ghost:hover:not(:disabled),
+.ghostWide:hover:not(:disabled),
+.ghostLink:hover,
+.chip:hover:not([aria-pressed="true"], :disabled) {
+  background: var(--color-surface-disabled);
+}
+
+/* A keyboard user sees where they are on every button and link */
+.content :is(button, a):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 .status {
-  height: 26px;
+  height: 36px;
   padding: 0 10px;
   border: 0;
   border-radius: 6px;
@@ -396,8 +426,17 @@ a.menuItem:hover,
 
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: 8px;
+}
+
+/* Buttons standing next to a main button or a field are as tall as it is */
+.actions:has(> .button) > .ghost,
+.form > .ghost,
+.searchRow > .ghost {
+  height: 44px;
 }
 
 .terms {
@@ -430,7 +469,10 @@ a.menuItem:hover,
   height: 30px;
 }
 
-.ghost:disabled {
+.ghost:disabled,
+.ghostWide:disabled,
+.iconButton:disabled,
+.dangerText:disabled {
   color: var(--color-text-subtle);
   cursor: default;
 }
@@ -590,7 +632,7 @@ a.menuItem:hover,
 }
 
 .number {
-  min-width: 44px;
+  min-width: 28px;
   color: var(--color-text-muted);
   font-size: 13px;
   font-weight: 600;
@@ -622,14 +664,16 @@ a.menuItem:hover,
 .check {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  align-self: flex-start;
+  gap: 8px;
+  cursor: pointer;
   font-size: 13px;
 }
 
 /* Sheet (Figma A·04, A·13, A·14): bottom sheet on a phone, dialog on desktop */
 .sheet {
-  width: min(440px, calc(100vw - 32px));
-  padding: 20px;
+  width: min(480px, calc(100vw - 32px));
+  padding: 24px;
   border: 0;
   border-radius: 16px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.16);
@@ -650,6 +694,7 @@ a.menuItem:hover,
     width: 100vw;
     max-width: 100vw;
     margin: auto 0 0;
+    padding: 20px 16px max(20px, env(safe-area-inset-bottom));
     border-radius: 16px 16px 0 0;
   }
 }
@@ -671,8 +716,9 @@ a.menuItem:hover,
 }
 
 .iconButton {
-  width: 32px;
-  height: 32px;
+  flex: none;
+  width: 36px;
+  height: 36px;
   border: 0;
   border-radius: 8px;
   background: var(--color-surface-disabled);
@@ -736,13 +782,13 @@ a.menuItem:hover,
 }
 
 .addSmall {
-  height: 30px;
-  padding: 0 10px;
+  height: 36px;
+  padding: 0 14px;
   border: 1px solid #f6c597;
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--color-primary-soft);
   color: var(--color-accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -752,6 +798,16 @@ a.menuItem:hover,
   width: 100%;
 }
 
+/* Fields of one row inside a sheet share it while there is room */
+.sheetForm .form > .field {
+  flex: 1 1 180px;
+  width: auto;
+}
+
+.sheetForm .form > .field.small {
+  flex-basis: 140px;
+}
+
 /* Figma page parts (ui.tsx) */
 .headerRow {
   display: flex;
@@ -759,6 +815,10 @@ a.menuItem:hover,
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px 16px;
+}
+
+.headerRow > .pill {
+  align-self: center;
 }
 
 .headerText {
@@ -781,6 +841,20 @@ a.menuItem:hover,
   .headerRow > .buttonLink {
     width: 100%;
     justify-content: center;
+  }
+
+  /* A short button or a status stays beside the title */
+  .headerRow {
+    align-items: flex-start;
+  }
+
+  .headerText {
+    flex-basis: 200px;
+  }
+
+  .headerRow > .pill {
+    align-self: flex-start;
+    margin-top: 6px;
   }
 
   /* "Arxiv" + main button side by side; the main button takes the rest */
@@ -822,24 +896,38 @@ a.menuItem:hover,
 .listRows {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--color-border);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.listRows > :last-child {
+  border-bottom: 0;
 }
 
 .listRow {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 4px;
+  min-height: 64px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--color-border);
   color: var(--color-text);
   text-decoration: none;
 }
 
-.listRow:hover {
+a.listRow:focus-visible {
+  outline-offset: -2px;
+}
+
+a.listRow:hover {
   background: var(--color-surface-disabled);
 }
 
 .listText {
+  color: inherit;
+  text-decoration: none;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -988,19 +1076,37 @@ a.menuItem:hover,
 
 .cardButtons {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
+.cardButtons:empty {
+  display: none;
+}
+
+/* Side by side on a phone and in a sheet; as wide as their text on a computer */
 .cardButtons > * {
-  flex: 1;
+  flex: 1 1 auto;
+}
+
+@media (min-width: 721px) {
+  .content > .cardButtons > *,
+  .card > .cardButtons > * {
+    flex: none;
+  }
+
+  .card > .button {
+    align-self: flex-start;
+  }
 }
 
 .cardButtons .ghost {
-  height: 40px;
+  height: 44px;
 }
 
 .ghostWide {
   height: 44px;
+  padding: 0 18px;
   border: 1px solid var(--color-border);
   border-radius: 10px;
   background: #fff;
@@ -1011,17 +1117,32 @@ a.menuItem:hover,
 }
 
 .dangerText {
-  padding: 0;
-  border: 0;
-  background: none;
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--color-error-border);
+  border-radius: 10px;
+  background: #fff;
   color: var(--color-error-text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.dangerText:hover:not(:disabled) {
+  background: var(--color-error-bg);
+}
+
+.cardButtons > .dangerText,
+.dangerZone > .dangerText,
+.dangerZone > .ghostLink {
+  height: 44px;
 }
 
 .buttonDanger {
   height: 44px;
+  padding: 0 18px;
   border: 0;
   border-radius: 10px;
   background: var(--color-error-text);
@@ -1053,8 +1174,12 @@ a.menuItem:hover,
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 4px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--color-border);
+}
+
+.dangerZone > .muted {
+  flex: 1 1 200px;
 }
 
 .dangerZone {
@@ -1088,10 +1213,11 @@ a.menuItem:hover,
 
 .codeActions {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
 }
 
+/* A row without anything to press adds no gap */
 .codeActions:empty {
   display: none;
 }
@@ -1108,10 +1234,6 @@ a.menuItem:hover,
     grid-column: 1 / -1;
   }
 
-  .codeActions > .ghost {
-    flex: 1 1 auto;
-  }
-
   .codeRow .code {
     overflow-wrap: anywhere;
   }
@@ -1123,13 +1245,6 @@ a.menuItem:hover,
     text-overflow: ellipsis;
   }
 
-  .codeButtons {
-    flex-direction: column;
-  }
-
-  .codeButtons > * {
-    flex: none;
-  }
 }
 
 /* User card: role change buttons side by side */
@@ -1158,15 +1273,137 @@ a.menuItem:hover,
   }
 }
 
+/* The form that fixes a question: fields keep their own height */
+form.list {
+  gap: 12px;
+}
+
+.list > .field {
+  flex: none;
+}
+
+/* Filters on the left, the list's button on the right */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Buttons for a whole list, above it */
+.listActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* A picker with its button, and an option under them */
+.addRow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fileRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.priceRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.priceRow .chip {
+  height: 44px;
+}
+
+.priceRow .input {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 280px;
+}
+
+.termEdit > div {
+  flex: 1 1 120px;
+}
+
+/* Plain links in the text of a page */
+:where(.content) a {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+/* Text on the left takes the room, so the card's buttons stay on the right */
+.cardHead > div:first-child {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.row > .grow {
+  flex-basis: 140px;
+}
+
+@media (max-width: 720px) {
+  .options {
+    margin-left: 26px;
+  }
+}
+
+/* The browser's blue checkbox in the panel's colours */
+.content input[type="checkbox"] {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid #c9c9c5;
+  border-radius: 6px;
+  background: #fff center / 14px no-repeat;
+  appearance: none;
+  cursor: pointer;
+}
+
+.content input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.content input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.content input[type="checkbox"]:is(:checked, :indeterminate) {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+.content input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%23202020' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3 7.5 2.6 2.6L11 4.5'/%3E%3C/svg%3E");
+}
+
+.content input[type="checkbox"]:indeterminate {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' stroke='%23202020' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M3.5 7h7'/%3E%3C/svg%3E");
+}
+
+.content input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* Ticked questions: the bar stays in view while the list scrolls */
 .selectBox {
   flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0;
   align-self: center;
-  accent-color: var(--color-primary);
-  cursor: pointer;
 }
 
 .bulkBar {
@@ -1191,19 +1428,14 @@ a.menuItem:hover,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   margin-left: auto;
 }
 
 .bulkActions .button,
 .bulkActions .buttonDanger {
-  height: 34px;
+  height: 36px;
   padding: 0 14px;
-  font-size: 13px;
-}
-
-.bulkActions .dangerText {
-  padding: 0 8px;
   font-size: 13px;
 }
 
@@ -1250,7 +1482,27 @@ a.menuItem:hover,
 
 /* A link beside the small buttons, at their height */
 .ghostLink.compact {
-  height: 34px;
-  padding: 0 12px;
+  height: 36px;
+  padding: 0 14px;
   font-size: 13px;
+}
+
+/* On a phone the question's type goes under the row instead of squeezing the text */
+@media (max-width: 720px) {
+  .sampleRow:has(> .badge) {
+    flex-wrap: wrap;
+  }
+
+  .sampleRow > .samplePick {
+    flex-basis: 180px;
+  }
+
+  .sampleRow > .badge {
+    order: 1;
+    margin-left: 68px;
+  }
+
+  .sampleRow > .sampleDetail {
+    order: 2;
+  }
 }

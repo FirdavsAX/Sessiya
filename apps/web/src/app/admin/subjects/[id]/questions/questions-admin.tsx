@@ -19,6 +19,7 @@ import { questionLine } from "@/lib/question-text";
 import { BulkBar, type Selection } from "./bulk-bar";
 import { HotspotForm } from "./hotspot-form";
 import { Field } from "../../../universities/universities-admin";
+import { Chips } from "../../../ui";
 import styles from "../../../admin.module.css";
 import { Loading } from "../../../../spinner";
 
@@ -27,6 +28,12 @@ const STATUS_LABEL: Record<QuestionStatus, string> = {
   PUBLISHED: "Nashr qilingan",
   ARCHIVED: "Arxiv",
 };
+
+const STATUS_FILTERS: { value: "" | QuestionStatus; label: string }[] = [
+  { value: "PUBLISHED", label: "Nashr qilingan" },
+  { value: "ARCHIVED", label: "Arxiv" },
+  { value: "", label: "Hammasi" },
+];
 
 /**
  * Questions of a subject (D70): find one by its permanent number or text, then
@@ -141,30 +148,15 @@ export default function QuestionsAdmin({
         </p>
       </div>
 
-      <div className={styles.form}>
-        <Field label="Qidirish">
-          <input
-            className={styles.input}
-            placeholder="Raqam (masalan 123) yoki matn"
-            value={q}
-            maxLength={200}
-            onChange={(e) => filter(setQ)(e.target.value)}
-          />
-        </Field>
-        <Field label="Holat" small>
-          <select
-            className={styles.input}
-            value={status}
-            onChange={(e) =>
-              changeStatus(e.target.value as "" | QuestionStatus)
-            }
-          >
-            <option value="PUBLISHED">Nashr qilingan</option>
-            <option value="ARCHIVED">Arxiv</option>
-            <option value="">Hammasi</option>
-          </select>
-        </Field>
-      </div>
+      <input
+        type="search"
+        className={styles.input}
+        placeholder="Raqam (masalan 123) yoki matn"
+        aria-label="Savol qidirish"
+        value={q}
+        maxLength={200}
+        onChange={(e) => filter(setQ)(e.target.value)}
+      />
 
       {adding ? (
         <section className={styles.card}>
@@ -179,13 +171,16 @@ export default function QuestionsAdmin({
           />
         </section>
       ) : (
-        <div className={styles.actions}>
-          <button type="button" className={styles.ghost} onClick={() => setAdding(true)}>
-            + Nuqtali savol
-          </button>
-          <Link href={`/admin/subjects/${id}/samples`} className={`${styles.ghostLink} ${styles.compact}`}>
-            Bepul namunalar
-          </Link>
+        <div className={styles.toolbar}>
+          <Chips value={status} options={STATUS_FILTERS} onChange={changeStatus} />
+          <div className={styles.listActions}>
+            <button type="button" className={styles.ghost} onClick={() => setAdding(true)}>
+              + Nuqtali savol
+            </button>
+            <Link href={`/admin/subjects/${id}/samples`} className={`${styles.ghostLink} ${styles.compact}`}>
+              Bepul namunalar
+            </Link>
+          </div>
         </div>
       )}
 
@@ -235,7 +230,7 @@ export default function QuestionsAdmin({
             />
           ))}
           {pages > 1 && (
-            <div className={styles.actions}>
+            <div className={styles.pager}>
               <button
                 className={styles.ghost}
                 disabled={page <= 1}

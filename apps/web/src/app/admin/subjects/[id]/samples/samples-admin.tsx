@@ -219,7 +219,7 @@ export default function SamplesAdmin({
                 </div>
               )}
               {pages > 1 && (
-                <div className={styles.actions}>
+                <div className={styles.pager}>
                   <button
                     type="button"
                     className={styles.ghost}

@@ -15,6 +15,7 @@ import {
   type Page,
 } from '@/lib/organizer';
 import { Sheet } from '../admin/sheet';
+import { Select } from '../admin/select';
 import { Field } from '../admin/universities/universities-admin';
 import { Chips, ListRow, PageHeader, Pill } from '../admin/ui';
 import { Loading } from '../spinner';
@@ -184,14 +185,13 @@ function CreateCollection({ base }: { base: string }) {
   return (
     <form className={styles.sheetForm} onSubmit={submit}>
       <Field label="Fan">
-        <select className={styles.input} value={subjectId} onChange={(e) => setSubjectId(e.target.value)} required>
-          <option value="">{subjects ? 'Tanlang' : 'Yuklanmoqda…'}</option>
-          {subjects?.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name} — {s.place}
-            </option>
-          ))}
-        </select>
+        <Select
+          value={subjectId}
+          onChange={setSubjectId}
+          placeholder={subjects ? 'Tanlang' : 'Yuklanmoqda…'}
+          disabled={!subjects}
+          options={(subjects ?? []).map((s) => ({ value: s.id, label: s.name, hint: s.place }))}
+        />
       </Field>
       <Field label="Nomi">
         <input
