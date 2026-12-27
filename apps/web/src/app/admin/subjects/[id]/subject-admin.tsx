@@ -113,6 +113,12 @@ function Active({
               Ro&apos;yxat
             </Link>
             <Link
+              href={`/admin/subjects/${subject.id}/samples`}
+              className={styles.ghostLink}
+            >
+              Bepul namunalar
+            </Link>
+            <Link
               href={`/admin/subjects/${subject.id}/import`}
               className={styles.buttonLink}
             >

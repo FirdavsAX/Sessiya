@@ -169,7 +169,7 @@ DRAFT → PUBLISHED → ARCHIVED
 - **Raqam:** har savolning fan ichida doimiy raqami bor (import tartibida); nusxa eski raqamni oladi. Admin savolni raqam yoki matn bo'yicha topadi (D70).
 - Keraksiz savolni admin `ARCHIVED` qiladi; adminlarga "Arxiv" belgisi bilan ko'rinib turadi. Admin bir nechta yoki filtrga mos barcha savolni belgilab, birdan arxivlaydi, tiklaydi yoki (faqat arxivdagilarini) butunlay o'chiradi: qoidalar bitta savolniki bilan bir xil, amal to'g'ri kelmagan savol o'tkazib yuboriladi, jurnalda har savolga alohida qator. Arxivdagi savolni admin tiklaydi yoki butunlay o'chiradi (D109): urinish yoki duelda ishlatilmagan savol jismonan o'chadi, ishlatilgani `deleted_at` bilan hamma joydan yashiriladi, tarix o'zgarmaydi. Tuzatish bilan almashtirilgan savol tiklanmaydi.
 - Fan kamida `examQuestionCount` ta `PUBLISHED` savol bo'lgandagina nashr qilinadi: imtihon har urinishda barcha savollardan tasodifiy shuncha savol oladi.
-- **Bepul namuna:** tizim `freeSampleCount` ta `PUBLISHED` savolni bir marta tasodifiy tanlaydi, keyin ular o'zgarmaydi (D37, D69).
+- **Bepul namuna:** tizim `freeSampleCount` ta `PUBLISHED` savolni bir marta tasodifiy tanlaydi, keyin ular o'zgarmaydi (D37, D69). Admin ularni istalgan payt o'zi tanlagan savollarga almashtiradi: fan sahifasi → «Bepul namunalar» (D144).
 
 ## 6. Hozircha yo'q
 

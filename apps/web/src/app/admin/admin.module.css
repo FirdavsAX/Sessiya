@@ -1439,4 +1439,65 @@ form.list {
   font-size: 13px;
 }
 
+/* Free samples (D144): one line per question, long text wraps beside the number */
+.sampleRow {
+  flex-wrap: nowrap;
+}
 
+.sampleRow:has(> .sampleDetail) {
+  flex-wrap: wrap;
+}
+
+.samplePick {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.samplePick:has(input:disabled) {
+  color: var(--color-text-subtle);
+  cursor: default;
+}
+
+.sampleText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sampleRow .iconButton,
+.sampleRow .ghost {
+  flex: none;
+}
+
+.sampleDetail {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* A link beside the small buttons, at their height */
+.ghostLink.compact {
+  height: 36px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+/* On a phone the question's type goes under the text instead of squeezing it */
+@media (max-width: 720px) {
+  .samplePick {
+    flex-wrap: wrap;
+  }
+
+  .samplePick > .sampleText {
+    flex-basis: 120px;
+  }
+
+  .samplePick > .badge {
+    margin-left: 30px;
+  }
+}

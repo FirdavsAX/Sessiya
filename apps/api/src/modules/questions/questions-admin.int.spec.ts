@@ -270,6 +270,35 @@ describe.skipIf(!url)("Question import and admin (database)", () => {
     );
   });
 
+  it("lets an admin choose the samples: the full number, only live questions (D144)", async () => {
+    const live = await prisma.question.findMany({
+      where: { subjectId, status: "PUBLISHED" },
+      orderBy: { position: "asc" },
+    });
+    const ids = live.slice(0, 10).map((q) => q.id);
+    const chosen = async () =>
+      (await questions.list(subjectId, { status: "PUBLISHED", sample: true })).items.map((q) => q.id);
+
+    const page = await questions.chooseSamples(subjectId, { questionIds: ids });
+    expect(page.items.map((q) => q.id)).toEqual(ids);
+    expect(await prisma.question.count({ where: { subjectId, isSample: true } })).toBe(10);
+
+    const choose = (questionIds: string[]) => questions.chooseSamples(subjectId, { questionIds });
+    await expect(choose(ids.slice(1))).rejects.toBeInstanceOf(BadRequestException);
+    await expect(choose([...ids.slice(1), ids[1]!])).rejects.toBeInstanceOf(BadRequestException);
+    const archived = await prisma.question.findFirstOrThrow({ where: { subjectId, status: "ARCHIVED" } });
+    await expect(choose([...ids.slice(1), archived.id])).rejects.toBeInstanceOf(ConflictException);
+    await expect(questions.chooseSamples(missing, { questionIds: [] })).rejects.toBeInstanceOf(NotFoundException);
+    expect(await chosen()).toEqual(ids);
+
+    // Archiving a chosen one leaves the other nine as they are
+    await questions.archive(ids[0]!, adminId);
+    const after = await chosen();
+    expect(after).toHaveLength(10);
+    expect(after).toEqual(expect.arrayContaining(ids.slice(1)));
+    await questions.restore(ids[0]!, adminId);
+  });
+
   it("publishes the subject only with enough questions; sample count changes re-sync", async () => {
     await expect(
       subjects.updateSubject(subjectId, {

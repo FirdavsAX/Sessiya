@@ -16,7 +16,7 @@ import {
 import { areasSchema, asAreas, type Area } from "../attempts/hotspot.js";
 import { QuestionImportService } from "./question-import.service.js";
 import { finishQuestion } from "./import/parsed-question.js";
-import { syncSamples } from "./question-samples.js";
+import { chooseSamples, syncSamples } from "./question-samples.js";
 import {
   moveToFixedVersion,
   removeFromCollections,
@@ -27,7 +27,14 @@ export const listQuestionsSchema = z.object({
   status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).optional(),
   /** Question number (D70) or words from the text */
   q: z.string().trim().max(200).optional(),
+  /** true: only the free samples (D144) */
+  sample: z.stringbool().optional(),
   page: z.coerce.number().int().min(1).max(1000).default(1),
+});
+
+/** The questions students without access get for free (D144); at most as `freeSampleCount` allows. */
+export const chooseSamplesSchema = z.object({
+  questionIds: z.array(z.uuid()).max(50),
 });
 
 export const fixQuestionSchema = z.object({
@@ -58,6 +65,7 @@ export const createHotspotSchema = z.object({
 });
 
 export type ListQuestions = z.infer<typeof listQuestionsSchema>;
+export type ChooseSamples = z.infer<typeof chooseSamplesSchema>;
 export type FixQuestion = z.infer<typeof fixQuestionSchema>;
 export type CreateHotspot = z.infer<typeof createHotspotSchema>;
 
@@ -134,7 +142,7 @@ export class QuestionsAdminService {
   /** The filter of the list; 404 for an unknown or deleted subject. */
   private async listWhere(
     subjectId: string,
-    { status, q }: Partial<ListQuestions>,
+    { status, q, sample }: Partial<ListQuestions>,
   ): Promise<Prisma.QuestionWhereInput> {
     await this.prisma.subject
       .findUniqueOrThrow({
@@ -148,6 +156,7 @@ export class QuestionsAdminService {
       // A permanently deleted question is gone from every list
       deletedAt: null,
       ...(status && { status }),
+      ...(sample !== undefined && { isSample: sample }),
       ...(number !== null
         ? { position: number }
         : q
@@ -195,6 +204,12 @@ export class QuestionsAdminService {
         })
         .catch(notFound),
     );
+  }
+
+  /** Replaces the subject's free samples with the admin's choice (D144); answers the new set. */
+  async chooseSamples(subjectId: string, { questionIds }: ChooseSamples): Promise<QuestionPage> {
+    await this.prisma.$transaction((tx) => chooseSamples(tx, subjectId, questionIds));
+    return this.list(subjectId, { status: "PUBLISHED", sample: true });
   }
 
   /** The subject of a question that is not permanently deleted; 404 otherwise. */
