@@ -183,6 +183,9 @@ export default function QuestionsAdmin({
           <button type="button" className={styles.ghost} onClick={() => setAdding(true)}>
             + Nuqtali savol
           </button>
+          <Link href={`/admin/subjects/${id}/samples`} className={`${styles.ghostLink} ${styles.compact}`}>
+            Bepul namunalar
+          </Link>
         </div>
       )}
 

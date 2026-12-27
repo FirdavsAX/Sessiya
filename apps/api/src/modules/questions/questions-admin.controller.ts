@@ -7,6 +7,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   UploadedFile,
   UseInterceptors,
@@ -25,11 +26,13 @@ import {
   type UploadedImport,
 } from "./question-import.service.js";
 import {
+  chooseSamplesSchema,
   createHotspotSchema,
   fixQuestionSchema,
   listQuestionsSchema,
   QuestionsAdminService,
   type AdminQuestion,
+  type ChooseSamples,
   type CreateHotspot,
   type DeletedQuestion,
   type FixQuestion,
@@ -137,6 +140,15 @@ export class QuestionsAdminController {
     @Query({ schema: listQuestionsSchema }) query: ListQuestions,
   ): Promise<QuestionRef[]> {
     return this.questions.listIds(subjectId, query);
+  }
+
+  /** Sets which questions are the free samples (D144). */
+  @Put("subjects/:id/samples")
+  chooseSamples(
+    @Param("id", ParseUUIDPipe) subjectId: string,
+    @Body({ schema: chooseSamplesSchema }) body: ChooseSamples,
+  ): Promise<QuestionPage> {
+    return this.questions.chooseSamples(subjectId, body);
   }
 
   /** Archives, restores or permanently deletes the selected questions. */

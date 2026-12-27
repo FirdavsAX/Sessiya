@@ -107,7 +107,7 @@ Texnik qoidalar:
 ### Bepul namuna savollar ✅ (D37)
 
 - Sotib olinmagan fanda talaba **faqat Practice** rejimida, **faqat 10 ta namuna savolni** ishlay oladi.
-- 💡 Namuna savollar **qat'iy belgilangan to'plam**: admin 10 ta savolni "namuna" deb belgilaydi; belgilamasa, tizim bir marta 10 tasini tanlab qotiradi. Shunday qilib, Practice'ni qayta-qayta boshlab butun bazani ko'rib chiqib bo'lmaydi.
+- ✅ Namuna savollar **qat'iy belgilangan to'plam** (D144): admin 10 ta savolni "namuna" deb belgilaydi; belgilamasa, tizim bir marta 10 tasini tanlab qotiradi. Shunday qilib, Practice'ni qayta-qayta boshlab butun bazani ko'rib chiqib bo'lmaydi.
 - Namuna savollar boshqa rejimlarda ishlatilmaydi.
 
 ### Reytingga ta'siri ✅ (D139)
