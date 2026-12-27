@@ -241,7 +241,7 @@ function EndlessRun({ attempt }: { attempt: AttemptView }) {
                 </div>
               ) : isPlacement(q.type) ? (
                 <p className={styles.hint}>
-                  {placementHint(q.type)} · {filledCount(selected)}&nbsp;/&nbsp;{q.correctCount}
+                  {placementHint(q.type, selected, q.correctCount)}
                 </p>
               ) : q.type === 'HOTSPOT' ? null : (
                 <p className={styles.hint}>Bitta javobni tanlang.</p>

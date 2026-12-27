@@ -1,4 +1,4 @@
-/* Matching and ordering answers (D142): the places on top, the options left to place below. */
+/* Matching answers, and any placement answer once given (D142): the places on top, the options left to place below. */
 
 .root {
   display: flex;

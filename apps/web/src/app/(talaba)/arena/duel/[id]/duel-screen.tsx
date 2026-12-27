@@ -342,7 +342,7 @@ function Playing({
             Ko&apos;p javobli: <b>{need} ta</b> javobni tanlang · {picked.length} / {need}
           </p>
         ) : (
-          <p className={s.note}>{placement ? `${placementHint(cur.type)} · ${count} / ${need}` : 'Bitta javobni tanlang.'}</p>
+          <p className={s.note}>{placement ? placementHint(cur.type, picked, need) : 'Bitta javobni tanlang.'}</p>
         )}
         {placement && <PlacementAnswer prompts={cur.prompts} options={cur.options} value={picked} onChange={locked ? undefined : setPicked} />}
         {!placement && <div className={`${q.options} ${styles.optionsGrid}`} role={multi ? 'group' : 'radiogroup'}>

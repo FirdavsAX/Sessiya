@@ -362,7 +362,7 @@ function Screen({ attempt }: { attempt: AssessmentAttempt }) {
             </div>
           ) : placement ? (
             <p className={styles.hint}>
-              {placementHint(q.type)} · {filled}&nbsp;/&nbsp;{q.correctCount}
+              {placementHint(q.type, picked, q.correctCount)}
             </p>
           ) : hotspot ? null : (
             <p className={styles.hint}>Bitta javobni tanlang.</p>
