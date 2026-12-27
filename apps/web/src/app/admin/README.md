@@ -32,6 +32,8 @@ A·15 Faollashtirish kodlari.
 
 Not in Figma, approved by Firdavs (D126): **Tekshiruv navbati** (`/admin/submissions`), a list
 with chips and the review page in the import page's layout (A·07–08).
+**Bepul namunalar** (`/admin/subjects/:id/samples`, D144): the chosen samples, then a searchable
+list to tick others; the bottom bar saves only a full set.
 
 Tokens: `globals.css` (`--color-primary` #f28c28, `--color-accent` #97480c, borders #eaeaea).
 
