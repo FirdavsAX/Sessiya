@@ -92,9 +92,20 @@ Qoidalar:
 
 ### 2.3. Veb-sahifadan olingan JSON
 
-Ildizi massiv bo'lgan fayl ham qabul qilinadi: `[{ "id", "question", "images": [{ "path" }], "answers": [{ "key", "text", "isCorrect" }] }]`.
+Ildizi massiv bo'lgan fayl ham qabul qilinadi: `[{ "id", "type", "question", "images": [{ "id", "path" }], "answers": [{ "key", "text", "isCorrect" }], "hotspots": [...], "extra" }]`.
 
-- `key` harf bo'lsa (A, B) tanlovli savol. Raqam bo'lsa (1., 2.) qatorlar javobning o'zi: hammasida `↔` bo'lsa moslashtirish, bo'lmasa ketma-ketlik (D142). `hotspot` maydoni bor savol nuqtali bo'ladi (D141). Qolgan javobsiz savollar xatolar ro'yxatiga tushadi.
+| `type` | Bizdagi tur | Javob qayerda |
+|---|---|---|
+| `single_choice` | `SINGLE_CHOICE` | `answers` da bitta `isCorrect: true` |
+| `multiple_choice` | `MULTIPLE_CHOICE` | `answers` da bir nechta `isCorrect: true` |
+| `matching` | `MATCHING` | har `answers[].text` da `chap ↔ o'ng` |
+| `correct_sequence` | `ORDERING` | `answers` tartibi |
+| `marking` | `HOTSPOT` | `hotspots` (D141) |
+| `null` | — | aniqlanmagan: yuklanmaydi, xatolar ro'yxatida "qo'lda tekshiring" |
+
+- `hotspots`: `[{ "isCorrect", "imageId", "imagePath", "percent": { "left", "top", "width", "height" } }]`, rasmga nisbatan foizda, to'rtburchak. Faqat `isCorrect: true` hududlar olinadi, istalgan biri to'g'ri. Rasm chetidan chiqqan hududning rasm ichidagi qismi saqlanadi.
+- `type` javoblarga mos kelmasa (masalan `single_choice` da ikkita to'g'ri javob), savol xatolar ro'yxatiga tushadi. `type` umuman yo'q eski faylda tur javoblardan aniqlanadi: `key` harf bo'lsa tanlovli, raqam bo'lsa moslashtirish (`↔` bor) yoki ketma-ketlik (D142).
+- `extra` saqlanmaydi: "To'g'ri ketma-ketlik:" dan boshqa matn bo'lsa, import ogohlantiradi. `page` va `number` o'qilmaydi.
 - Variant oxiridagi `✓` belgisi olib tashlanadi.
 - Matnda jadval tilga olinib, o'zi (`| … |` qatorlari) bo'lmasa, import ogohlantiradi.
 
