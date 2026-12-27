@@ -128,6 +128,8 @@ export default function QuestionsAdmin({
         </Field>
       </div>
 
+      <ArchiveAll subjectId={id} onDone={() => filter(setReload)(reload + 1)} />
+
       {adding ? (
         <section className={styles.card}>
           <h2 className={styles.cardTitle}>Yangi nuqtali savol</h2>
@@ -194,6 +196,95 @@ export default function QuestionsAdmin({
           )}
         </section>
       )}
+    </>
+  );
+}
+
+/** Archives every published question of the subject, whatever the search shows. */
+function ArchiveAll({
+  subjectId,
+  onDone,
+}: {
+  subjectId: string;
+  onDone: () => void;
+}) {
+  // Published questions in the whole subject, read when the confirm opens
+  const [count, setCount] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function ask() {
+    setBusy(true);
+    setMessage(null);
+    setError(null);
+    const r = await adminApi<QuestionPage>(
+      `/subjects/${subjectId}/questions?status=PUBLISHED`,
+    );
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    if (r.data.total === 0) return setMessage("Nashr qilingan savol yo'q");
+    setCount(r.data.total);
+  }
+
+  async function archiveAll() {
+    setBusy(true);
+    setError(null);
+    const r = await adminApi<{ archived: number }>(
+      `/subjects/${subjectId}/questions/archive-all`,
+      "POST",
+    );
+    setBusy(false);
+    if (!r.ok)
+      return setError(
+        r.status === 409 ? "Fan arxivda, savollari o'zgarmaydi" : r.error,
+      );
+    setCount(null);
+    setMessage(`${r.data.archived} ta savol arxivga o'tkazildi`);
+    onDone();
+  }
+
+  return (
+    <>
+      {count !== null && (
+        <p className={styles.error}>
+          Fandagi barcha {count} ta savol arxivga o&apos;tkazilsinmi?
+          Talabalarga boshqa chiqmaydi. Tiklash faqat bittalab.
+        </p>
+      )}
+      {message && <p className={styles.muted}>{message}</p>}
+      {error && <p className={styles.error}>{error}</p>}
+      <div className={styles.actions}>
+        {count === null ? (
+          <button
+            type="button"
+            className={styles.dangerText}
+            disabled={busy}
+            onClick={() => void ask()}
+          >
+            Barchasini arxivlash
+          </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className={styles.buttonDanger}
+              disabled={busy}
+              onClick={() => void archiveAll()}
+            >
+              Ha, barchasini arxivga
+            </button>
+            <button
+              type="button"
+              className={styles.ghost}
+              disabled={busy}
+              onClick={() => setCount(null)}
+            >
+              Yo&apos;q
+            </button>
+          </>
+        )}
+      </div>
     </>
   );
 }

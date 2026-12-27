@@ -30,6 +30,7 @@ import {
   listQuestionsSchema,
   QuestionsAdminService,
   type AdminQuestion,
+  type ArchivedQuestions,
   type CreateHotspot,
   type DeletedQuestion,
   type FixQuestion,
@@ -120,6 +121,15 @@ export class QuestionsAdminController {
     @Query({ schema: listQuestionsSchema }) query: ListQuestions,
   ): Promise<QuestionPage> {
     return this.questions.list(subjectId, query);
+  }
+
+  /** Archives all live questions of the subject at once. */
+  @Post("subjects/:id/questions/archive-all")
+  archiveAll(
+    @CurrentAuth() auth: AuthContext,
+    @Param("id", ParseUUIDPipe) subjectId: string,
+  ): Promise<ArchivedQuestions> {
+    return this.questions.archiveAll(subjectId, auth.user.id);
   }
 
   /** One question answered on its picture (D141); the picture is uploaded first. */

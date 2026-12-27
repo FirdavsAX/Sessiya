@@ -165,6 +165,33 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
     );
   });
 
+  it('archives all live questions of one subject at once, each in the journal', async () => {
+    const admin = await db.user('ADMIN', 'Admin');
+    const [subject, other] = [await db.subject('Anatomiya'), await db.subject('Boshqa')];
+    const live = [await db.question(subject.id, 1, [true, false]), await db.question(subject.id, 2, [true, false])];
+    await db.prisma.question.update({ where: { id: live[0].id }, data: { isSample: true } });
+    const old = await db.question(subject.id, 3, [true, false]);
+    await questions.archive(old.id, admin.id);
+    const untouched = await db.question(other.id, 1, [true, false]);
+
+    expect(await questions.archiveAll(subject.id, admin.id)).toEqual({ archived: 2 });
+    const rows = await db.prisma.question.findMany({ where: { subjectId: subject.id } });
+    expect(rows.map((r) => [r.status, r.isSample, r.deletedAt])).toEqual(Array(3).fill(['ARCHIVED', false, null]));
+    expect(await questions.get(untouched.id)).toMatchObject({ status: 'PUBLISHED' });
+    const log = await db.prisma.adminAction.findMany({ where: { adminId: admin.id, action: 'ARCHIVE_QUESTION' } });
+    expect(log.map((l) => l.targetId).sort()).toEqual([...live, old].map((q) => q.id).sort());
+
+    // Nothing left: no error, no journal rows. Each one can still be restored
+    expect(await questions.archiveAll(subject.id, admin.id)).toEqual({ archived: 0 });
+    expect(await db.prisma.adminAction.count({ where: { adminId: admin.id } })).toBe(3);
+    expect(await questions.restore(live[0].id, admin.id)).toMatchObject({ status: 'PUBLISHED' });
+
+    // An archived subject is read-only; a missing one is 404
+    await subjects.archive(subject.id, admin.id);
+    await expect(questions.archiveAll(subject.id, admin.id)).rejects.toBeInstanceOf(ConflictException);
+    await expect(questions.archiveAll(admin.id, admin.id)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
   it('does not restore a question a fix replaced, nor over a live one with its number', async () => {
     const admin = await db.user('ADMIN', 'Admin');
     const subject = await db.subject('Tarix');
