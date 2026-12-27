@@ -1487,17 +1487,22 @@ form.list {
   font-size: 13px;
 }
 
-/* On a phone the question's type goes under the text instead of squeezing it */
+/* On a phone the question's type goes under the row instead of squeezing the text */
 @media (max-width: 720px) {
-  .samplePick {
+  .sampleRow:has(> .badge) {
     flex-wrap: wrap;
   }
 
-  .samplePick > .sampleText {
-    flex-basis: 120px;
+  .sampleRow > .samplePick {
+    flex-basis: 180px;
   }
 
-  .samplePick > .badge {
-    margin-left: 30px;
+  .sampleRow > .badge {
+    order: 1;
+    margin-left: 68px;
+  }
+
+  .sampleRow > .sampleDetail {
+    order: 2;
   }
 }
