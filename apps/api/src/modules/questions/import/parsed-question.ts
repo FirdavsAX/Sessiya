@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { Area } from "../../attempts/hotspot.js";
 import type { QuestionType } from "../../../generated/prisma/client.js";
 import { MAX_ANSWER_OPTIONS, isPlacement } from "../../attempts/answer-check.js";
 
@@ -19,6 +20,8 @@ export interface ParsedQuestion {
   explanation: string | null;
   /** Matching and ordering: in the right order (D142) */
   options: ParsedOption[];
+  /** HOTSPOT only, else null (D141) */
+  areas: Area[] | null;
   imageId: string | null;
   /** The question's id in the file (D140) */
   sourceId: string | null;
@@ -98,6 +101,8 @@ export function finishQuestion(draft: {
   text: string;
   explanation: string | null;
   options: ParsedOption[];
+  /** Given: a HOTSPOT question, without options (D141) */
+  areas?: Area[] | null;
   image?: ImportImage | null;
   sourceId?: string | null;
 }): { question: ParsedQuestion } | { error: string } {
@@ -113,10 +118,15 @@ export function finishQuestion(draft: {
   if (!text && !draft.image) return { error: "Savol matni bo'sh" };
   if (text.length > MAX_QUESTION_TEXT)
     return { error: `Savol matni ${MAX_QUESTION_TEXT} belgidan uzun` };
+  if (draft.areas) {
+    if (options.length > 0) return { error: "Nuqtali savolda variant bo'lmaydi" };
+    if (!draft.image) return { error: "Nuqtali savolga rasm kerak" };
+    if (!text) return { error: "Savol matni bo'sh" };
+  }
   if (options.some((o) => !o.text)) return { error: "Bo'sh variant bor" };
   if (options.some((o) => o.text.length > MAX_OPTION_TEXT))
     return { error: `Variant ${MAX_OPTION_TEXT} belgidan uzun` };
-  if (options.length < 2) return { error: "Variantlar 2 tadan kam" };
+  if (!draft.areas && options.length < 2) return { error: "Variantlar 2 tadan kam" };
   if (placement && options.length > MAX_ANSWER_OPTIONS)
     return { error: `Moslashtirish va ketma-ketlikda ko'pi bilan ${MAX_ANSWER_OPTIONS} ta qator bo'ladi` };
   if (matching && options.some((o) => !o.prompt))
@@ -126,7 +136,7 @@ export function finishQuestion(draft: {
   if (matching && new Set(options.map((o) => normalize(o.prompt!))).size !== options.length)
     return { error: "Juftlikning chap tomoni takrorlangan" };
   const correct = options.filter((o) => o.correct).length;
-  if (correct === 0) return { error: "To'g'ri javob yo'q" };
+  if (!draft.areas && correct === 0) return { error: "To'g'ri javob yo'q" };
   const seen = new Set<string>();
   for (const o of options) {
     const key = normalize(o.text);
@@ -140,10 +150,11 @@ export function finishQuestion(draft: {
     question: {
       at: draft.at,
       topic: draft.topic?.trim() || null,
-      type: placement ?? (correct > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE"),
+      type: draft.areas ? "HOTSPOT" : (placement ?? (correct > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE")),
       text,
       explanation,
       options,
+      areas: draft.areas ?? null,
       imageId: draft.image?.id ?? null,
       sourceId: draft.sourceId ?? null,
       contentHash: contentHash(text, options, draft.image?.sha256, placement ?? undefined),

@@ -9,6 +9,7 @@ import {
   type ParsedQuestion,
 } from "./parsed-question.js";
 
+import { areasSchema } from "../../attempts/hotspot.js";
 import { fromExport } from "./export-format.js";
 
 export const JSON_FORMAT = "sessiya.questions.v1";
@@ -16,7 +17,7 @@ export const JSON_FORMAT = "sessiya.questions.v1";
 const questionSchema = z.object({
   id: z.string().trim().max(100).nullish(),
   topic: z.string().nullish(),
-  type: z.enum(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "MATCHING", "ORDERING"]).nullish(),
+  type: z.enum(["SINGLE_CHOICE", "MULTIPLE_CHOICE", "MATCHING", "ORDERING", "HOTSPOT"]).nullish(),
   text: z.string(),
   /** Name of the image inside the file's set, e.g. images/img_001.jpg (D140) */
   image: z.string().nullish(),
@@ -26,6 +27,8 @@ const questionSchema = z.object({
   pairs: z.array(z.object({ left: z.string(), right: z.string() })).nullish(),
   /** ORDERING: the rows in the right order (D142) */
   items: z.array(z.string()).nullish(),
+  /** The right places on the image, in percent of it (D141) */
+  hotspot: z.object({ areas: areasSchema }).nullish(),
 });
 
 type JsonQuestion = z.infer<typeof questionSchema>;
@@ -33,6 +36,7 @@ type JsonQuestion = z.infer<typeof questionSchema>;
 /** The one list its type uses; null when it is missing or another type's list is there. */
 function readOptions(q: JsonQuestion): ParsedOption[] | null {
   const given = [q.options, q.pairs, q.items].filter((list) => list != null);
+  if (q.hotspot && given.length === 0) return [];
   if (given.length !== 1) return null;
   if (q.type === "MATCHING")
     return q.pairs?.map((p) => ({ prompt: p.left, text: p.right, correct: true })) ?? null;
@@ -118,7 +122,7 @@ function readItems(
     if (!options)
       return errors.push({
         at,
-        message: 'Javoblar turga mos emas: tanlovda "options", MATCHING da "pairs", ORDERING da "items" bo\'ladi',
+        message: 'Javoblar turga mos emas: tanlovda "options", MATCHING da "pairs", ORDERING da "items", HOTSPOT da "hotspot" bo\'ladi',
       });
     const image = q.image ? images.get(q.image) : null;
     // Never published without the picture it asks about
@@ -131,6 +135,7 @@ function readItems(
       text: q.text,
       explanation: q.explanation ?? null,
       options,
+      areas: q.hotspot?.areas,
       image,
       sourceId: q.id || null,
     });
@@ -138,7 +143,7 @@ function readItems(
     if (q.type && q.type !== r.question.type) {
       return errors.push({
         at,
-        message: `"type" ${q.type}, lekin to'g'ri javoblar soni boshqa turni bildiradi`,
+        message: `"type" ${q.type}, lekin savolning javobi boshqa turni bildiradi`,
       });
     }
     questions.push(r.question);

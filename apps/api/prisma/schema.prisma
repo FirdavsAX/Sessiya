@@ -322,6 +322,8 @@ model Topic {
 enum QuestionType {
   SINGLE_CHOICE
   MULTIPLE_CHOICE
+  /// Put a marker on the picture (D141): `hotspotAreas` in place of options
+  HOTSPOT
   /// Pairs: each option belongs to its own `prompt` (D142)
   MATCHING
   /// Options to put in order (D142)
@@ -337,33 +339,35 @@ enum QuestionStatus {
 }
 
 model Question {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  subjectId   String         @map("subject_id") @db.Uuid
-  topicId     String?        @map("topic_id") @db.Uuid
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectId    String         @map("subject_id") @db.Uuid
+  topicId      String?        @map("topic_id") @db.Uuid
   /// Order inside the subject, from the import file
-  position    Int
-  type        QuestionType
-  status      QuestionStatus @default(DRAFT)
+  position     Int
+  type         QuestionType
+  status       QuestionStatus @default(DRAFT)
   /// Empty only when there is an image (D140)
-  text        String
-  imageId     String?        @map("image_id") @db.Uuid
+  text         String
+  imageId      String?        @map("image_id") @db.Uuid
+  /// HOTSPOT only: [{shape: rect|ellipse, left, top, width, height}] in percent of the image; right inside any one (D141)
+  hotspotAreas Json?          @map("hotspot_areas")
   /// The question's id in the file it was imported from, e.g. q_008 (D140)
-  sourceId    String?        @map("source_id")
+  sourceId     String?        @map("source_id")
   /// Shown after the answer (`>` line in the text format)
-  explanation String?
+  explanation  String?
   /// SHA-256 of the normalized text and options, for duplicates (docs/07 §4)
-  contentHash String         @map("content_hash")
+  contentHash  String         @map("content_hash")
   /// Free sample, picked once by the system and then fixed (D37, D69)
-  isSample    Boolean        @default(false) @map("is_sample")
+  isSample     Boolean        @default(false) @map("is_sample")
   /// The published question this one fixes (D53)
-  replacesId  String?        @unique @map("replaces_id") @db.Uuid
+  replacesId   String?        @unique @map("replaces_id") @db.Uuid
   /// Who made this version: the importing admin, or the admin or agent who fixed it (D108). Older rows: NULL
-  createdById String?        @map("created_by_id") @db.Uuid
+  createdById  String?        @map("created_by_id") @db.Uuid
   /// Permanently deleted (status ARCHIVED) while attempts or duels point at it:
   /// hidden everywhere, never restored; history still shows it. Unused rows are removed instead
-  deletedAt   DateTime?      @map("deleted_at")
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
+  deletedAt    DateTime?      @map("deleted_at")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
 
   subject                    Subject                     @relation(fields: [subjectId], references: [id], onDelete: Restrict)
   topic                      Topic?                      @relation(fields: [topicId], references: [id], onDelete: Restrict)
@@ -931,6 +935,8 @@ model AttemptQuestion {
   /// Question option ids in the order shown to this student
   optionOrder       String[]  @map("option_order") @db.Uuid
   selectedOptionIds String[]  @default([]) @map("selected_option_ids") @db.Uuid
+  /// HOTSPOT: where the marker was put, {x, y} in percent of the image (D141)
+  selectedPoint     Json?     @map("selected_point")
   /// Exam result, partial credit (not points)
   score             Decimal?  @db.Decimal(6, 2)
   isFullyCorrect    Boolean?  @map("is_fully_correct")
@@ -1293,6 +1299,9 @@ model AssessmentAttemptQuestion {
   /// The correct option ids at start; never sent while the attempt is open
   correctOptionIds  String[]  @map("correct_option_ids") @db.Uuid
   selectedOptionIds String[]  @default([]) @map("selected_option_ids") @db.Uuid
+  /// HOTSPOT: the question's areas at start, never sent while the attempt is open, and the marker's {x, y} (D141)
+  correctAreas      Json?     @map("correct_areas")
+  selectedPoint     Json?     @map("selected_point")
   /// Last time the answer was saved; null when never answered
   answeredAt        DateTime? @map("answered_at")
 

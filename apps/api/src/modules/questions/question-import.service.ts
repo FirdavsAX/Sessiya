@@ -205,6 +205,7 @@ export class QuestionImportService {
           sourceId: q.sourceId,
           explanation: q.explanation,
           contentHash: q.contentHash,
+          hotspotAreas: q.areas ?? undefined,
           createdById: opts.createdById,
         })),
       });

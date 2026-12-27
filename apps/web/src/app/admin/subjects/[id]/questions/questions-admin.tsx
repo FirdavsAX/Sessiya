@@ -10,6 +10,9 @@ import {
   type QuestionStatus,
   type SubjectDetail,
 } from "@/lib/admin";
+import { TYPE_LABEL } from "@/lib/hotspot";
+import { MarkedPicture, QuestionPicture } from "../../../../question-picture";
+import { HotspotForm } from "./hotspot-form";
 import { Field } from "../../../universities/universities-admin";
 import styles from "../../../admin.module.css";
 import { Loading } from "../../../../spinner";
@@ -40,6 +43,7 @@ export default function QuestionsAdmin({
   const [data, setData] = useState<QuestionPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     void adminApi<SubjectDetail>(`/subjects/${id}`).then((r) => {
@@ -120,6 +124,26 @@ export default function QuestionsAdmin({
           </select>
         </Field>
       </div>
+
+      {adding ? (
+        <section className={styles.card}>
+          <h2 className={styles.cardTitle}>Yangi nuqtali savol</h2>
+          <HotspotForm
+            subjectId={id}
+            onCancel={() => setAdding(false)}
+            onDone={() => {
+              setAdding(false);
+              setReload((n) => n + 1);
+            }}
+          />
+        </section>
+      ) : (
+        <div className={styles.actions}>
+          <button type="button" className={styles.ghost} onClick={() => setAdding(true)}>
+            + Nuqtali savol
+          </button>
+        </div>
+      )}
 
       {error && <p className={styles.error}>{error}</p>}
       {!data && !error && <Loading size={32} />}
@@ -213,15 +237,24 @@ function QuestionItem({
       <div className={styles.questionHead}>
         <span className={styles.number}>#{x.position}</span>
         <p className={styles.questionText}>{x.text}</p>
-        {x.type === "MULTIPLE_CHOICE" && (
-          <span className={styles.badge}>Ko&apos;p javobli</span>
+        {x.type !== "SINGLE_CHOICE" && (
+          <span className={styles.badge}>{TYPE_LABEL[x.type]}</span>
         )}
         {x.isSample && <span className={styles.badge}>Namuna</span>}
         {x.status !== "PUBLISHED" && (
           <span className={styles.badge}>{STATUS_LABEL[x.status]}</span>
         )}
       </div>
-      {mode === "fix" ? (
+      {mode === "fix" && x.type === "HOTSPOT" ? (
+        <HotspotForm
+          question={x}
+          onCancel={() => setMode("view")}
+          onDone={() => {
+            setMode("view");
+            onChange();
+          }}
+        />
+      ) : mode === "fix" ? (
         <FixForm
           question={x}
           onCancel={() => setMode("view")}
@@ -232,6 +265,11 @@ function QuestionItem({
         />
       ) : (
         <>
+          {x.image && (
+            <div style={{ maxWidth: 420 }}>
+              {x.areas ? <MarkedPicture image={x.image} areas={x.areas} points={[]} /> : <QuestionPicture image={x.image} />}
+            </div>
+          )}
           <ul className={styles.options}>
             {x.options.map((o) => (
               <li key={o.id} data-correct={o.isCorrect || undefined}>

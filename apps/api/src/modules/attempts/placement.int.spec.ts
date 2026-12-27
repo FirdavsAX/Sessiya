@@ -37,7 +37,7 @@ describe.skipIf(!url)('Matching and ordering questions (database)', () => {
     const images = testImages(db.prisma);
     attempts = new AttemptsService(db.prisma, images);
     importer = new QuestionImportService(db.prisma, images);
-    admin = new QuestionsAdminService(db.prisma, images);
+    admin = new QuestionsAdminService(db.prisma, images, importer);
   });
   afterAll(() => db.cleanup());
 

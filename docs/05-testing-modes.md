@@ -31,6 +31,7 @@ Bu **sessiya natijasi** (imtihon bahosi, Practice/Shadow natijasi). U hech qayer
 | 3 | 0.4 | 2 tasi → 0.8, 3 tasi → 1.2 |
 
   Formula: `savol natijasi = 1.2 × (topilgan to'g'ri ÷ jami to'g'ri)`.
+- Nuqtali savolda (D141) nuqta hududda bo'lsa to'liq ball, bo'lmasa 0.
 - Noto'g'ri tanlangan variant ball bermaydi (va ayirmaydi). Javobsiz savol — 0.
 - Natija 2 xona aniqlikda saqlanadi; umumiy natija aniq ulushlardan hisoblanib, oxirida bir marta yaxlitlanadi (D138).
 - Practice va Shadow natijasi ham shu qoida bilan, savollar soniga qarab: 10 savol → 12 dan, va foizda (masalan "9.6 / 12 · 80%").

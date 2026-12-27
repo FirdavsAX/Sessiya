@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { io, type Socket } from 'socket.io-client';
 import { CANCEL_LABEL, OUTCOME_LABEL, type DuelView } from '@/lib/duel';
 import { inTelegram, shareInTelegram, useRunningTest } from '@/lib/telegram';
+import { QuestionPicture } from '../../../../question-picture';
 import { Check, Close, Radio } from '../../../../attempts/[id]/icons';
 import q from '../../../../attempts/[id]/question-screen.module.css';
 import s from '../../../../student.module.css';
@@ -327,6 +328,7 @@ function Playing({
 
       <section className={styles.question}>
         <h2 className={styles.text}>{cur.text}</h2>
+        {cur.image && <QuestionPicture image={cur.image} />}
         {multi ? (
           <p className={s.note}>
             Ko&apos;p javobli: <b>{need} ta</b> javobni tanlang · {picked.length} / {need}
@@ -451,6 +453,7 @@ function Revealing({
 
       <section className={styles.question}>
         <h2 className={styles.text}>{r.text}</h2>
+        {r.image && <QuestionPicture image={r.image} />}
         <div className={styles.reveal} aria-live="polite">
           <p>
             <b>{r.position}-savol natijasi:</b> siz <span className={r.you?.isCorrect ? styles.ok : styles.bad}>{verdict(r.you)}</span>, {rival?.displayName ?? 'raqib'}{' '}

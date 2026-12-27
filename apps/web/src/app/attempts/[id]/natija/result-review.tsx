@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import type { AttemptQuestion, AttemptResult } from '@/lib/attempts';
+import { HotspotPicture, QuestionPicture } from '../../../question-picture';
 import styles from '../../../fanlar/[id]/practice/practice.module.css';
 
 const LETTERS = 'ABCDEFGHIJ';
@@ -21,7 +22,7 @@ export default function ResultReview({ questions, result }: { questions: Attempt
         const tone = r.isFullyCorrect ? styles.ok : (r.score ?? 0) > 0 ? styles.part : styles.bad;
         const label = r.isFullyCorrect
           ? "To'g'ri"
-          : r.selectedOptionIds.length === 0
+          : r.selectedOptionIds.length === 0 && !r.selectedPoint
             ? 'Javobsiz'
             : (r.score ?? 0) > 0
               ? `Qisman · ${hit} / ${r.correctOptionIds.length}`
@@ -40,6 +41,12 @@ export default function ResultReview({ questions, result }: { questions: Attempt
             </button>
             {isOpen && (
               <div className={styles.detail}>
+                {q.image &&
+                  (q.type === 'HOTSPOT' ? (
+                    <HotspotPicture image={q.image} point={r.selectedPoint} areas={r.correctAreas} correct={r.isFullyCorrect ?? false} />
+                  ) : (
+                    <QuestionPicture image={q.image} />
+                  ))}
                 {q.options.map((o, k) => {
                   const right = r.correctOptionIds.includes(o.id);
                   const picked = r.selectedOptionIds.includes(o.id);

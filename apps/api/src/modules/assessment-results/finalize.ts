@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
+import { asAreas, asPoint } from '../attempts/hotspot.js';
 import { policyOf } from './grading-policy.js';
 import { gradeAssessment } from './grading.js';
 
@@ -30,7 +31,7 @@ export async function finalizeAttempt(tx: Tx, attemptId: string): Promise<boolea
       assessment: { select: { totalPoints: true, passPoints: true, gradeScale: true } },
       questions: {
         orderBy: { position: 'asc' },
-        select: { position: true, questionId: true, optionOrder: true, correctOptionIds: true, selectedOptionIds: true, question: { select: { type: true } } },
+        select: { position: true, questionId: true, optionOrder: true, correctOptionIds: true, selectedOptionIds: true, correctAreas: true, selectedPoint: true, question: { select: { type: true } } },
       },
     },
   });
@@ -43,6 +44,8 @@ export async function finalizeAttempt(tx: Tx, attemptId: string): Promise<boolea
       optionIds: q.optionOrder,
       correctOptionIds: q.correctOptionIds,
       selectedOptionIds: q.selectedOptionIds,
+      correctAreas: asAreas(q.correctAreas),
+      selectedPoint: asPoint(q.selectedPoint),
     })),
     policyOf(attempt.assessment),
   );

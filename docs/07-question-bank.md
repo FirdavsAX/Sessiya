@@ -83,13 +83,18 @@ Qoidalar:
   { "type": "ORDERING", "text": "Tartib bilan joylashtiring", "items": ["Birinchi", "Ikkinchi", "Uchinchi"] }
   ```
   Chap yoki o'ng tomonda bir xil qator ikki marta bo'lmaydi. Matn formatida (§2.1) bu turlar yo'q.
+- Nuqtali savol (D141): `options` o'rniga `hotspot`, rasm majburiy. Hudud rasmga nisbatan foizda, `rect` yoki `ellipse`, 1–10 ta:
+  ```json
+  { "type": "HOTSPOT", "text": "Miyachani belgilang", "image": "images/img_002.jpg",
+    "hotspot": { "areas": [{ "shape": "rect", "left": 61, "top": 47, "width": 29, "height": 43 }] } }
+  ```
 - `format` maydoni kelajakda formatni o'zgartirsak eski fayllarni ajratish uchun.
 
 ### 2.3. Veb-sahifadan olingan JSON
 
 Ildizi massiv bo'lgan fayl ham qabul qilinadi: `[{ "id", "question", "images": [{ "path" }], "answers": [{ "key", "text", "isCorrect" }] }]`.
 
-- `key` harf bo'lsa (A, B) tanlovli savol. Raqam bo'lsa (1., 2.) qatorlar javobning o'zi: hammasida `↔` bo'lsa moslashtirish, bo'lmasa ketma-ketlik (D142). Javobsiz savollar xatolar ro'yxatiga tushadi.
+- `key` harf bo'lsa (A, B) tanlovli savol. Raqam bo'lsa (1., 2.) qatorlar javobning o'zi: hammasida `↔` bo'lsa moslashtirish, bo'lmasa ketma-ketlik (D142). `hotspot` maydoni bor savol nuqtali bo'ladi (D141). Qolgan javobsiz savollar xatolar ro'yxatiga tushadi.
 - Variant oxiridagi `✓` belgisi olib tashlanadi.
 - Matnda jadval tilga olinib, o'zi (`| … |` qatorlari) bo'lmasa, import ogohlantiradi.
 
@@ -101,6 +106,7 @@ Ildizi massiv bo'lgan fayl ham qabul qilinadi: `[{ "id", "question", "images": [
 | Ko'p javobli | `MULTIPLE_CHOICE` | ✅ |
 | Moslashtirish | `MATCHING` | API tayyor, ekran keyin (D142) |
 | Ketma-ketlik | `ORDERING` | API tayyor, ekran keyin (D142) |
+| Nuqtali (rasmdan joy topish) | `HOTSPOT` | ✅ (D141) |
 | To'g'ri / noto'g'ri, qisqa javob va h.k. | — | Keyin |
 
 💡 Model `type` maydoniga ega bo'ladi, shuning uchun yangi tur qo'shish uchun bazani qayta qurish shart emas.

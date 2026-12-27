@@ -26,8 +26,8 @@ async function Attempt({ params }: { params: Promise<{ id: string }> }) {
   // A finished attempt has no questions to answer; its result screen comes with M8/M9.
   if (attempt.status !== 'IN_PROGRESS') return <Gone id={attempt.id} subjectId={attempt.subjectId} />;
   if (attempt.mode === 'ENDLESS') return <EndlessScreen attempt={attempt} />;
-  // Shadow: what was chosen last time, a reminder above the options; nothing is preselected (D100)
+  // Shadow: what was answered last time, a reminder; nothing is preselected (D100)
   const original =
-    attempt.mode === 'SHADOW' ? Object.fromEntries(attempt.questions.map((q) => [q.questionId, q.original?.selectedOptionIds ?? []])) : undefined;
+    attempt.mode === 'SHADOW' ? Object.fromEntries(attempt.questions.map((q) => [q.questionId, q.original ?? { selectedOptionIds: [], selectedPoint: null }])) : undefined;
   return <QuestionScreen attempt={attempt} original={original} />;
 }

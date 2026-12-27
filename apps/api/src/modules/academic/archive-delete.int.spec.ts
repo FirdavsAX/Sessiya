@@ -5,6 +5,7 @@ import { AccessService } from '../access/access.service.js';
 import { CodesService } from '../access/codes.service.js';
 import { SHADOW_USABLE } from '../attempts/attempts.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
+import { QuestionImportService } from '../questions/question-import.service.js';
 import { QuestionsAdminService } from '../questions/questions-admin.service.js';
 import { AcademicAdminService } from './academic-admin.service.js';
 import { SubjectsAdminService } from './subjects-admin.service.js';
@@ -23,7 +24,7 @@ describe.skipIf(!url)('Archive and permanent delete (database)', () => {
   beforeAll(() => {
     db = new DbFixture(url!);
     subjects = new SubjectsAdminService(db.prisma);
-    questions = new QuestionsAdminService(db.prisma, testImages(db.prisma));
+    questions = new QuestionsAdminService(db.prisma, testImages(db.prisma), new QuestionImportService(db.prisma, testImages(db.prisma)));
     access = new AccessService(db.prisma);
     catalog = new CatalogService(db.prisma, access);
     codes = new CodesService(db.prisma);

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { MODE_LABEL, answersKey, mmss, practiceKey, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
+import { MODE_LABEL, answerBody, answersKey, isAnswered, isRight, mmss, practiceKey, type Answers, type AttemptView, type Checked, type OriginalAnswer } from '@/lib/attempts';
+import type { Point } from '@/lib/hotspot';
 import { useRunningTest } from '@/lib/telegram';
+import { HotspotPicture, QuestionPicture, usePreload } from '../../question-picture';
 import { Check, Clock, Close, Grid, Radio, Up, Warn } from './icons';
 import styles from './question-screen.module.css';
 
@@ -12,7 +14,7 @@ const storageKey = answersKey;
 
 type Props = {
   attempt: AttemptView;
-  /** Shadow only: options chosen in the attempt it repeats, by question id (D100) */
+  /** Shadow only: the answers of the attempt it repeats, by question id (D100) */
   original?: Record<string, OriginalAnswer>;
 };
 
@@ -96,8 +98,8 @@ function Screen({ attempt, original }: Props) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           answers: Object.entries(answers)
-            .filter(([, a]) => a.selected.length > 0)
-            .map(([questionId, a]) => ({ questionId, selectedOptionIds: a.selected })),
+            .filter(([, a]) => isAnswered(a))
+            .map(([questionId, a]) => answerBody(questionId, a)),
         }),
       });
       // 409: a newer Practice replaced this one (ABANDONED, D98); its answers are not counted
@@ -129,15 +131,15 @@ function Screen({ attempt, original }: Props) {
 
   // Practice feedback (D78, D79, D98): once a question has all its answers it is checked against the
   // key that came with the questions (D96), in the browser, and locked. Nothing is sent.
+  // A HOTSPOT is checked when the student says so (D141).
   const checks = useMemo(() => {
     const out: Record<string, Checked> = {};
     for (const x of questions) {
-      const sel = answers[x.questionId]?.selected ?? [];
-      if (!x.correctOptionIds || sel.length !== x.correctCount) continue;
-      const right = new Set(x.correctOptionIds);
+      const a = answers[x.questionId];
+      if (!x.correctOptionIds || !a || !(x.type === 'HOTSPOT' ? a.checked && a.point : a.selected.length === x.correctCount)) continue;
       out[x.questionId] = {
         correctOptionIds: x.correctOptionIds,
-        isFullyCorrect: sel.every((id) => right.has(id)),
+        isFullyCorrect: isRight(x, a),
         explanation: x.explanation ?? null,
       };
     }
@@ -148,12 +150,19 @@ function Screen({ attempt, original }: Props) {
   const checked = checks[q.questionId];
   const picked = answers[q.questionId]?.selected ?? [];
   const multi = q.type === 'MULTIPLE_CHOICE';
-  const answered = questions.filter((x) => (answers[x.questionId]?.selected.length ?? 0) > 0).length;
+  const answered = questions.filter((x) => isAnswered(answers[x.questionId])).length;
   const unanswered = questions.length - answered;
-  const before = original?.[q.questionId] ?? [];
+  const hotspot = q.type === 'HOTSPOT';
+  const point = answers[q.questionId]?.point ?? null;
+  const before = original?.[q.questionId]?.selectedOptionIds ?? [];
+  const pointBefore = original?.[q.questionId]?.selectedPoint ?? null;
   // Practice and Shadow: the question's number, the exit sheet and the notice (D100: Shadow works like Practice)
   const learning = attempt.mode === 'PRACTICE' || attempt.mode === 'SHADOW';
   const last = index === questions.length - 1;
+  usePreload(questions.slice(index + 1, index + 3).map((x) => x.image));
+
+  const putPoint = (next: Point | null) => setAnswers((prev) => ({ ...prev, [q.questionId]: { selected: [], point: next } }));
+  const checkPoint = () => setAnswers((prev) => ({ ...prev, [q.questionId]: { selected: [], point, checked: true } }));
 
   function toggle(optionId: string) {
     if (checked) return;
@@ -216,10 +225,35 @@ function Screen({ attempt, original }: Props) {
                 {q.correctCount} ta javobni tanlang · {picked.length} / {q.correctCount}
               </p>
             </div>
-          ) : (
+          ) : hotspot ? null : (
             <p className={styles.hint}>Bitta javobni tanlang.</p>
           )}
         </section>
+
+        {q.image &&
+          (hotspot ? (
+            <HotspotPicture
+              key={q.questionId}
+              image={q.image}
+              point={point}
+              onChange={checked ? undefined : putPoint}
+              areas={checked ? q.correctAreas : null}
+              correct={checked?.isFullyCorrect}
+              before={pointBefore}
+            />
+          ) : (
+            <QuestionPicture key={q.questionId} image={q.image} />
+          ))}
+
+        {hotspot && q.correctOptionIds && !checked && (
+          <div className={styles.nav}>
+            <button type="button" className={styles.primary} disabled={!point} onClick={checkPoint}>
+              Tekshirish
+            </button>
+          </div>
+        )}
+
+        {pointBefore && <p className={styles.original}>Oldingi urinishdagi joyingiz rasmda uzuq chiziqli doira bilan ko&apos;rsatilgan.</p>}
 
         {before.length > 0 && (
           <p className={styles.original}>
@@ -227,7 +261,7 @@ function Screen({ attempt, original }: Props) {
           </p>
         )}
 
-        <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
+        {!hotspot && <div className={`${styles.options} ${multi ? styles.optionsMulti : ''}`} role={multi ? 'group' : 'radiogroup'}>
           {q.options.map((o, i) => {
             const on = picked.includes(o.id);
             const right = checked?.correctOptionIds.includes(o.id) ?? false;
@@ -257,7 +291,7 @@ function Screen({ attempt, original }: Props) {
               </button>
             );
           })}
-        </div>
+        </div>}
 
         {checked && (
           <div className={`${styles.feedback} ${checked.isFullyCorrect ? styles.feedbackOk : styles.feedbackBad}`}>
@@ -341,7 +375,7 @@ function Screen({ attempt, original }: Props) {
             </div>
             <div className={styles.grid}>
               {questions.map((x, i) => {
-                const done = (answers[x.questionId]?.selected.length ?? 0) > 0;
+                const done = isAnswered(answers[x.questionId]);
                 return (
                   <button
                     key={x.questionId}

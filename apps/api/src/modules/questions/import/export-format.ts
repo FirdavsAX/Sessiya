@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { areasSchema } from "../../attempts/hotspot.js";
 import type { ImportIssue } from "./parsed-question.js";
 
 const imageRef = z.object({ path: z.string().min(1) });
@@ -14,6 +15,8 @@ const exportedSchema = z.object({
       images: z.array(imageRef).default([]),
     }),
   ),
+  /** Questions answered on the picture (D141) */
+  hotspot: z.object({ areas: areasSchema }).nullish(),
 });
 
 /** The page's own mark on the right answer, copied with its text: it would give the answer away. */
@@ -25,7 +28,7 @@ const MENTIONS_TABLE = /\b(table|jadval)/i;
  * A list of questions exported from a web page (docs/07 §2.3), turned into
  * items of the JSON format. Lettered answers are choices; numbered rows are
  * the answer itself: pairs ("left ↔ right") or a sequence in the right order
- * (D142).
+ * (D142). A hotspot has areas in place of answers (D141).
  */
 export function fromExport(list: readonly unknown[]): {
   items: unknown[];
@@ -46,7 +49,7 @@ export function fromExport(list: readonly unknown[]): {
         `Maydonlar noto'g'ri: ${parsed.error.issues[0]?.path.join(".") || "savol"}`,
       );
     const q = parsed.data;
-    if (q.answers.length === 0) return fail("Javob variantlari yo'q");
+    if (q.answers.length === 0 && !q.hotspot) return fail("Javob variantlari yo'q");
     const numbered = q.answers.filter((a) => /^\s*\d/.test(a.key)).length;
     if (numbered > 0 && numbered < q.answers.length)
       return fail("Harfli va raqamli javoblar aralash");
@@ -56,6 +59,7 @@ export function fromExport(list: readonly unknown[]): {
     if (MENTIONS_TABLE.test(q.question) && !q.question.includes("|"))
       warnings.push({ at, message: "Savolda jadval tilga olingan, lekin faylda jadval yo'q" });
     const question = { id: q.id, text: q.question, image: q.images[0]?.path };
+    if (q.hotspot) return { ...question, hotspot: q.hotspot, options: q.answers.map((a) => ({ text: a.text, correct: a.isCorrect })) };
     const rows = q.answers.map((a) => a.text.replace(TICK, ""));
     if (numbered === 0)
       return { ...question, options: q.answers.map((a, j) => ({ text: rows[j], correct: a.isCorrect })) };

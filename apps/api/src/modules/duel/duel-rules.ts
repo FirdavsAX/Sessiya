@@ -3,6 +3,7 @@ import { countCorrect } from '../attempts/answer-check.js';
 
 // Duel rules that need no database (#63, docs/10). Times are server times.
 
+
 export const DUEL_QUESTION_COUNT = 25;
 export const INVITE_TTL_MS = 10 * 60 * 1000;
 export const READY_TTL_MS = 2 * 60 * 1000;
